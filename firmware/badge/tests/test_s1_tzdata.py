@@ -200,6 +200,17 @@ def test_posix_for():
     assert tz.posix_for("Europe/London", path="/nonexistent/tzdata.json") is None
 
 
+def test_portal_zone_list_is_covered():
+    """Every zone W1's setup page offers (cal/portal/www/zones.txt) has a rule."""
+    p = os.path.join(BADGE, "cal", "portal", "www", "zones.txt")
+    if not os.path.exists(p):
+        return
+    t = _table()
+    with open(p) as f:
+        names = [l.strip() for l in f if l.strip() and not l.startswith("#")]
+    assert names and [n for n in names if n not in t] == []
+
+
 def test_every_zone_matches_zoneinfo_where_the_host_has_it():
     """The table against the host's zoneinfo, every 6 h of 2027 and 2028."""
     try:
