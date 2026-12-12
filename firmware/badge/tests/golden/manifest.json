@@ -1,0 +1,54 @@
+{
+ "extra-busy-days": {
+  "call": "calendar",
+  "hash": "135182fe8bb93ede"
+ },
+ "extra-empty": {
+  "call": "calendar",
+  "hash": "e25c65ce10f8258c"
+ },
+ "extra-footer-changed": {
+  "call": "calendar_changed",
+  "hash": "0d3afa0b0fd4b044"
+ },
+ "extra-long-titles": {
+  "call": "calendar",
+  "hash": "b096dd3e6a9c498a"
+ },
+ "extra-month-6-rows": {
+  "call": "calendar",
+  "hash": "4cb1c7e3b9adfa24"
+ },
+ "extra-overflow": {
+  "call": "calendar",
+  "hash": "533f618ed2deecbb"
+ },
+ "screen-01-calendar": {
+  "call": "calendar",
+  "hash": "15a6b1b915f27cb3"
+ },
+ "screen-02-calendar-offline": {
+  "call": "calendar",
+  "hash": "1a9682db921f5c81"
+ },
+ "screen-03-wifi-setup": {
+  "call": "wifi_setup",
+  "hash": "7a52f6d3906080ff"
+ },
+ "screen-04-wifi-setup-fallback": {
+  "call": "wifi_setup",
+  "hash": "7207a681def5da6b"
+ },
+ "screen-05-connect-ticktick-draft": {
+  "call": "connect_ticktick",
+  "hash": "7b3985a42c3c8937"
+ },
+ "screen-06-low-battery": {
+  "call": "low_battery",
+  "hash": "47111b1d880361a5"
+ },
+ "screen-07-calendar-light-month": {
+  "call": "calendar",
+  "hash": "425fa271a8b7ca56"
+ }
+}

@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""R1's golden images: every screen drawn from the fixtures (CPython driver).
+
+    python firmware/badge/tests/r1_golden.py            # render in the simulator, write tests/golden/
+    python firmware/badge/tests/r1_golden.py --check    # render, compare with tests/golden/ (exit 1 on a diff)
+
+Needs the lv_micropython simulator (firmware/sim/SIMULATOR.md): set
+LV_MICROPYTHON, or it uses the calendar checkout's build. Each case is drawn
+by the real cal/screens code in the sim (tests/r1_simrun.py runs
+tests/r1_golden_job.py), the framebuffers are saved and turned into palette
+PNGs the way `tools/badge.py fbdump` does. tests/golden/manifest.json keeps
+each case's render hash; test_r1_golden.py checks the hashes on the host.
+
+CASES is also what the host tests and the board timing script use.
+"""
+
+import json
+import os
+import subprocess
+import sys
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+BADGE = os.path.dirname(TESTS)
+REPO = os.path.dirname(os.path.dirname(BADGE))
+GOLDEN = os.path.join(TESTS, "golden")
+FIXTURES = os.path.join(TESTS, "fixtures")
+
+DEC12 = [2026, 12, 12]
+NOON = 720
+
+
+def _fx(name):
+    with open(os.path.join(FIXTURES, name + ".json")) as f:
+        return json.load(f)
+
+
+def cases():
+    """[(name, call, args)] for every golden screen. `call` is a C-4 function."""
+    st = _fx("status_example")
+    off = _fx("status_offline")
+    dec = _fx("tasks_dec2026")["tasks"]
+    aug_status = dict(st, updated_at=1818259200, changed_at=1818259200)  # 2027-08-14 12:00 EDT
+    return [
+        ("screen-01-calendar", "calendar", [DEC12, NOON, dec, st]),
+        ("screen-02-calendar-offline", "calendar", [DEC12, NOON, dec, off]),
+        ("screen-03-wifi-setup", "wifi_setup", ["Calendar-3F2", "48213907", None]),
+        ("screen-04-wifi-setup-fallback", "wifi_setup",
+         ["Calendar-3F2", "48213907", "Couldn't join Martin-Home on 3 wakes in a row"]),
+        ("screen-05-connect-ticktick-draft", "connect_ticktick",
+         ["http://calendar.local/ticktick", "http://192.168.1.57/ticktick"]),
+        ("screen-06-low-battery", "low_battery", [[2026, 12, 12, 12, 0], 6]),
+        ("screen-07-calendar-light-month", "calendar", [DEC12, NOON, _fx("tasks_light_month")["tasks"], st]),
+        ("extra-overflow", "calendar", [DEC12, NOON, _fx("tasks_overflow")["tasks"], st]),
+        ("extra-long-titles", "calendar", [DEC12, NOON, _fx("tasks_long_titles")["tasks"], st]),
+        ("extra-month-6-rows", "calendar", [[2027, 8, 14], NOON, _fx("tasks_month_6_rows")["tasks"], aug_status]),
+        ("extra-empty", "calendar", [DEC12, NOON, [], dict(st, battery_pct=None)]),
+        ("extra-footer-changed", "calendar_changed", [DEC12, NOON, dec, st]),
+        ("extra-busy-days", "calendar", [DEC12, NOON, busy_tasks(), dict(st, battery_pct=5)]),
+    ]
+
+
+def busy_tasks():
+    """Six tasks today and five on the 16th: the grid's "+" (white on today's red)."""
+    out = []
+    for day, n in (("2026-12-12", 6), ("2026-12-16", 5)):
+        for i in range(n):
+            out.append({"id": "busy-%s-%d" % (day, i), "title": "Busy task %d on %s" % (i + 1, day[8:]),
+                        "due": day, "time": None, "priority": 5 if i == 0 else 0, "list": "Inbox", "items": []})
+    return out
+
+
+def ops_for(call, args):
+    """The ops of a case, on the host."""
+    from cal import screens
+
+    if call == "calendar_changed":
+        return screens.calendar_ops(*args, footer="changed")
+    if call == "calendar":  # explicit, so the images don't follow R2's switch
+        return screens.calendar_ops(*args, footer="updated")
+    return getattr(screens, call + "_ops")(*args)
+
+
+def _lv_micropython():
+    p = os.environ.get("LV_MICROPYTHON")
+    if p:
+        return p
+    for root in (REPO, os.path.dirname(os.path.dirname(REPO))):  # worktree -> calendar checkout
+        c = os.path.join(root, "firmware/sim/lv_micropython/ports/unix/build-lvgl/micropython")
+        if os.path.exists(c):
+            return c
+    return None
+
+
+def render_in_sim(cs):
+    """Render the cases in the simulator; returns {name: (black, red, hash, ms)}."""
+    lvm = _lv_micropython()
+    if not lvm:
+        raise RuntimeError("no lv_micropython simulator: set LV_MICROPYTHON")
+    data = os.path.join(REPO, "firmware/sim/data")
+    os.makedirs(data, exist_ok=True)
+    with open(os.path.join(data, "r1_spec.json"), "w") as f:
+        json.dump(cs, f)
+    env = dict(os.environ, SDL_VIDEODRIVER="dummy")
+    r = subprocess.run([lvm, "-X", "heapsize=96M", os.path.join(TESTS, "r1_simrun.py"),
+                        os.path.join(REPO, "firmware/sim/sim.py"), os.path.join(TESTS, "r1_golden_job.py")],
+                       capture_output=True, text=True, env=env, timeout=600)
+    out = {}
+    for line in r.stdout.splitlines():
+        if line.startswith("R1CASE "):
+            _, name, h, ms = line.split()
+            with open(os.path.join(data, "r1_golden", name + ".bin"), "rb") as f:
+                raw = f.read()
+            out[name] = (raw[:80640], raw[80640:], h, int(ms))
+        elif line.startswith("R1WIDTHS ") and line != "R1WIDTHS 0":
+            raise RuntimeError("fonts.text_width() differs from LVGL's:\n" + r.stdout[-3000:])
+    if len(out) != len(cs):
+        raise RuntimeError("simulator run failed:\n" + r.stdout[-3000:] + r.stderr[-3000:])
+    return out
+
+
+def main(argv):
+    sys.path.insert(0, BADGE)
+    sys.path.insert(0, os.path.join(REPO, "tools"))
+    import badge  # tools/badge.py: planes_to_png
+
+    check = "--check" in argv
+    cs = cases()
+    got = render_in_sim(cs)
+    os.makedirs(GOLDEN, exist_ok=True)
+    manifest = {}
+    bad = 0
+    from cal.screens import ops as O
+
+    for name, call, args in cs:
+        black, red, h, ms = got[name]
+        host_h = O.render_hash(ops_for(call, args))
+        if host_h != h:
+            print("%s: hash differs between the host (%s) and MicroPython (%s)" % (name, host_h, h))
+            bad += 1
+        manifest[name] = {"call": call, "hash": h}
+        path = os.path.join(GOLDEN, name + ".png")
+        if check:
+            tmp = path + ".new.png"
+            badge.planes_to_png(black, red, tmp)
+            diff = _diff(path, tmp)
+            os.remove(tmp)
+            print("%-34s %s  %4d ms in the sim  %s" % (name, h, ms, "same" if not diff else "%d px differ" % diff))
+            bad += bool(diff)
+        else:
+            badge.planes_to_png(black, red, path)
+            print("%-34s %s  %4d ms in the sim  -> %s" % (name, h, ms, os.path.relpath(path, REPO)))
+    if not check:
+        with open(os.path.join(GOLDEN, "manifest.json"), "w") as f:
+            json.dump(manifest, f, indent=1, sort_keys=True)
+            f.write("\n")
+    return 1 if bad else 0
+
+
+def _diff(a, b):
+    from PIL import Image, ImageChops
+
+    try:
+        ia, ib = Image.open(a).convert("RGB"), Image.open(b).convert("RGB")
+    except OSError:
+        return -1
+    d = ImageChops.difference(ia, ib).convert("L").point(lambda v: 255 if v else 0)
+    return d.histogram()[255]
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

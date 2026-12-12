@@ -20,12 +20,12 @@ Deciding when to refresh (I1), fetching (T1), the clock (S1). Gray or partial re
 
 ## Acceptance checks
 **Agent verifies:**
-- [ ] Layout tests: empty list; 1 task; overflow fixture (60 tasks) shows `+ N more` with the correct N; no orphan header; long titles cut with `…`; checklist items never split from their task's row at the bottom edge; ANYTIME appears in the light-month fixture and not in the overflow one (matches `screen-07` and `screen-01`)
-- [ ] Month tests: Dec 2026 (5 rows, starts Tuesday), a 6-row month, February 2027, today in the first and last cell
-- [ ] Red appears **only** for today, overdue tasks/squares, the priority-5 `!` and the offline bar (checked on the golden images by counting red pixels per region)
-- [ ] Each of the seven screens rendered from fixtures, golden images committed, side by side with the mockups in the handoff
-- [ ] The render hash is the same for the same inputs, and changes when a visible input changes
-- [ ] Drawing a screen takes under 3 s on the board, not counting the panel refresh (measured)
+- [x] Layout tests: empty list; 1 task; overflow fixture (60 tasks) shows `+ N more` with the correct N; no orphan header; long titles cut with `…`; checklist items never split from their task's row at the bottom edge; ANYTIME appears in the light-month fixture and not in the overflow one (matches `screen-07` and `screen-01`)
+- [x] Month tests: Dec 2026 (5 rows, starts Tuesday), a 6-row month, February 2027, today in the first and last cell
+- [x] Red appears **only** for today, overdue tasks/squares, the priority-5 `!` and the offline bar (checked on the golden images by counting red pixels per region)
+- [x] Each of the seven screens rendered from fixtures, golden images committed, side by side with the mockups in the handoff
+- [x] The render hash is the same for the same inputs, and changes when a visible input changes
+- [x] Drawing a screen takes under 3 s on the board, not counting the panel refresh (measured)
 
 **Owner checklist (Josh):** in the end-of-wave-1 session (phases README, "Josh's touchpoints"): look at the main screen and the setup screen on the real panel. Readable from across the room? Anything to change? Until then, check everything with `fbdump`.
 
