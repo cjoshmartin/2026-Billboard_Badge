@@ -129,7 +129,7 @@ def panel(tmp_path, monkeypatch):
     monkeypatch.setattr(R, "partial_update", partial)
     monkeypatch.setattr(R, "FRAME_PATH", str(tmp_path / "last_frame.bin"))
     monkeypatch.setattr(R, "STATE_PATH", str(tmp_path / "refresh.json"))
-    monkeypatch.setattr(R, "_dev", lambda: {})
+    monkeypatch.setattr(R, "_dev", lambda: {"partial_updates": True})  # the partial path (off by default, D-40)
     return disp, calls
 
 
@@ -261,3 +261,19 @@ def test_drawing_a_screen_installs_the_guard():
 
     src = open(os.path.join(os.path.dirname(R.__file__), "draw.py")).read()
     assert "_refresh.guard(display)" in src
+
+
+def test_default_is_full_refreshes_only(panel, monkeypatch):
+    """D-40: partial updates are off by default; a text-only change is a full refresh,
+    no change is nothing, and the footer uses D-35's "Changed" time."""
+    from cal import screens
+
+    disp, calls = panel
+    monkeypatch.setattr(R, "_dev", lambda: {})
+    assert R.PARTIAL is False and R.partial_on() is False
+    R.update("a")
+    assert R.update("a")["did"] == "none"
+    _footer(disp, 7)
+    assert R.update("b")["why"] == "partial updates off"
+    monkeypatch.setattr(screens, "FOOTER", None)
+    assert screens.footer_mode() == "changed"

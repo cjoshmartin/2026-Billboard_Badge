@@ -47,7 +47,7 @@ from cal import contracts as C
 # "Changed" time by itself, screens.footer_mode()). A day has 4 to 6 wakes and
 # the 00:05 wake is always full, so the cap only matters with button presses.
 # /data/dev.json overrides both for tests: {"partial_updates": false, "partial_cap": 4}.
-PARTIAL = True
+PARTIAL = False  # D-40 (Josh, 2026-12-13): full refreshes only
 CAP = 8
 
 PLANE = 80640  # bytes per plane: 960 x 672 / 8

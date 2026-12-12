@@ -123,8 +123,10 @@ def setup():
 
 
 def main_screen():
-    """R1's main screen as in the mockup (12 Dec, noon), freshly full-refreshed."""
-    one("main", 12, 720, 0, full=True)
+    """R1's main screen as in the mockup (12 Dec, noon), freshly full-refreshed,
+    with the footer the switch picks (D-40: partial updates off -> "Changed 7:00 AM")."""
+    st = dict(status(12, 720), changed_at=1797076800)  # the list last changed at 7:00 AM
+    one_screen("main", screens.calendar((2026, 12, 12), 720, DEC, st))
 
 
 def one_screen(label, h):
