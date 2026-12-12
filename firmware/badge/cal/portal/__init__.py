@@ -302,16 +302,17 @@ async def _run(timeout_s, notice, draw):
     finally:
         server.stop()
         dns_srv.stop()
+        try:
+            await asyncio.wait_for(dns_task, 1)
+        except Exception:
+            pass
+        ap.stop(ap_if)  # before waiting on the panel: the AP goes off right after /done
+        log.info("portal", "ap off", s=round(_now() - t0, 1))
         if refresh_task:
             try:
                 await refresh_task  # don't leave the panel mid-refresh
             except Exception as e:
                 log.warn("portal", "refresh failed", err=repr(e))
-        try:
-            await asyncio.wait_for(dns_task, 1)
-        except Exception:
-            pass
-        ap.stop(ap_if)
         if result != "joined":
             try:
                 sta.disconnect()

@@ -24,10 +24,10 @@ The TickTick step of the page (T1 adds it once T0 decides). When the portal is t
 ## Acceptance checks
 **Agent verifies:**
 - [x] With saved Wi-Fi removed, the badge shows the setup screen; the QR decodes to the exact `WIFI:` string
-- [ ] From the Mac (`networksetup`; pre-approved, D-39: restore the Mac's Wi-Fi afterwards): join the AP; every probe route returns or redirects to the page; `POST /connect` with a wrong password → failed state, nothing saved; with the right one → connected, saved, AP off after `/done`
+- [x] From the Mac (`networksetup`; pre-approved, D-39: restore the Mac's Wi-Fi afterwards): join the AP; every probe route returns or redirects to the page; `POST /connect` with a wrong password → failed state, nothing saved; with the right one → connected, saved, AP off after `/done`
 - [ ] Hidden network path works
 - [x] An SSID with `<script>` in its name is shown escaped (fake one via a test fixture of scan results)
-- [ ] Credentials survive reset; the badge joins without the AP
+- [x] Credentials survive reset; the badge joins without the AP
 - [x] Page assets under budget; heap minimum during the portal logged
 - [x] 10-minute timeout returns `"timeout"` (test with a shortened timeout)
 
