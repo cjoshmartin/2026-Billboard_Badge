@@ -65,7 +65,7 @@ RATE_LIMIT_PPM = 50000  # ignore anything past 5 %
 # Until a wake has measured it against NTP (power loss clears RTC memory), use
 # this badge's measured deep-sleep clock error: its RTC slow clock runs fast,
 # so a timer sleep ends early and the RTC reads ahead on waking (S1 handoff).
-DEFAULT_RATE_PPM = -5800
+DEFAULT_RATE_PPM = -8700  # 2 h sleep: RTC +62.9 s (8 729 ppm fast); 2 to 8 min sleeps read ~5 800
 MIN_SLEEP_S = 5
 MAX_SLEEP_S = 7 * 86400
 
