@@ -205,15 +205,19 @@ def test_text_width_kerning():
 
 
 def test_every_style_is_a_size_the_badge_has():
-    """The flashed firmware only has BOARD_SIZES; anything else crashes on the badge."""
+    """The flashed firmware only has BOARD_SIZES; anything else crashes on the badge.
+    R3: or a runtime font (size, 0, face) with its file and a built-in fallback."""
     import sys
     sys.path.insert(0, __import__("os").path.dirname(__file__))
     import r1_golden
     from cal.screens import ops as O
 
-    styles = {v for k, v in vars(F).items() if k.isupper() and isinstance(v, tuple) and len(v) == 2
+    styles = {v for k, v in vars(F).items() if k.isupper() and isinstance(v, tuple) and len(v) in (2, 3)
               and isinstance(v[0], int) and isinstance(v[1], int)}
     for name, call, args in r1_golden.cases():
         styles |= {op[4] for op in r1_golden.ops_for(call, args) if op[0] == "text"}
-    for size, bold in styles:
-        assert size in F.BOARD_SIZES, (size, bold)
+    for style in styles:
+        if len(style) == 3:
+            assert (style[0], style[2]) in F.FILES and F.FALLBACK[style[0]] in F.BOARD_SIZES, style
+        else:
+            assert style[0] in F.BOARD_SIZES, style

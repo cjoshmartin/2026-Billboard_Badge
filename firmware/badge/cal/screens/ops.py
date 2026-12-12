@@ -101,7 +101,7 @@ def bbox(op):
         return (op[1], op[2], op[3], op[3])
     if k == "text":
         s, style = op[3], op[4]
-        dy = F.y_offset(style[0])
+        dy = F.y_offset(style)
         return (op[1], op[2] + dy, F.text_width(s, style) + 2, F.line_height(style))
     if k == "qr":
         return (op[1], op[2], op[3], op[3])

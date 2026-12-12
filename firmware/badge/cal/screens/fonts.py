@@ -1,33 +1,41 @@
-"""Fonts for the calendar screens (R1). Pure: no lvgl import, host-tested.
+"""Fonts for the calendar screens (R1, R3). Pure at import: no lvgl, host-tested.
 
-The badge's firmware has LVGL's built-in Montserrat (one weight, Medium) in
-only nine sizes: 14, 16, 24, 28, 32, 36, 40, 44, 48 (BOARD_SIZES; the plan's
-"8 to 48" is the lv_conf.h in the repo, not the flashed build), ASCII only
-plus LVGL's symbols. The mockups (docs/design/) use five weights and sizes in
-between, so each style maps to the closest size the badge has, and the heavier
-weights are drawn "faux bold": the same text again, 1 px further right, `bold`
-times. No fonts were added (the brief: ask Josh first).
+Two kinds of font:
 
-| Mockup                       | Here               |
-|------------------------------|--------------------|
-| ExtraBold 30 (TO DO)         | 32, bold 2         |
-| ExtraBold 40 (DECEMBER)      | 40, bold 2         |
-| Medium 40 (2026)             | 40                 |
-| ExtraBold 48/56 (titles)     | 48, bold 2         |
-| ExtraBold 20 (!)             | 24, bold 1         |
-| ExtraBold 28 (1 2 3)         | 28, bold 1         |
-| Medium 18 (task)             | 16                 |
-| Medium 15 (checklist item)   | 14                 |
-| Bold/SemiBold 14 (groups...) | 14, bold 1 / 14    |
-| SemiBold 22 (day number)     | 24                 |
-| SemiBold 22 + Medium 20 (setup steps) | 24, bold 1 + 24 |
-| Medium 20 (Network)          | 16                 |
-| Bold 24 (SSID, password)     | 24, bold 1         |
-| Bold 26 (address)            | 28, bold 1         |
-| Medium 22 (body text)        | 24                 |
-| Bold/SemiBold/Medium 16      | 16, bold 1 / 16    |
+* LVGL's built-in Montserrat Medium in the nine sizes the flashed firmware has
+  (BOARD_SIZES: 14, 16, 24, 28, 32, 36, 40, 44, 48), ASCII plus ° and •.
+  A style is `(size, bold)`: heavier weights are drawn "faux bold", the same
+  text again 1 px further right, `bold` times.
+* Runtime fonts (R3, D-42): `.bin` files in /data/fonts/ made by
+  firmware/tools/build_calendar_fonts.js (real Medium, SemiBold and Bold at 18
+  and 20 px; ASCII plus ° · – — • … ↻), loaded once per boot with the
+  firmware's own lvgl.binfont_create_from_buffer (lib/smooth_text.py). A
+  style is `(size, bold, face)`, face "m", "sb" or "b". If a file is missing
+  or doesn't load, the text is drawn in the built-in FALLBACK size (smaller,
+  so it never overflows what was measured), faux bold for SemiBold and Bold.
 
-Text the font can't draw is replaced before it's measured or drawn
+| Mockup (docs/design)            | Here                       |
+|---------------------------------|----------------------------|
+| ExtraBold 30 (TO DO)            | 32, bold 2                 |
+| ExtraBold 40 (DECEMBER)         | 40, bold 2                 |
+| Medium 40 (2026)                | 40                         |
+| ExtraBold 48/56 (titles)        | 48, bold 2                 |
+| ExtraBold 20 (!)                | 24, bold 1                 |
+| ExtraBold 28 (1 2 3)            | 28, bold 1                 |
+| Medium 18 (task)                | 16 (Josh: fine; 18 cuts more titles) |
+| Medium 16 (checklist item)      | 16                         |
+| Bold 18 (groups, weekdays, bar) | Bold 18 (runtime)          |
+| SemiBold 18 (times, count, more)| SemiBold 18 (runtime)      |
+| Medium 18 (footer)              | Medium 18 (runtime)        |
+| SemiBold 22 (day number)        | 24                         |
+| SemiBold 22 + Medium 20 (setup steps) | 24, bold 1 + 24      |
+| Medium 20 (Network, setup footer) | Medium 20 (runtime)      |
+| Bold 24 (SSID, password)        | 24, bold 1                 |
+| Bold 18 (red notice bar)        | Bold 18 (runtime)          |
+| Bold 26 (address)               | 28, bold 1                 |
+| Medium 22 (body text)           | 24                         |
+
+Text the fonts can't draw is replaced before it's measured or drawn
 (`clean()`): accented letters lose their accents, typographic punctuation
 becomes ASCII, and anything else (emoji, CJK) is dropped.
 """
@@ -40,29 +48,42 @@ from cal.screens import metrics as _m
 # so a style outside this set would draw in the sim and crash on the badge.
 BOARD_SIZES = (14, 16, 24, 28, 32, 36, 40, 44, 48)
 
-# Styles: (size, faux-bold px). Names follow the mockups' roles.
+# Runtime fonts (R3): (size, face) -> file in FONT_DIR. FALLBACK: the built-in
+# size drawn instead when a file is missing (faux bold 1 for "sb" and "b").
+FONT_DIR = "/data/fonts/"
+FILES = {
+    (18, "m"): "montserrat-18-medium.bin",
+    (18, "sb"): "montserrat-18-semibold.bin",
+    (18, "b"): "montserrat-18-bold.bin",
+    (20, "m"): "montserrat-20-medium.bin",
+}
+FALLBACK = {18: 16, 20: 16}
+
+# Styles: (size, faux-bold px) built in, or (size, 0, face) runtime (R3).
+# Names follow the mockups' roles.
 TITLE = (32, 2)  # TO DO
-COUNT = (14, 0)  # 15 open
-GROUP = (14, 1)  # OVERDUE, TODAY · SAT DEC 12
-TASK = (16, 0)
-ITEM = (14, 0)  # checklist items (D-25)
-META = (14, 0)  # 3:30 PM, Nov 28
+COUNT = (18, 0, "sb")  # 15 open
+GROUP = (18, 0, "b")  # OVERDUE, TODAY · SAT DEC 12
+TASK = (16, 0)  # Josh: fine at 16; at 18 a title on the busy screen gets cut
+ITEM = (16, 0)  # checklist items (D-25: 16 px)
+META = (18, 0, "sb")  # 3:30 PM, Nov 28
 BANG = (24, 1)  # the priority-5 "!"
-MORE = (14, 1)  # + 6 more in TickTick
-FOOT = (14, 0)  # Updated 12:00 PM · Next 6:00 PM
-BANNER = (14, 1)  # OFFLINE · list from 7:00 AM
+MORE = (18, 0, "sb")  # + 6 more in TickTick
+FOOT = (18, 0, "m")  # Changed 7:00 AM
+FOOT_LONG = (16, 0)  # Updated 12:00 PM · Next 6:00 PM (D-37) when FOOT doesn't fit
+BANNER = (18, 0, "b")  # OFFLINE · list from 7:00 AM
 MONTH = (40, 2)  # DECEMBER
 YEAR = (40, 0)  # 2026
-WEEKDAY = (14, 1)  # MON
+WEEKDAY = (18, 0, "b")  # MON
 DAY = (24, 0)  # day numbers
 H1 = (48, 2)  # Set up Wi-Fi, Charge me, Connect TickTick
 STEP_N = (28, 1)  # the numbers in the black circles
 STEP = (24, 1)  # SemiBold 22
 STEP_SUB = (24, 0)
 VALUE = (24, 1)  # Calendar-3F2, 48213907
-LABEL = (16, 0)  # Network, Password
-NOTE = (16, 1)  # the red notice bar
-SMALL = (16, 0)  # setup footer
+LABEL = (20, 0, "m")  # Network, Password
+NOTE = (18, 0, "b")  # the red notice bar
+SMALL = (20, 0, "m")  # setup footer
 URL = (28, 1)
 BODY = (24, 0)
 
@@ -70,7 +91,7 @@ BODY = (24, 0)
 # (U+00B7) isn't in the font: it's drawn as the bullet "•" (U+2022).
 _EXTRA = "°•"
 DOT = "•"
-ELLIPSIS = "..."  # "…" (U+2026) isn't in the font
+ELLIPSIS = "..."  # "…" (U+2026) isn't in the built-in font
 
 _MAP = {
     "·": DOT, "…": "...", "–": "-", "—": "-", "‒": "-", "−": "-",
@@ -134,31 +155,38 @@ def clean(s):
     return t
 
 
+def key(style):
+    """The metrics key of a style: the size for a built-in font, "18b" for a runtime one."""
+    if len(style) > 2:
+        return "%d%s" % (style[0], style[2])
+    return style[0]
+
+
 _cache = {}
 
 
-def _tables(size):
-    """{char: advance} and {pair: kerning} for one size, built once (dict lookups
+def _tables(k):
+    """{char: advance} and {pair: kerning} for one font, built once (dict lookups
     are much faster on the badge than str.find over a non-ASCII string)."""
-    t = _cache.get(size)
+    t = _cache.get(k)
     if t is None:
+        chars = _m.RCHARS if isinstance(k, str) else _m.CHARS
         adv = {}
-        a = _m.ADV[size]
-        for i, ch in enumerate(_m.CHARS):
+        a = _m.ADV[k]
+        for i, ch in enumerate(chars):
             adv[ch] = a[i]
-        ks = _m.KERN[size]
+        ks = _m.KERN[k]
         kern = {}
         for i in range(0, len(ks), 3):
-            kern[ks[i] << 16 | ks[i + 1]] = ks[i + 2] - 80
-        t = _cache[size] = (adv, kern, a[0])
+            kern[ord(chars[ks[i] - 32]) << 16 | ord(chars[ks[i + 1] - 32])] = ks[i + 2] - 80
+        t = _cache[k] = (adv, kern, a[0])
     return t
 
 
 def text_width(s, style):
     """Width in px of `s` (already clean()ed) drawn in `style`, as LVGL measures
     it (lv.text_get_width: advances plus kerning), plus the faux-bold offset."""
-    size, bold = style
-    adv, kern, space = _tables(size)
+    adv, kern, space = _tables(key(style))
     w = 0
     prev = -1
     for ch in s:
@@ -167,12 +195,12 @@ def text_width(s, style):
         if prev >= 0:
             w += kern.get(prev << 16 | o, 0)
         prev = o
-    return w + (bold if s else 0)
+    return w + (style[1] if s else 0)
 
 
 def cut(s, style, max_w):
     """`s` cut to fit `max_w` px, ending in "..." when cut (plan 2.3: LVGL's DOTS
-    mode draws the same three dots; the font has no "…")."""
+    mode draws the same three dots; the built-in font has no "…")."""
     if text_width(s, style) <= max_w:
         return s
     lo, hi = 0, len(s) - 1  # the longest prefix (lo chars) that fits with "..."
@@ -188,11 +216,48 @@ def cut(s, style, max_w):
 
 
 def line_height(style):
-    return _m.LINE[style[0]][0]
+    return _m.LINE[key(style)][0]
 
 
-def y_offset(size):
+def y_offset(style):
     """How far to move an LVGL label down so its capitals land where the
     mockups' (Pillow, ascender-anchored) text does: Montserrat's ascender is
-    0.968 em and its cap height 0.700 em."""
-    return int(0.268 * size + 0.5) - _m.LINE[size][1]
+    0.968 em and its cap height 0.700 em. `style` or a built-in size."""
+    if isinstance(style, int):
+        style = (style, 0)
+    return int(0.268 * style[0] + 0.5) - _m.LINE[key(style)][1]
+
+
+# ------------------------------------------------------------------ loading (badge, simulator)
+
+_loaded = {}  # (size, face) -> the LVGL font, or None when it didn't load (once per boot)
+
+
+def loaded(size, face):
+    """The runtime font for (size, face), loaded on first use; None if its file is
+    missing or doesn't load (then the caller falls back). Imports lvgl."""
+    k = (size, face)
+    if k not in _loaded:
+        from lib import smooth_text
+
+        _loaded[k] = smooth_text.load_font(FONT_DIR + FILES[k], None)
+    return _loaded[k]
+
+
+def lv_font(style):
+    """(LVGL font, faux-bold px) to draw `style` with. Imports lvgl."""
+    import lvgl as lv
+
+    if len(style) > 2:
+        f = loaded(style[0], style[2])
+        if f is not None:
+            return f, style[1]
+        return (getattr(lv, "font_montserrat_%d" % FALLBACK[style[0]]),
+                style[1] + (style[2] != "m"))
+    return getattr(lv, "font_montserrat_%d" % style[0]), style[1]
+
+
+def preload():
+    """Load every runtime font now (main.py may call it once per boot)."""
+    for size, face in FILES:
+        loaded(size, face)

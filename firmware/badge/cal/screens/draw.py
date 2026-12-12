@@ -33,9 +33,8 @@ def _obj(parent, x, y, w, h):
 
 
 def _text(scr, x, y, s, style, color):
-    size, bold = style
-    font = getattr(lv, "font_montserrat_%d" % size)
-    y += F.y_offset(size)
+    font, bold = F.lv_font(style)  # a runtime .bin font, or the built-in fallback (R3)
+    y += F.y_offset(style)
     for dx in range(bold + 1):  # faux bold: the same text again, 1 px further right
         lbl = lv.label(scr)
         lbl.set_text(s)

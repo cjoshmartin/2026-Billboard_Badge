@@ -3,6 +3,7 @@
 
     python firmware/badge/tests/r1_golden.py            # render in the simulator, write tests/golden/
     python firmware/badge/tests/r1_golden.py --check    # render, compare with tests/golden/ (exit 1 on a diff)
+    python firmware/badge/tests/r1_golden.py --sync-fonts   # only copy data/fonts/*.bin into the sim (R3)
 
 Needs the lv_micropython simulator (firmware/sim/SIMULATOR.md): set
 LV_MICROPYTHON, or it uses the calendar checkout's build. Each case is drawn
@@ -91,6 +92,24 @@ def _lv_micropython():
     return None
 
 
+def sync_sim_fonts():
+    """Copy firmware/badge/data/fonts/*.bin into the simulator's /data/fonts (R3).
+    The sim only copies files that are missing there, so a regenerated font
+    would otherwise stay stale."""
+    src = os.path.join(BADGE, "data", "fonts")
+    dst = os.path.join(REPO, "firmware/sim/data/fonts")
+    os.makedirs(dst, exist_ok=True)
+    for f in sorted(os.listdir(src)):
+        if not f.endswith(".bin"):
+            continue
+        with open(os.path.join(src, f), "rb") as fh:
+            data = fh.read()
+        p = os.path.join(dst, f)
+        if not os.path.exists(p) or open(p, "rb").read() != data:
+            with open(p, "wb") as fh:
+                fh.write(data)
+
+
 def render_in_sim(cs):
     """Render the cases in the simulator; returns {name: (black, red, hash, ms)}."""
     lvm = _lv_micropython()
@@ -98,6 +117,7 @@ def render_in_sim(cs):
         raise RuntimeError("no lv_micropython simulator: set LV_MICROPYTHON")
     data = os.path.join(REPO, "firmware/sim/data")
     os.makedirs(data, exist_ok=True)
+    sync_sim_fonts()
     with open(os.path.join(data, "r1_spec.json"), "w") as f:
         json.dump(cs, f)
     env = dict(os.environ, SDL_VIDEODRIVER="dummy")
@@ -123,6 +143,9 @@ def main(argv):
     sys.path.insert(0, os.path.join(REPO, "tools"))
     import badge  # tools/badge.py: planes_to_png
 
+    if "--sync-fonts" in argv:
+        sync_sim_fonts()
+        return 0
     check = "--check" in argv
     cs = cases()
     got = render_in_sim(cs)

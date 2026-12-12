@@ -111,10 +111,18 @@ GY1 = 648
 CW = (GX1 - GX0) // 7  # 74
 GRID_TOP = GY0 + 62 + 26  # 112: under the weekday names and the 3 px rule
 GRID_W = CW * 7 + 1
+# R3: the bottom of the right-hand side is kept free for X1's weather box (D-43):
+# WEATHER_BOX = x 416..934, y 584..647, 64 px high. The grid's rows shrink to
+# stay above GRID_BOTTOM (8 px over the box) in every month, 6-row ones too;
+# the day numbers keep their size.
+WEATHER_H = 64
+WEATHER_BOX = (GX0, GY1 - WEATHER_H, GRID_W, WEATHER_H)
+GRID_BOTTOM = WEATHER_BOX[1] - 8  # 576
 
 
 def cell_height(rows):
-    return min(96, (GY1 - GRID_TOP) // rows)
+    """96 px for 4 rows, 92 for 5, 77 for 6."""
+    return min(96, (GRID_BOTTOM - GRID_TOP) // rows)
 
 
 def grid_ops(year, month, today, tasks, week_start=0):

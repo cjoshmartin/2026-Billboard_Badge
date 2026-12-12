@@ -1,3 +1,45 @@
+Calendar fonts (R3, D-42)
+-------------------------
+The calendar's screens (cal/screens/fonts.py) load these once per boot with
+the firmware's lvgl.binfont_create_from_buffer (through lib.smooth_text):
+
+  montserrat-18-medium.bin    9920 bytes  footer (Changed 7:00 AM)
+  montserrat-18-semibold.bin 10080 bytes  times, overdue dates, count, + N more
+  montserrat-18-bold.bin     10360 bytes  group headers, weekdays, offline bar, setup notice
+  montserrat-20-medium.bin   10952 bytes  setup screen labels and footer
+
+41 312 bytes in all. Characters: ASCII, ° · – — • … and ↻ (U+21BB, LVGL's
+refresh symbol from FontAwesome). 4 bpp, uncompressed, LVGL's light hinting:
+the same options as LVGL's built-in fonts. A missing or unreadable file falls
+back to the built-in 16 px (faux bold for SemiBold and Bold), never a crash.
+Their measurements (advances, kerning, line metrics) are in
+cal/screens/metrics.py, generated in the simulator by tests/r1_make_metrics.py.
+
+Sources (SIL Open Font License, OFL.txt; FontAwesome Free glyphs are OFL too):
+  Montserrat-Medium.ttf   LVGL v9.2.2 scripts/built_in_font/ (v7.200, as the built-ins)
+    421f26b23e2be6b98373d32acd3cb2897b154d4bf0a77d26534ce476e4cbed53
+  Montserrat-SemiBold.ttf JulietaUla/Montserrat tag v7.200, fonts/ttf/
+    fe698339382c45be7a3fb843908ad6f1990f6c2f7683322216deb58db8d082cb
+  Montserrat-Bold.ttf     JulietaUla/Montserrat tag v7.200, fonts/ttf/
+    0173e2eaf1a0382c57cb27de557dbde928d959ceb94f632cb16fcfe9fea0d128
+  FontAwesome5.woff       LVGL v9.2.2 scripts/built_in_font/FontAwesome5-Solid+Brands+Regular.woff
+    f4e42f6cd69e5dbdcccc0f2f5be136cebde0e427641e45403bf9173a92da95f4
+
+Reproduce from the repository root (the generator checks every source's and
+every output's SHA-256):
+
+  d=$(mktemp -d); mkdir "$d/ttf"
+  npm install --prefix "$d" --ignore-scripts --no-audit --no-fund lv_font_conv@1.5.3
+  curl -fL https://raw.githubusercontent.com/lvgl/lvgl/v9.2.2/scripts/built_in_font/Montserrat-Medium.ttf -o "$d/ttf/Montserrat-Medium.ttf"
+  curl -fL 'https://raw.githubusercontent.com/lvgl/lvgl/v9.2.2/scripts/built_in_font/FontAwesome5-Solid+Brands+Regular.woff' -o "$d/ttf/FontAwesome5.woff"
+  for w in SemiBold Bold; do curl -fL https://raw.githubusercontent.com/JulietaUla/Montserrat/v7.200/fonts/ttf/Montserrat-$w.ttf -o "$d/ttf/Montserrat-$w.ttf"; done
+  node firmware/tools/build_calendar_fonts.js "$d/node_modules/lv_font_conv" "$d/ttf"
+
+Then refresh the measurements and the golden images:
+  python firmware/badge/tests/r1_golden.py --sync-fonts
+  (the r1_make_metrics.py command in its docstring), python firmware/badge/tests/r1_golden.py
+
+
 Schedule fonts
 
 Opt-in use

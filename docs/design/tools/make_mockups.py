@@ -148,24 +148,27 @@ def task_rows(t, overdue):
 
 
 def draw_list(d, offline=None, tasks=TASKS, anytime=()):
+    # R3 (D-42): headers, times, count, "+ N more" and the footer at 18 px in real
+    # weights; task titles and checklist items 16 px, as the badge draws them.
     f_title = font("ExtraBold", 30)
-    f_group = font("Bold", 14)
-    f_task = font("Medium", 18)
-    f_sub = font("Medium", 15)
-    f_meta = font("SemiBold", 14)
-    f_foot = font("Medium", 14)
+    f_group = font("Bold", 18)
+    f_task = font("Medium", 16)
+    f_sub = font("Medium", 16)
+    f_meta = font("SemiBold", 18)
+    f_bar = font("Bold", 18)
+    f_foot = font("Medium", 18)
     x0, x1 = PAD, LIST_W - PAD
     y = PAD - 4
 
     over, today_l, later = group_tasks(TODAY, tasks)
     d.text((x0, y), "TO DO", font=f_title, fill=BLACK)
     count = f"{len(tasks) + len(anytime)} open"
-    d.text((x1 - text_w(d, count, f_meta), y + 12), count, font=f_meta, fill=BLACK)
+    d.text((x1 - text_w(d, count, f_meta), y + 14), count, font=f_meta, fill=BLACK)
     y += 46
 
     if offline:
         d.rectangle([x0, y, x1, y + 30], fill=RED)
-        d.text((x0 + 10, y + 7), offline, font=f_meta, fill=WHITE)
+        d.text((x0 + 10, y + 4), offline, font=f_bar, fill=WHITE)
         y += 40
 
     row_h, sub_h = 30, 24
@@ -199,14 +202,14 @@ def draw_list(d, offline=None, tasks=TASKS, anytime=()):
             break
         if row[0] == "group":
             y += 6
-            d.text((x0, y + 6), row[1], font=f_group, fill=row[2])
+            d.text((x0, y + 4), row[1], font=f_group, fill=row[2])
             d.line([x0, y + row_h - 4, x1, y + row_h - 4], fill=row[2], width=1)
             y += row_h
         elif row[0] == "sub":
             color = RED if row[2] else BLACK
             sx = x0 + 26
             d.rectangle([sx, y + 6, sx + 11, y + 17], outline=color, width=2)
-            d.text((sx + 20, y + 3), ellipsize(d, row[1], f_sub, x1 - sx - 20), font=f_sub, fill=color)
+            d.text((sx + 20, y + 2), ellipsize(d, row[1], f_sub, x1 - sx - 20), font=f_sub, fill=color)
             y += sub_h
         else:
             due, time_s, title, prio = row[1]
@@ -220,22 +223,22 @@ def draw_list(d, offline=None, tasks=TASKS, anytime=()):
                 mw += 18
             d.text((tx, y + 4), ellipsize(d, title, f_task, x1 - tx - mw), font=f_task, fill=color)
             if meta:
-                d.text((x1 - text_w(d, meta, f_meta), y + 7), meta, font=f_meta, fill=color)
+                d.text((x1 - text_w(d, meta, f_meta), y + 4), meta, font=f_meta, fill=color)
             y += row_h
             shown += 1
 
     # footer
     fy = H - PAD - 18
     d.line([x0, fy - 10, x1, fy - 10], fill=BLACK, width=1)
-    foot = "Updated 12:00 PM · Next 6:00 PM"  # D-37: refreshed each wake with a partial update of the footer box
-    d.text((x0, fy), foot, font=f_foot, fill=BLACK)
+    foot = "Changed 7:00 AM"  # D-40: when the list last changed (full refreshes only)
+    d.text((x0, fy - 2), foot, font=f_foot, fill=BLACK)
     battery(d, x1 - 40, fy, 78)
 
 
 def draw_month(d, year, month, today, x0, y0, x1, y1, tasks=TASKS):
     f_month = font("ExtraBold", 40)
     f_year = font("Medium", 40)
-    f_wd = font("Bold", 14)
+    f_wd = font("Bold", 18)
     f_day = font("SemiBold", 22)
 
     name = calendar.month_name[month].upper()
@@ -250,7 +253,9 @@ def draw_month(d, year, month, today, x0, y0, x1, y1, tasks=TASKS):
         d.text((x0 + i * cw + 8, y), wd, font=f_wd, fill=BLACK)
     y += 26
     d.line([x0, y, x0 + cw * 7, y], fill=BLACK, width=3)
-    ch = min(96, (y1 - y) // len(weeks))
+    # R3: keep 64 px (+ 8 px gap) under the grid for X1's weather box (D-43);
+    # the rows shrink, the day numbers don't.
+    ch = min(96, (y1 - 64 - 8 - y) // len(weeks))
 
     by_day = {}
     for t in tasks:
@@ -299,7 +304,7 @@ def screen_setup(notice=None):
     y = 120
     if notice:
         d.rectangle([48, y, 520, y + 34], fill=RED)
-        d.text((60, y + 8), notice, font=font("Bold", 16), fill=WHITE)
+        d.text((60, y + 6), notice, font=font("Bold", 18), fill=WHITE)
         y += 52
     f_n, f_b, f_s = font("ExtraBold", 28), font("Medium", 20), font("Bold", 24)
     steps = [
@@ -319,9 +324,9 @@ def screen_setup(notice=None):
             d.text((108, y + 18), "Password", font=f_b, fill=BLACK)
             d.text((220, y + 14), pw, font=f_s, fill=BLACK)
             y += 68
-    f_foot = font("Medium", 16)
-    d.line([48, H - 78, W - 48, H - 78], fill=BLACK, width=1)
-    d.text((48, H - 64), "Setup closes in 10 min if nobody joins, then the calendar sleeps.", font=f_foot, fill=BLACK)
+    f_foot = font("Medium", 20)  # R3: the footer at 20 px
+    d.line([48, H - 80, W - 48, H - 80], fill=BLACK, width=1)
+    d.text((48, H - 68), "Setup closes in 10 min if nobody joins, then the calendar sleeps.", font=f_foot, fill=BLACK)
     d.text((48, H - 40), "To open it again: hold User A and press RESET.", font=f_foot, fill=BLACK)
     # QR: v2-L holds the WIFI: string for an 12-char SSID + 8-digit password
     d.rectangle([600, 120, 912, 432], outline=BLACK, width=2)

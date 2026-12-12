@@ -25,6 +25,7 @@ LIST_BOX = (0, 66, 384, 549)
 FOOTER_BOX = (24, 622, 336, 30)
 FOOT_Y = 630  # H - PAD - 18
 BATTERY_X = L.X1 - 40
+FOOT_ROOM = BATTERY_X - L.X0 - 8  # the footer text's width, left of the battery
 
 
 def local_offset(today, now_min, now_epoch):
@@ -68,6 +69,12 @@ def battery_ops(x, y, level):
     return out
 
 
+def footer_style(text):
+    """FOOT (18 px, R3), or the built-in 16 px when the text doesn't fit left of
+    the battery (the D-37 "Updated ... Next ..." form; D-40's "Changed" fits)."""
+    return F.FOOT if F.text_width(text, F.FOOT) <= FOOT_ROOM else F.FOOT_LONG
+
+
 def footer_text(today, now_min, status, footer="updated", clock_24h=False):
     if footer == "changed" and status.get("changed_at") is not None:
         off = local_offset(today, now_min, status["updated_at"])
@@ -83,11 +90,12 @@ def offline_text(today, now_min, status, clock_24h=False):
 
 def list_ops(today, now_min, tasks, status, footer="updated", clock_24h=False):
     out = [O.text(L.X0, 20, "TO DO", F.TITLE),
-           O.text(L.X1, 32, "%d open" % len(tasks), F.COUNT, align="r")]
+           O.text(L.X1, 34, "%d open" % len(tasks), F.COUNT, align="r")]  # on TO DO's baseline
     top = L.TOP
     if status.get("offline_since") is not None:
         out.append(O.box(L.X0, top, L.X1 - L.X0 + 1, 31, O.RED, "offline"))
-        out.append(O.text(L.X0 + 10, top + 7, offline_text(today, now_min, status, clock_24h),
+        out.append(O.text(L.X0 + 10, top + 4, F.cut(offline_text(today, now_min, status, clock_24h),
+                                                     F.BANNER, L.X1 - L.X0 - 20),
                           F.BANNER, O.WHITE, "offline"))
         top += L.BANNER_H
     rows, _ = L.fit(today, tasks, top, L.BOTTOM, clock_24h)
@@ -96,28 +104,29 @@ def list_ops(today, now_min, tasks, status, footer="updated", clock_24h=False):
         if kind == "group":
             red = row[3] == "overdue"
             col, why = (O.RED, "overdue") if red else (O.BLACK, "")
-            out.append(O.text(L.X0, y + L.GROUP_GAP + 6, row[2], F.GROUP, col, why))
+            out.append(O.text(L.X0, y + L.GROUP_GAP + 4, row[2], F.GROUP, col, why))
             out.append(O.box(L.X0, y + L.GROUP_GAP + L.ROW_H - 4, L.X1 - L.X0 + 1, 1, col, why))
         elif kind == "task":
             _, _, title, meta, bang, overdue, mw = row
             col, why = (O.RED, "overdue") if overdue else (O.BLACK, "")
             out.append(O.frame(L.X0, y + 7, 16, 16, 2, col, why))
             out.append(O.text(L.TEXT_X, y + 4, title, F.TASK, col, why))
-            if meta:
-                out.append(O.text(L.X1, y + 7, meta, F.META, col, why, align="r"))
+            if meta:  # on the title's baseline
+                out.append(O.text(L.X1, y + 4, meta, F.META, col, why, align="r"))
             if bang:
-                out.append(O.text(L.X1 - mw - 14, y + 2, "!", F.BANG, O.RED, "priority"))
+                out.append(O.text(L.X1 - mw - 14, y - 2, "!", F.BANG, O.RED, "priority"))
         elif kind == "item":
             _, _, s, overdue = row
             col, why = (O.RED, "overdue") if overdue else (O.BLACK, "")
             out.append(O.frame(L.ITEM_X, y + 6, 12, 12, 2, col, why))
-            out.append(O.text(L.ITEM_TEXT_X, y + 3, s, F.ITEM, col, why))
+            out.append(O.text(L.ITEM_TEXT_X, y + 2, s, F.ITEM, col, why))
         elif kind == "more":
             out.append(O.text(L.X0, y + 4, "+ %d more in TickTick" % row[2], F.MORE))
         elif kind == "empty":
             out.append(O.text(L.X0, y + 12, "Nothing due this month.", F.TASK))
     # footer: the rule, then the text and battery in their own fixed box
     out.append(O.box(L.X0, FOOT_Y - 10, L.X1 - L.X0 + 1, 1))
-    out.append(O.text(L.X0, FOOT_Y, footer_text(today, now_min, status, footer, clock_24h), F.FOOT))
+    foot = footer_text(today, now_min, status, footer, clock_24h)
+    out.append(O.text(L.X0, FOOT_Y - 2, foot, footer_style(foot)))
     out += battery_ops(BATTERY_X, FOOT_Y, battery_level(status.get("battery_pct")))
     return out

@@ -36,15 +36,24 @@ for name, call, args in spec:
 from cal.screens import fonts as F
 
 bad = 0
-for size in (14, 16, 24, 28, 32, 40, 48):
-    font = getattr(lv, "font_montserrat_%d" % size)
+styles = [(size, 0) for size in (14, 16, 24, 28, 32, 40, 48)] + [(size, 0, face) for size, face in sorted(F.FILES)]
+for style in styles:
+    font = F.lv_font(style)[0]  # R3: the runtime .bin fonts too
+    if len(style) > 2 and F.loaded(style[0], style[2]) is None:
+        bad += 1
+        print("R1WIDTH", style, "didn't load")
+        continue
     for s in ("TO DO", "15 open", "Renew car registration", "Email landlord about heater", "Nov 28",
               "3:30 PM", "12:00 AM", "Update the README", "+ 6 more in TickTick", "Cafe with Zoe and Jose",
               "AVAWATo.r,Ty'Yo", "WAVE yoyo Tj fj LT", "Set up Wi-Fi", "DECEMBER ", "Charge me",
-              "TODAY \u2022 SAT DEC 12", "Updated 12:00 PM \u2022 Next 6:00 PM", "\u00b0F"):
+              "TODAY \u2022 SAT DEC 12", "Updated 12:00 PM \u2022 Next 6:00 PM", "\u00b0F",
+              "OFFLINE \u2022 list from Fri 7:00 PM", "Changed 7:00 AM", "Password", "-12\u00b0 \u2014 H 91\u00b0 L 79\u00b0",
+              "\u21bb 7:00 AM \u00b7 Wait\u2026 \u2013 ok"):
+        if len(style) == 2 and any(ord(c) > 255 and c != "\u2022" for c in s):
+            continue  # not in the built-in fonts
         want = lv.text_get_width(s, len(s.encode()), font, 0)
-        got = F.text_width(s, (size, 0))
+        got = F.text_width(s, style)
         if want != got:
             bad += 1
-            print("R1WIDTH", size, repr(s), "lvgl", want, "fonts", got)
+            print("R1WIDTH", style, repr(s), "lvgl", want, "fonts", got)
 print("R1WIDTHS", bad)
