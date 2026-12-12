@@ -1,76 +1,660 @@
-"""The calendar's wake cycle (docs/calendar-plan.md section 2.1).
+"""The calendar's wake cycle (docs/calendar-plan.md section 2.1), I1.
 
-P0 SKELETON: every step is a stub that logs; I1 fills them in with the
-tracks' modules. The cycle runs once per boot. With /data/dev.json
-{"stay_awake": true} it returns to the REPL at the end instead of sleeping.
+Every wake is a fresh boot (timer, the update button SW6, RESET, power-on) and
+runs this once, top to bottom, then deep-sleeps until the next wake time:
+
+  battery (before Wi-Fi) -> low? charge-me screen, sleep
+  setup needed (no Wi-Fi saved, User A held at reset)? -> captive portal
+  join Wi-Fi -> fails: failed_wakes += 1, offline bar over the saved list,
+                       3rd failure in a row: the portal with a red notice (D-11)
+  NTP -> fetch from the task source (config task_source: demo now, T1's
+  ticktick later) -> save tasks.json -> draw only if the screen would change
+  (D-40: full refresh, else nothing) -> next wake time -> deep sleep
+
+LEDs (D-41): boot.py starts S1's dim blue chase on a button/RESET/power-on
+wake; this file ends it with a green (worked) or red (Wi-Fi or fetch failed)
+flash. Timer wakes stay dark. lib/epd.py's own debug LEDs (red blink during a
+refresh) are muted (mute_driver_leds).
+
+Dev switches in /data/dev.json (all off by default):
+  stay_awake        true: run once, then back to the REPL instead of sleeping
+                    (no watchdog either)
+  wake_every_min    N: test schedule, a timer wake every N minutes
+  demo_offset_s     S: the demo clock, local time = real time + S (the 00:05
+                    checks without waiting for midnight)
+  demo_tasks_day    "YYYY-MM-DD": pin the demo tasks' dates to that day (by
+                    default they move with today)
+  portal_timeout_s  S: a shorter setup portal for tests
+  partial_updates, partial_cap: R2's switches (cal/screens/refresh.py)
+
+The task source hook (T1): source(cfg) picks the module named by task_source;
+it needs fetch(now) -> [C-1 task dicts] and connected() -> bool, and raises
+contracts.AuthError (no or bad token: need_auth() shows the Connect-TickTick
+screen) or contracts.FetchError (offline bar, keep the saved list).
+
+Every wake ends with one summary line in /data/log.txt and in /data/wakes.txt
+(tools/readlog.py prints them).
 
 tools/badge.py skips this file once (it writes /data/dev_skip_main, then
-resets) to get a clean interpreter without running a wake.
-
-Stop it from the REPL: Ctrl-C at any time. The cycle is plain synchronous
-code (no asyncio tasks are left queued), and the log is flushed on the way out.
-Don't soft-reset (Ctrl-D) to start again: LVGL's state doesn't survive it, so
-this file hard-resets instead. Use machine.reset() or tools/badge.py.
+resets) to get a clean interpreter without running a wake. Ctrl-C stops it at
+any time (back to the REPL; the watchdog, if started, still resets the board
+3 min later). Don't soft-reset (Ctrl-D): LVGL's state doesn't survive it, so
+this file hard-resets instead.
 """
 
+import gc
 import machine
 import os
 import time
 
 import cal
 
+WDT_MS = 180000  # whole-cycle watchdog; fed between steps
+PORTAL_SLACK_S = 300  # the portal may run past its timeout (a join, the refresh)
+UNSET_RETRY_S = 3 * 3600  # clock never set (RESET or power loss and no NTP): try again then
+LOW_BATT_RETRY_S = 3600  # charge-me shown: look for USB this often
+LOW_BATT_HYST = 3  # leave the charge-me screen at threshold + this, or on USB
+BAT_HYST = 3  # the footer's battery % only moves when it changed by this much
+WDT_RESET = 3  # machine.WDT_RESET
+STATE_PATH = "/data/wake.json"  # list hash, changed_at, last day drawn, battery % shown
+WAKES_PATH = "/data/wakes.txt"  # one CSV line per wake (tools/readlog.py)
+WAKES_MAX = 32 * 1024
+WAKES_FIELDS = ("v", "t", "wake", "ms", "did", "mv", "pct", "usb", "wifi", "fetch",
+                "fails", "heap_min", "int_min", "late_s", "rc", "next")
+
+# ---------------------------------------------------------------- pure helpers (host-tested)
+
+
+def leds_for(wake, reset_cause):
+    """D-41: LED feedback only when a person started this wake: SW6, RESET or
+    power-on (the RESET button reports power-on on the S3). Not a timer, and not
+    a watchdog reset."""
+    return wake in ("button", "reset", "power_on") and reset_cause != WDT_RESET
+
+
+def setup_needed(setup_requested, wifi_saved):
+    """Open the portal before joining: User A held at reset, or no Wi-Fi saved.
+    (3 failed wakes opens it after the saved Wi-Fi fails again, in run().)"""
+    return bool(setup_requested or not wifi_saved)
+
+
+def test_next(now, prev_target, every_min):
+    """The test schedule's next wake: prev_target + N min (so wakes don't creep
+    by the awake time), skipping slots less than a minute away."""
+    step = int(every_min * 60)
+    t = prev_target if prev_target else now
+    t += step
+    while t <= now + 60:
+        t += step
+    return t
+
+
+def stable_sort(tasks):
+    """C-1 order (plan 4.3), keeping the source's order on ties. MicroPython's
+    sort isn't stable, so contracts.sort_tasks() can shuffle ties (R1 handoff)."""
+    from cal import contracts as C
+
+    keyed = [(C.task_sort_key(t), i) for i, t in enumerate(tasks)]
+    keyed.sort()
+    return [tasks[i] for _, i in keyed]
+
+
+def list_hash(tasks):
+    """A short hash of what the list says (not when it was fetched)."""
+    import hashlib
+    import binascii
+
+    rows = [(t.get("id"), t.get("title"), t.get("due"), t.get("time"), t.get("priority"),
+             t.get("list"), tuple(t.get("items") or ())) for t in tasks]
+    return binascii.hexlify(hashlib.sha256(repr(rows).encode()).digest()[:8]).decode()
+
+
+def shown_pct(pct, prev):
+    """Battery % for the footer icon with a little hysteresis, so ADC noise at a
+    level boundary can't flip the icon (and cost a 34 s refresh) every wake."""
+    if pct is None:
+        return None
+    if prev is not None and abs(pct - prev) < BAT_HYST:
+        return prev
+    return pct
+
+
+def battery_low(bat, threshold, shown):
+    """Below the threshold on battery -> True. Once the charge-me screen is up
+    (`shown`) it stays until USB or threshold + LOW_BATT_HYST."""
+    if not bat or bat.get("usb") or bat.get("pct") is None:
+        return False
+    limit = threshold + (LOW_BATT_HYST if shown else 0)
+    return bat["pct"] < limit
+
+
+def wakes_line(s):
+    """The /data/wakes.txt CSV line for a summary dict."""
+    out = []
+    for k in WAKES_FIELDS:
+        v = s.get(k)
+        if v is None:
+            v = ""
+        elif v is True:
+            v = 1
+        elif v is False:
+            v = 0
+        out.append(str(v).replace(",", ";"))
+    return ",".join(out)
+
+
+def ymd(s):
+    from cal import contracts as C
+
+    return C.parse_date(s) if s else None
+
+
+# ---------------------------------------------------------------- small board helpers
+
 
 def _ms():
-    return time.ticks_diff(time.ticks_ms(), cal.BOOT.get("boot_ms", 0))
+    """ms since the interpreter started (ROM and bootloader time not counted)."""
+    try:
+        return time.ticks_ms()
+    except AttributeError:  # CPython (host tests)
+        return int(time.monotonic() * 1000)
 
 
-def step(name, msg="stub", **fields):
+def _read_json(path):
+    from cal import config
+
+    return config._read_json(path)
+
+
+def _write_json(path, doc):
+    from cal import config
+
+    config._write_json(path, doc)
+
+
+def load_state():
+    st = _read_json(STATE_PATH)
+    return st if isinstance(st, dict) else {}
+
+
+def load_tasks_doc():
+    """/data/tasks.json if it's a valid C-1 document, else None (a corrupt file
+    is ignored, not fatal)."""
+    from cal import contracts as C
     from cal import log
 
-    log.info("step", name + ": " + msg, ms=_ms(), **fields)
+    doc = _read_json(C.TASKS_PATH)
+    if doc is None:
+        return None
+    errs = C.tasks_errors(doc)
+    if errs:
+        log.warn("tasks", "saved list ignored", err=errs[0])
+        return None
+    return doc
 
 
-def wake_cycle():
-    from cal import config
+def mute_driver_leds():
+    """lib/epd.py blinks LED 0 red through a whole refresh, green after it, and
+    blue while LVGL flushes (debug code from the badge's demo firmware). The
+    calendar's LEDs belong to D-41 (cal/power.py), so give lib.led_bar's bar a
+    buffer that never reaches the LEDs. lib/ isn't edited (plan 2.2)."""
+    try:
+        from lib import led_bar
+
+        class _Mute(list):
+            def fill(self, v):
+                pass
+
+            def write(self):
+                pass
+
+        led_bar.leds.leds = _Mute([(0, 0, 0)] * led_bar.NUM_LEDS)
+    except Exception as e:
+        from cal import log
+
+        log.warn("leds", "couldn't mute lib.led_bar", err=repr(e))
+
+
+class Watchdog:
+    """machine.WDT for the whole cycle (brief item 8), fed between steps. During
+    the portal a timer feeds it, but only until a deadline, so a hang there
+    still resets the board. Off with stay_awake (the REPL would be reset)."""
+
+    def __init__(self, on):
+        self.wdt = machine.WDT(timeout=WDT_MS) if on else None
+        self.timer = None
+        self.until = 0
+
+    def feed(self):
+        if self.wdt:
+            self.wdt.feed()
+
+    def _tick(self, _t):
+        if _ms() < self.until:  # ticks_ms can't wrap within one wake
+            self.feed()
+
+    def hold(self, seconds):
+        """Keep it fed for up to `seconds` (a long step such as the portal)."""
+        if not self.wdt:
+            return
+        self.feed()
+        self.until = _ms() + int(seconds * 1000)
+        self.timer = machine.Timer(2)  # 3 is power's LED timer
+        self.timer.init(period=10000, mode=machine.Timer.PERIODIC, callback=self._tick)
+
+    def release(self):
+        if self.timer:
+            self.timer.deinit()
+            self.timer = None
+        self.feed()
+
+
+def _heap():
+    """(gc free, internal RAM free) now."""
+    gc.collect()
+    free = gc.mem_free() if hasattr(gc, "mem_free") else None
+    internal = None
+    try:
+        import esp32
+
+        internal = sum(r[2] for r in esp32.idf_heap_info(esp32.HEAP_DATA) if r[0] < 1 << 20)
+    except Exception:
+        pass
+    return free, internal
+
+
+# ---------------------------------------------------------------- the task source (T1's hook)
+
+
+def source(cfg):
+    """The task source named by config.json task_source (C-2, C-7):
+    "demo" -> cal/source_demo.py; "ticktick" -> cal/ticktick.py (T1)."""
+    if cfg.get("task_source") == "ticktick":
+        from cal import ticktick
+
+        return ticktick
+    from cal import source_demo
+
+    return source_demo
+
+
+def fetch_tasks(src, cfg, dev, today):
+    """C-1 task dicts from the source, in contract order. Raises AuthError
+    (no token) or FetchError / anything else (keep the saved list)."""
+    from cal import contracts as C
+
+    if not src.connected():
+        raise C.AuthError("not connected")
+    arg = today
+    if cfg.get("task_source") != "ticktick" and ymd(dev.get("demo_tasks_day")):
+        arg = ymd(dev["demo_tasks_day"])  # demo tasks pinned to a day (dev switch)
+    return stable_sort(list(src.fetch(arg)))
+
+
+def need_auth(src, w):
+    """T1's hook: the source has no TickTick token, or it was refused
+    (AuthError). Draw the Connect-TickTick screen (R1 screen-05) with the
+    source's URLs if it gives them (T1: connect_urls() -> (url, alt_url)), then
+    sleep to the next wake like a failed fetch (the saved list stays)."""
+    from cal import log
+
+    urls = getattr(src, "connect_urls", None)
+    if not urls:
+        log.warn("auth", "source not connected and has no connect_urls(): nothing drawn")
+        return
+    from cal import screens
+    from cal.screens import refresh
+
+    h = screens.connect_ticktick(*urls())
+    panel(w, refresh.update(h))
+
+
+# ---------------------------------------------------------------- one wake
+
+
+class Wake:
+    """What this wake did, for the summary line."""
+
+    def __init__(self, wake, reset_cause, leds, wdt):
+        self.s = {"v": 1, "wake": wake, "rc": reset_cause, "did": "none", "wifi": "-",
+                  "fetch": "-", "fails": 0}
+        self.leds = leds
+        self.wdt = wdt
+        self.heap_min = None
+        self.int_min = None
+        self.sample()
+
+    def sample(self):
+        free, internal = _heap()
+        if free is not None:
+            self.heap_min = free if self.heap_min is None else min(self.heap_min, free)
+        if internal is not None:
+            self.int_min = internal if self.int_min is None else min(self.int_min, internal)
+
+    def step(self):
+        self.sample()
+        self.wdt.feed()
+
+    def note(self, r):
+        """refresh.update()'s result."""
+        if r:
+            self.s["did"] = r.get("did", "none")
+            self.s["refresh_ms"] = r.get("ms")
+
+    def summary(self, next_epoch=None):
+        from cal import clock, log
+
+        s = self.s
+        s["t"] = clock.now()
+        s["ms"] = _ms()
+        s["heap_min"] = self.heap_min
+        s["int_min"] = self.int_min
+        s["next"] = next_epoch
+        log.info("wake", "summary", **{k: s.get(k) for k in WAKES_FIELDS if k != "v"})
+        try:
+            line = wakes_line(s) + "\n"
+            try:
+                size = os.stat(WAKES_PATH)[6]
+            except OSError:
+                size = 0
+            if size + len(line) > WAKES_MAX:
+                with open(WAKES_PATH) as f:
+                    old = f.read()
+                old = old[len(old) // 2:]
+                old = old[old.find("\n") + 1:]
+                _write_json_text(WAKES_PATH, old + line)
+            else:
+                with open(WAKES_PATH, "a") as f:
+                    f.write(line)
+        except Exception as e:
+            log.warn("wake", "wakes.txt not written", err=repr(e))
+
+    def finish(self, ok, next_epoch):
+        """The summary, then D-41's flash (button/RESET wakes only), then sleep.
+        Returns only with stay_awake."""
+        from cal import power
+
+        self.summary(next_epoch)
+        if self.leds:
+            power.leds_flash(ok)
+        self.wdt.release()
+        power.sleep_until(next_epoch)
+
+
+def _write_json_text(path, text):
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.rename(tmp, path)
+
+
+def next_wake(dev, now_real, offset, clock_ok):
+    """(real epoch to wake at, local "HH:MM" for the footer)."""
+    from cal import clock, power
+
+    every = dev.get("wake_every_min")
+    if isinstance(every, (int, float)) and not isinstance(every, bool) and every > 0:
+        prev = power.rtc_get("_wake_at") if power.wake_reason() == "timer" else None
+        t = test_next(now_real, prev, every)
+    elif not clock_ok:
+        t = now_real + UNSET_RETRY_S
+    else:
+        t = clock.next_wake(now_real + offset) - offset
+    return t, clock.hhmm(t + offset)
+
+
+def portal(w, notice=None, dev=None):
+    """The captive portal (W1), LEDs paused, watchdog held for its length.
+
+    The setup screen stays on the panel after a timeout (its footer says how to
+    open setup again), so a later portal with the same notice doesn't redraw it
+    (RTC key setup_shown; any other screen clears it)."""
+    from cal import contracts as C
+    from cal import log, portal as P, power
+
+    timeout = (dev or {}).get("portal_timeout_s") or C.PORTAL_TIMEOUT_S
+    key = notice or ""
+    draw = power.rtc_get("setup_shown") != key
+    if w.leds:
+        power.leds_busy(False)  # the panel says what to do; no chase for 10 min
+    w.wdt.hold(timeout + PORTAL_SLACK_S)
+    try:
+        result = P.run(timeout_s=timeout, notice=notice, draw=draw)
+    finally:
+        w.wdt.release()
+    if draw:
+        power.rtc_set("setup_shown", key)
+    w.s["portal"] = result
+    log.info("portal", "result", result=result, notice=bool(notice), drawn=draw)
+    if result == "joined" and w.leds:
+        power.leds_busy(True)
+    w.sample()
+    return result
+
+
+def panel(w, r):
+    """refresh.update()'s result: note it; the setup screen is gone."""
+    from cal import power
+
+    w.note(r)
+    if r and r.get("did") != "none":
+        power.rtc_set("setup_shown", None)
+
+
+def run():
+    from cal import clock, config, log, power, wifi
     from cal import contracts as C
 
     boot = cal.BOOT
-    cfg = config.load_config()
+    why = power.wake_reason()
+    rc = boot.get("reset_cause")
+    leds = bool(boot.get("leds"))
+    bat = power.battery()  # before any Wi-Fi: GPIO14 is on ADC2
     dev = config.load_dev()
-    secrets = config.load_secrets()
-    step("wake", "start", wake=boot.get("wake"), setup_requested=boot.get("setup_requested"),
-         task_source=cfg["task_source"], stay_awake=dev.get("stay_awake"))
+    stay = bool(dev.get("stay_awake"))
+    w = Wake(why, rc, leds, Watchdog(not stay))
+    if bat:
+        w.s.update(mv=bat["mv"], pct=bat["pct"], usb=bat["usb"])
+    mute_driver_leds()
 
-    # 1. Battery, before Wi-Fi: GPIO14 is on ADC2 (S1: power.battery_pct)
-    battery = None
-    step("battery", "stub (S1 power.battery_pct)", pct=battery)
-    # 2. Below low_battery_pct: the charge-me screen once, then sleep (R1 + S1)
-    step("low_battery", "stub (R1 screens.low_battery)", threshold=cfg["low_battery_pct"])
-    # 3. Setup needed? No Wi-Fi saved, User A held at reset, or 3 failed wakes
-    failed_wakes = 0  # S1: power.rtc_get("failed_wakes")
-    wifi_saved = config.has_wifi(secrets)
-    setup = bool(boot.get("setup_requested") or not wifi_saved
-                 or failed_wakes >= C.FAILED_WAKES_FOR_SETUP)
-    step("setup_check", "computed", setup_needed=setup, wifi_saved=wifi_saved,
-         failed_wakes=failed_wakes)
-    # 4. Captive portal, 10 min at most (W1: portal.run)
-    step("portal", "stub (W1 portal.run)" if setup else "not needed")
-    # 5. Join Wi-Fi (W1: wifi.join; P0's cal/wifi.py stub joins /data/dev_wifi.json)
-    step("join_wifi", "stub (W1 wifi.join)")
-    # 6. Set the clock from NTP (S1: clock.sync)
-    step("ntp", "stub (S1 clock.sync)")
-    # 7. TickTick token? (T1: ticktick.connected; the demo source is always connected)
-    step("token_check", "stub (T1 ticktick.connected)", task_source=cfg["task_source"])
-    # 8. Fetch tasks and save /data/tasks.json (C-1)
-    step("fetch", "stub (I1: source_demo.write, T1: ticktick.fetch)")
-    # 9. Draw; refresh only if the render hash changed (R1 screens.calendar, R2 refresh.update)
-    step("render", "stub (R1 screens.calendar, R2 screens.refresh.update)")
-    # 10. Next wake time and deep sleep (S1: clock.next_wake, power.sleep_until)
-    step("next_wake", "stub (S1 clock.next_wake)", wake_times=",".join(cfg["wake_times"]))
-    if dev.get("stay_awake"):
-        step("sleep", "stay_awake is set in /data/dev.json: back to the REPL")
+    cfg = config.load_config()
+    rule = clock.rule(cfg)
+    if rule != cfg["tz_posix"] and rule != "UTC0":
+        # tz_posix saved before S1 (or by hand) disagrees with tz_name's rule:
+        # keep the file honest (clock.rule() already prefers the name)
+        log.info("config", "tz_posix rewritten from tz_name", tz_name=cfg["tz_name"], was=cfg["tz_posix"],
+                 now=rule)
+        cfg["tz_posix"] = rule
+        config.save_config(cfg)
+    offset = dev.get("demo_offset_s") or 0
+    if not isinstance(offset, int):
+        offset = 0
+    st = load_state()
+    failed = power.rtc_get("failed_wakes", 0) or 0
+    log.info("wake", "start", wake=why, leds=leds, setup_requested=boot.get("setup_requested"),
+             failed_wakes=failed, task_source=cfg["task_source"], stay_awake=stay,
+             every_min=dev.get("wake_every_min"), demo_offset_s=offset or None)
+
+    # ---- low battery (D-31): the charge-me screen once, then sleep until USB
+    shown = bool(power.rtc_get("low_batt_shown"))
+    if battery_low(bat, cfg["low_battery_pct"], shown):
+        if not shown:
+            from cal import screens
+            from cal.screens import refresh
+
+            doc = load_tasks_doc()
+            last = clock.local_now(doc["fetched_at"] + offset) if doc and clock.is_set() else None
+            panel(w, refresh.update(screens.low_battery(last, bat["pct"])))
+            power.rtc_set("low_batt_shown", True)
+        w.s["fetch"] = "low_battery"
+        log.info("battery", "low: charge me", pct=bat["pct"], mv=bat["mv"])
+        return w.finish(False, clock.now() + LOW_BATT_RETRY_S)
+    if shown:
+        power.rtc_set("low_batt_shown", None)
+
+    # ---- setup: User A held at reset, or no Wi-Fi saved (D-11)
+    if setup_needed(boot.get("setup_requested"), config.has_wifi(config.load_secrets())):
+        result = portal(w, dev=dev)
+        if result != "joined" and not config.has_wifi(config.load_secrets()):
+            # D-28: nobody set it up and there's nothing to join: the setup screen
+            # stays, and the next scheduled wake opens the portal again
+            wifi.off()
+            w.s["wifi"] = "no_saved_network"
+            t, _ = next_wake(dev, clock.now(), offset, clock.is_set())
+            return w.finish(False, t)
+        cfg = config.load_config()  # the portal may have saved a new time zone
+    w.step()
+
+    # ---- Wi-Fi
+    ok, reason = wifi.join()
+    gave_up = False
+    if not ok and config.has_wifi(config.load_secrets()):
+        failed += 1
+        power.rtc_set("failed_wakes", failed)
+        if failed >= C.FAILED_WAKES_FOR_SETUP:
+            # D-11's automatic setup, keeping the saved networks until a new one joins
+            nets = wifi.saved_networks()
+            name = nets[0][0] if nets else "the saved Wi-Fi"
+            notice = "Couldn't reach %s on the last %d wakes." % (name, C.FAILED_WAKES_FOR_SETUP)
+            if portal(w, notice=notice, dev=dev) == "joined":
+                ok, reason = wifi.join()  # the portal leaves the station connected
+            else:
+                gave_up = True  # the setup screen stays up (its footer says what to do)
+    w.s["wifi"] = reason
+    w.step()
+    if ok and failed:
+        failed = 0
+        power.rtc_set("failed_wakes", 0)
+    w.s["fails"] = failed
+
+    synced = False
+    if ok:
+        synced = clock.sync()
+        if synced and why == "timer":
+            target = power.rtc_get("_wake_at")
+            if target is not None:
+                late = -clock.early_by(target)
+                w.s["late_s"] = late
+                if -late > clock.EARLY_S:
+                    w.s["did"] = "resleep"
+                    w.summary(target)
+                    w.wdt.release()
+                    power.resleep_if_early()  # sleeps again; returns only with stay_awake
+                    return
+    clock_ok = clock.is_set()
+    now_real = clock.now()
+    now = now_real + offset
+    today = clock.local_now(now)
+    t_next, next_hhmm = next_wake(dev, now_real, offset, clock_ok)
+    if gave_up:
+        wifi.off()
+        return w.finish(False, t_next)
+
+    # ---- tasks
+    doc = None
+    fetched = False
+    src = None
+    if ok and clock_ok:
+        src = source(cfg)
+        try:
+            tasks = fetch_tasks(src, cfg, dev, today)
+            doc = C.validate_tasks({"v": C.TASKS_VERSION, "fetched_at": now_real, "tasks": tasks})
+            _write_json(C.TASKS_PATH, doc)
+            fetched = True
+            w.s["fetch"] = "ok"
+        except C.AuthError as e:
+            w.s["fetch"] = "auth"
+            log.warn("fetch", "not signed in", err=repr(e))
+        except Exception as e:  # FetchError, network, parse
+            w.s["fetch"] = "failed"
+            log.exception("fetch", e)
+    elif ok:
+        w.s["fetch"] = "no_clock"
+        log.warn("fetch", "skipped: the clock isn't set (NTP failed after a power loss or RESET)")
+    wifi.off()  # before drawing (R2) and before sleep
+    w.step()
+
+    if w.s["fetch"] == "auth":
+        need_auth(src, w)
+        return w.finish(False, t_next)
+
+    if doc is None:
+        doc = load_tasks_doc()
+    if doc is None or not clock_ok:
+        log.warn("render", "nothing to draw", saved_list=doc is not None, clock_set=clock_ok)
+        return w.finish(False, t_next)
+
+    # ---- what the list says, and when it last changed (D-35 footer)
+    lh = list_hash(doc["tasks"])
+    changed_at = st.get("changed_at")
+    if fetched and (lh != st.get("list_hash") or not changed_at):
+        changed_at = now
+        st["list_hash"] = lh
+        st["changed_at"] = changed_at
+    if not changed_at:
+        changed_at = doc["fetched_at"] + offset
+    pct = shown_pct(bat["pct"] if bat else None, st.get("bat_pct"))
+    status = {
+        "offline_since": None if fetched else doc["fetched_at"] + offset,
+        "battery_pct": pct,
+        "updated_at": now,
+        "next_wake": next_hhmm,
+        "changed_at": changed_at,
+    }
+    day = C.format_date(*today[:3])
+    full = st.get("day") is not None and st.get("day") != day  # first wake of a new day (00:05)
+    now_min = today[3] * 60 + today[4]
+
+    # ---- the panel: nothing if the screen is the same (D-40), else a full refresh
+    from cal import screens
+    from cal.screens import ops, refresh
+
+    h = ops.render_hash(screens.calendar_ops(today, now_min, doc, status))
+    if h == refresh.load_state().get("hash") and not full:
+        log.info("render", "same screen: panel not touched", hash=h)
     else:
-        step("sleep", "stub (S1 power.sleep_until): back to the REPL")
+        gc.collect()
+        h = screens.calendar(today, now_min, doc, status)
+        w.step()
+        panel(w, refresh.update(h, full=full))
+    st.update(day=day, bat_pct=pct, v=1)
+    _write_json(STATE_PATH, st)
+    w.step()
+    return w.finish(fetched, t_next)
+
+
+def safe_sleep(w=None):
+    """After an unexpected error: LEDs off (red flash on a person's wake), Wi-Fi
+    off, sleep to the next wake time (or an hour). Never stays awake with the
+    radio on."""
+    from cal import log, power
+
+    try:
+        if cal.BOOT.get("leds"):
+            power.leds_flash(False)
+    except Exception:
+        pass
+    try:
+        from cal import config
+
+        if config.load_dev().get("stay_awake"):
+            return
+    except Exception:
+        pass
+    try:
+        from cal import clock
+
+        t = clock.next_wake() if clock.is_set() else clock.now() + 3600
+    except Exception:
+        t = None
+    log.flush()
+    try:
+        if t is not None:
+            power.sleep_until(t)
+    except Exception as e:
+        log.exception("main", e)
+        log.flush()
+    machine.deepsleep(3600 * 1000)
 
 
 def main():
@@ -85,26 +669,34 @@ def main():
     from cal import log
 
     try:
-        wake_cycle()
+        run()
     except KeyboardInterrupt:
         log.warn("main", "interrupted (Ctrl-C)")
+        try:
+            from cal import power
+
+            power.leds_busy(False)
+        except Exception:
+            pass
     except Exception as e:
         log.exception("main", e)
+        safe_sleep()
     finally:
         log.info("main", "done", ms=_ms())
         log.flush()
 
 
-try:
-    os.remove("/data/dev_skip_main")  # contracts.DEV_SKIP_MAIN_PATH
-    _skip = True
-except OSError:
-    _skip = False
+if __name__ == "__main__":
+    try:
+        os.remove("/data/dev_skip_main")  # contracts.DEV_SKIP_MAIN_PATH
+        _skip = True
+    except OSError:
+        _skip = False
 
-if _skip:
-    from cal import log
+    if _skip:
+        from cal import log
 
-    log.info("main", "skipped once for tools/badge.py")
-    log.flush()
-else:
-    main()
+        log.info("main", "skipped once for tools/badge.py")
+        log.flush()
+    else:
+        main()
