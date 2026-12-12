@@ -110,3 +110,18 @@ def survive():
           refresh.decide(False, refresh.load_frame("/data/r2_corrupt.bin"), f or (b"", b""), True, 0, 8))
     import os
     os.remove("/data/r2_corrupt.bin")
+
+
+def setup():
+    """Josh's look at R1's setup screen (screen-03): a full refresh of it."""
+    one_screen("setup", screens.wifi_setup("Calendar-3F2", "48213907"))
+
+
+def main_screen():
+    """R1's main screen as in the mockup (12 Dec, noon), freshly full-refreshed."""
+    one("main", 12, 720, 0, full=True)
+
+
+def one_screen(label, h):
+    r = refresh.update(h, full=True)
+    print("R2", label, json.dumps(r))
