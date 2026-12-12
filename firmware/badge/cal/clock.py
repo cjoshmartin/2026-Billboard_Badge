@@ -9,8 +9,8 @@
 `fetched_at`. The board's own `time.time()` counts from 2000 on this port;
 `now()` converts, so nothing else has to care.
 
-The local rule is config.json's `tz_posix`, or `tz.posix_for(tz_name)` if that
-is empty (W1 may save only the name), or UTC.
+The local rule is `tz.posix_for(tz_name)` from config.json, else its
+`tz_posix`, else UTC (see rule()).
 
 next_wake picks the first wake time **more than EARLY_S (2 min) after now**,
 so a timer wake that lands up to 2 min early does its update and then sleeps to
@@ -161,13 +161,24 @@ def sync(servers=NTP_SERVERS, tries=NTP_TRIES, timeout_s=NTP_TIMEOUT_S):
 # ---------------------------------------------------------------- local time
 
 
+_rule_cache = {}
+
+
 def rule(cfg=None):
-    """The POSIX rule for the configured zone (a string that tz.parse accepts)."""
+    """The POSIX rule for the configured zone (a string that tz.parse accepts).
+
+    tz_name's rule from tzdata.json first: tz_name is what the phone gave, and
+    tz_posix can be stale (a setup saved before S1 landed keeps New York's
+    default, and config.load_config() puts the default back over an empty
+    one). Then tz_posix, then UTC. The lookup is cached for the boot."""
     if cfg is None:
         from cal import config
 
         cfg = config.load_config()
-    for cand in (cfg.get("tz_posix"), tz.posix_for(cfg.get("tz_name"))):
+    name = cfg.get("tz_name")
+    if name not in _rule_cache:
+        _rule_cache[name] = tz.posix_for(name)
+    for cand in (_rule_cache[name], cfg.get("tz_posix")):
         if cand:
             try:
                 tz.rule_of(cand)
