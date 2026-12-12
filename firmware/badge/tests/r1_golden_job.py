@@ -22,6 +22,8 @@ for name, call, args in spec:
     t0 = time.ticks_ms()
     if call == "calendar_changed":
         h = screens.calendar(*args, footer="changed")
+    elif call == "calendar":
+        h = screens.calendar(*args, footer="updated")
     else:
         h = getattr(screens, call)(*args)
     ms = time.ticks_diff(time.ticks_ms(), t0)

@@ -28,9 +28,11 @@ there's no calendar.py module because `screens.calendar` is C-4's function
 and a submodule of that name would shadow it.
 """
 
-# D-37 footer ("updated": Updated 12:00 PM · Next 6:00 PM) or the D-35 fallback
-# ("changed": Changed 7:00 AM) if R2 turns partial updates off.
-FOOTER = "updated"
+# The footer: "updated" (D-37: Updated 12:00 PM · Next 6:00 PM) or the D-35
+# fallback "changed" (Changed 7:00 AM). None follows R2's switch: "updated"
+# when refresh.py does partial updates, "changed" when every change is a full
+# refresh (so the footer doesn't force one every wake).
+FOOTER = None
 CLOCK_24H = False  # D-6: 12-hour
 WEEK_START = 0  # D-6: Monday
 
@@ -45,6 +47,16 @@ def _tasks(tasks):
     return layout.sort_stable(tasks)
 
 
+def footer_mode():
+    if FOOTER:
+        return FOOTER
+    try:
+        from cal.screens import refresh
+    except ImportError:  # before R2
+        return "updated"
+    return "updated" if refresh.partial_on() else "changed"
+
+
 def calendar_ops(today, now_min, tasks, status, footer=None):
     from cal.screens import month as M
     from cal.screens import ops as O
@@ -52,7 +64,7 @@ def calendar_ops(today, now_min, tasks, status, footer=None):
 
     today = tuple(today[:3])
     tasks = _tasks(tasks)
-    out = todo.list_ops(today, now_min, tasks, status, footer or FOOTER, CLOCK_24H)
+    out = todo.list_ops(today, now_min, tasks, status, footer or footer_mode(), CLOCK_24H)
     out.append(O.box(384, 24, 2, 625))  # the 2 px divider at x = 384
     out += M.grid_ops(today[0], today[1], today, tasks, WEEK_START)
     return out

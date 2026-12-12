@@ -25,6 +25,7 @@ def base(fixture):
 
 
 def h(*args, **kw):
+    kw.setdefault("footer", "updated")
     return O.render_hash(screens.calendar_ops(*args, **kw))
 
 
@@ -88,6 +89,17 @@ def test_serialize_is_python_neutral():
 
 # ------------------------------------------------------------------ footer, banner, battery
 
+def test_footer_mode_default():
+    saved = screens.FOOTER
+    try:
+        screens.FOOTER = "changed"
+        assert screens.footer_mode() == "changed"
+        screens.FOOTER = None
+        assert screens.footer_mode() in ("updated", "changed")
+    finally:
+        screens.FOOTER = saved
+
+
 def test_footer_and_banner(base, fixture):
     today, now, tasks, st = base
     assert todo.footer_text(today, now, st) == "Updated 12:00 PM " + F.DOT + " Next 6:00 PM"
@@ -118,9 +130,9 @@ def test_footer_box_is_fixed(base):
     """Everything that changes between wakes of the same day with the same list
     (the footer's text, the battery) stays inside todo.FOOTER_BOX."""
     today, now, tasks, st = base
-    a = set(screens.calendar_ops(*base))
+    a = set(screens.calendar_ops(*base, footer="updated"))
     b = set(screens.calendar_ops(today, 1080, tasks, dict(st, updated_at=st["updated_at"] + 21600,
-                                                            next_wake="00:05", battery_pct=30)))
+                                                            next_wake="00:05", battery_pct=30), footer="updated"))
     fx, fy, fw, fh = todo.FOOTER_BOX
     for op in a ^ b:
         x, y, w, hh = O.bbox(op)

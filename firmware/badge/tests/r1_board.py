@@ -37,14 +37,16 @@ import json
 call, args = json.loads(%r)
 gc.collect()
 t3 = time.ticks_ms()
-if call == "calendar_changed":
-    h = screens.calendar(*args, footer="changed")
-else:
-    h = getattr(screens, call)(*args)
+def draw():
+    if call == "calendar_changed":
+        return screens.calendar(*args, footer="changed")
+    if call == "calendar":
+        return screens.calendar(*args, footer="updated")
+    return getattr(screens, call)(*args)
+h = draw()
 t4 = time.ticks_ms()
-again = getattr(screens, "calendar" if call == "calendar_changed" else call)
 t5 = time.ticks_ms()
-h2 = again(*args, footer="changed") if call == "calendar_changed" else again(*args)
+h2 = draw()
 t6 = time.ticks_ms()
 gc.collect()
 small = [r for r in esp32.idf_heap_info(esp32.HEAP_DATA) if r[0] < 1000000]

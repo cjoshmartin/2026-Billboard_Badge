@@ -75,6 +75,8 @@ def ops_for(call, args):
 
     if call == "calendar_changed":
         return screens.calendar_ops(*args, footer="changed")
+    if call == "calendar":  # explicit, so the images don't follow R2's switch
+        return screens.calendar_ops(*args, footer="updated")
     return getattr(screens, call + "_ops")(*args)
 
 
