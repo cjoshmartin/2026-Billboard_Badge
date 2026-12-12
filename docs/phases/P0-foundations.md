@@ -28,7 +28,7 @@ Real Wi-Fi setup (W1), screens (R1), time and sleep logic (S1), TickTick (T0/T1)
 **Agent verifies:**
 - [x] `tools/badge.py lock` blocks a second caller; `run`, `put`, `get`, `reset`, `fbdump` work; `fbdump` of `docs/design/screen-01-calendar.png` drawn on the panel decodes back to the same image
 - [x] The board runs this branch: `/apps` is gone, `boot.py` → `main.py` logs each stub step of the wake cycle and stops at the REPL
-- [ ] Holding User A at reset is logged as `setup_requested=True` (owner check). User B (GPIO16) is broken on this badge: never read it
+- [x] Holding User A at reset is logged as `setup_requested=True` (owner check; Josh, 2026-12-13, run by S1: `boot: reset_cause=1 setup_requested=True wake=power_on`). User B (GPIO16) is broken on this badge: never read it
   *(P0: simulated, GPIO39 held low in software across a reset logs `setup_requested=True`; the physical press is left for Josh's end-of-wave-1 session, see `handoffs/P0.md`)*
 - [x] `cal/contracts.py` validates every fixture; `pytest firmware/badge/tests` passes
 - [ ] `cal/wifi.py` stub joins the dev network and returns `(True, "ok")`; with a wrong password returns `(False, "wrong_password")`
