@@ -61,6 +61,7 @@ The work is split into **tracks that separate agents can build at the same time*
 | D-37 | Footer, revised | **`Updated 12:00 PM · Next 6:00 PM` again, refreshed with a partial update on most wakes, plus a full refresh now and then** (Josh: "most of the time the footer with a partial update ... it might need an additional full screen update occasionally"). The full ones: the 00:05 wake every day, any change that touches red, and after a cap of partial updates (R2 sets it). If R2 can't do partial updates safely, the footer falls back to D-35's "Changed" time. |
 | D-38 | Order and Josh's time | **TickTick second to last, the case last**, because they take the most time and help. **The plan should be mostly hands-off for Josh**: until TickTick lands the calendar runs on demo tasks, and his asks are batched into a few sessions (`phases/README.md`, "Josh's touchpoints"). |
 | D-39 | Pre-approved | Agents may, without asking: drop the Mac's Wi-Fi briefly for portal tests; install dev tools (OpenSCAD, the simulator build, Python packages in virtualenvs); create and delete a TickTick test list through the API with the spike's dev app; **merge their own phase PRs** into `cjoshmartin/e-paper-calender` once every check passes (never `main`). |
+| D-40 | Updating the panel, after R2 (supersedes the partial path of D-36/D-37) | **Full refreshes only: partial updates off** (Josh, 2026-12-13, after looking at the panel: a full refresh then 8 partial updates left the red "solid red, no speckles, fading, pink or grey haze", but **the ghosting bothers him; he'd rather have full refreshes only**). A screen that changed gets a full refresh (~34 s with red); a screen that didn't change isn't touched. The footer shows when the list last changed, `Changed 7:00 AM` (D-35), so it doesn't force a refresh every wake. R2's partial-update code stays behind a switch (`cal/screens/refresh.py` `PARTIAL`, cap 8). |
 | D-20 | Case | A new **OpenSCAD** case: thin back with cut-outs, **print-in-place folding stand at 20°**, and a **wall dock** that stays on the wall on Command strips while the case slides on and off it on dovetails (charge it and press User A while docked), printed on a **Bambu**. Details and Josh's answers: [`case-plan.md`](case-plan.md) §0. |
 
 Anything not in this table is either a proposal marked *(proposed)* or an open question in §12. Josh answered every open question on 2026-12-12 (D-21 to D-32), and the battery's polarity was checked from his photo.
@@ -283,13 +284,13 @@ See [`design/README.md`](design/README.md) for every screen with sizes and rules
 | Charge me (`screen-06`) | Battery under 10 % (D-31) | The battery level |
 | Calendar, light month (`screen-07`) | Few dated tasks: shows the `ANYTIME` group and indented checklist items | As the main screen |
 
-A refresh with red takes about 20 s, so the panel is only redrawn when the screen **would change** (D-32), and then **only the parts that changed** (D-36):
+A refresh with red takes about **34 s** (measured in P0), so the panel is only redrawn when the screen **would change** (D-32), and then with a **full refresh** (D-40):
 
-* A hash of the drawn inputs (date, visible rows, banner, battery bucket, the footer's times) is kept in RTC memory. Same hash → the panel isn't touched. The footer's `Updated` time changes every wake, so most wakes do at least a small partial update of the footer (D-37).
-* Otherwise the new frame is compared with the last one shown (kept in `/data/last_frame.bin`, 161 KB). If every changed pixel is **black or white, before and after**, only those areas get a **partial update** with `lib/epd_partial.py` (~0.6 s, no flash). If any changed pixel is red, or there's no saved frame, it's a **full refresh** (~20 s).
-* **Full refreshes now and then** (D-37): the 00:05 wake moves today's red cell, so it's always a full refresh, which also clears the day's ghosting; and after a cap of partial updates in a row (R2 measures how many the panel takes; a day is about 5 or 6, more with button presses).
-* **R2 proves this works with red already on the panel.** `epd_partial.py` is black and white only, and its own notes say "nothing fast removes red". If R2 finds partial updates disturb the red, every change falls back to a full refresh, and Josh is told.
-* The footer shows `Updated 12:00 PM · Next 6:00 PM` (D-37) in its own fixed box, so updating it is a small partial update. If R2 turns partial updates off, the footer shows when the list last changed instead (D-35), so it doesn't force a full refresh every wake.
+* A hash of the drawn inputs (date, visible rows, banner, battery bucket, the footer's text) identifies the screen. Same hash as the frame on the panel → the panel isn't touched.
+* Otherwise it's a **full refresh** of the whole screen (`screens.refresh.update(hash)`, R2). The frame shown is kept in `/data/last_frame.bin` (161 KB).
+* The footer shows when the list last changed, `Changed 7:00 AM` (D-35), not the wake time, so a wake where nothing changed doesn't refresh at all.
+* **Partial updates were tried and turned off (D-40).** R2 made them work with red already on the panel (`lib/epd_partial.py`'s session opened on the frame on the glass; ~1.6 s, red unharmed after a full refresh plus 8 partial updates), but Josh found the ghosting bothersome. The code stays behind `refresh.PARTIAL` (off) with a cap of 8. D-36/D-37's partial path is superseded.
+* Anything that refreshes the panel outside `refresh.update()` (the setup screen, scripts) makes the saved frame invalid, so the next update is a full refresh (R2's guard).
 
 ## 6. Contracts between tracks (frozen in P0)
 
@@ -441,6 +442,7 @@ There's one badge and one USB port, and a serial port can only be opened by one 
 | # | Decision | Chosen | Instead of | Why | Who |
 |---|---|---|---|---|---|
 | 1–39 | See §0 | | | | Josh, 2026-12-12 |
+| 40 | Updating the panel | Full refresh on change, nothing on no change; partial updates off | Partial updates of what changed (D-36/D-37) | Red stayed clean, but the ghosting bothered Josh (R2, `handoffs/R2.md`) | Josh, 2026-12-13 |
 | 17 | Drawing toolkit | LVGL + built-in Montserrat | Raw framebuf text | Already on the board; sizes 8–48 compiled in | Claude, **approved by Josh** (D-32) |
 | 18 | New code location | `firmware/badge/cal/` | Inside `lib/` | Keeps the calendar's code together (the hard fork, D-21, removed the upstream reason) | Claude |
 | 19 | Redraw policy | Only when the render hash changes | Every wake | A red refresh costs ~20 s of battery and flashes the panel | Claude, **approved by Josh** (D-32) |

@@ -31,10 +31,12 @@ What's drawn (R1). When a wake happens (S1, I1). Gray levels.
 **Agent verifies:**
 - [x] Host tests (`tests/test_r2_*.py`): the choice is right for nothing changed, a text-only change, a change touching red, no saved frame, the 00:05 wake, and the cap
 - [x] On the panel: a text-only change in the list takes the partial path and finishes in under 2 s; a change to today's cell takes the full path
-- [ ] The spike's findings (photos, timings, ghosting after 4/12/30 updates) are in the handoff
+- [x] The spike's findings (photos, timings, ghosting after 4/12/30 updates) are in the handoff (timings after 4, 12 and 30; Josh judged red and ghosting on the panel after a full refresh + 8 partial updates; no photos: no camera)
 - [x] `last_frame.bin` survives a reset, and a missing or corrupt one falls back to a full refresh
 
-**Owner checklist (Josh):** in the end-of-wave-1 session:
+**Outcome (2026-12-13, D-40):** red clean, but the ghosting bothered Josh → **partial updates off**, full refreshes only; the code stays behind `refresh.PARTIAL`. See `handoffs/R2.md`.
+
+**Owner checklist (Josh):** in the end-of-wave-1 session (done 2026-12-13):
 1. Look at the panel after the spike's 4, 12 and 30 partial updates: is the red still clean, and is there ghosting you mind?
 2. Say partial updates on, or always full refreshes.
 

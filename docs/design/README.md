@@ -19,8 +19,8 @@ R1 builds these screens in LVGL. They should **match in layout, sizes and colour
 | Task row | 30 px. A 16 px checkbox outline, then the title in Medium 18 (cut with `…`), then on the right: the 12-hour time for timed tasks, or the due date for overdue tasks (SemiBold 14). A red `!` before the right-hand text marks priority 5. |
 | Red in the list | The whole overdue group (header, boxes, titles, dates). The `!` on priority 5. |
 | Overflow | When the next row wouldn't leave room, `+ N more in TickTick` (SemiBold 14). |
-| Footer | A 1 px rule, then `Updated 12:00 PM · Next 6:00 PM` (D-37; Medium 14) in its own fixed box, and a battery icon (34 × 16) on the right. It changes every wake and is refreshed with a small partial update; if partial updates end up off, it shows `Changed 7:00 AM` instead (D-35). |
-| Updating | Only what changed is redrawn (D-36): a black-and-white change gets a ~0.6 s partial update of its area; anything touching red, the 00:05 wake and every so many partial updates get a full ~20 s refresh (D-37). R2 proves this on the panel. |
+| Footer | A 1 px rule, then `Changed 7:00 AM` (when the list last changed, D-35/D-40; Medium 14) in its own fixed box, and a battery icon (34 × 16) on the right. The mockups show the `Updated 12:00 PM · Next 6:00 PM` form (D-37), kept in the code for if partial updates are ever turned on. |
+| Updating | A full refresh (~34 s) when the screen changed, nothing when it didn't (D-40). Partial updates were tried in R2 and turned off: the red stayed clean, but Josh found the ghosting bothersome. |
 | Divider | 2 px vertical line at x = 384 |
 | Month title | `DECEMBER` ExtraBold 40 + `2026` Medium 40 |
 | Weekdays | `MON … SUN` Bold 14 (week starts Monday, D-6), 3 px rule under them |
