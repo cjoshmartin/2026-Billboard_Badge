@@ -7,6 +7,7 @@
     $PY firmware/badge/tests/test_s1_board.py ntp           # Wi-Fi (dev_wifi.json) + clock.sync()
     $PY firmware/badge/tests/test_s1_board.py timer         # 2-min deep sleep; failed_wakes kept
     $PY firmware/badge/tests/test_s1_board.py button        # sleep; someone presses SW6
+    $PY firmware/badge/tests/test_s1_board.py usera         # someone holds User A + RESET
     $PY firmware/badge/tests/test_s1_board.py drift-start --hours 6   # needs a 6.5 h lock
     $PY firmware/badge/tests/test_s1_board.py drift-check
 
@@ -180,7 +181,7 @@ def cmd_timer(secs=120):
     return ok
 
 
-def cmd_button(safety_min=30):
+def cmd_button(safety_min=90):
     badge = _badge()
     b = badge.Board()
     b.fresh()
@@ -194,6 +195,42 @@ def cmd_button(safety_min=30):
     print("woke %.0f s after it went to sleep; wake_reason=%s" % (time.time() - t0, st["wake"]))
     ok = st["wake"] == "button"
     print("PASS: the SW6 press woke it" if ok else "FAIL: it woke by %s" % st["wake"])
+    return ok
+
+
+def cmd_usera(wait_min=60):
+    """P0's leftover check: hold User A, press and release RESET, release User A
+    -> boot.py logs setup_requested=True."""
+    import glob
+    import re
+
+    badge = _badge()
+    with badge.Board() as b:
+        b.enter_raw()
+        b.exec("from cal import log\nlog.info('s1test', 'usera: waiting for RESET with User A held')\nlog.flush()")
+    print("\n  Hold USER A (SW4), press and release RESET, then release USER A.\n")
+    deadline = time.time() + wait_min * 60
+    while glob.glob("/dev/cu.usbmodem*") and time.time() < deadline:
+        time.sleep(0.2)  # the reset drops the port
+    if time.time() >= deadline:
+        print("FAIL: no reset seen in %d min" % wait_min)
+        return False
+    badge.wait_port(120)
+    time.sleep(3)
+    with badge.Board() as b:
+        b.enter_raw()
+        lines = _log_tail(b, 3000)
+    after = False
+    boots = []
+    for l in lines:
+        if "usera: waiting" in l:
+            after, boots = True, []
+        elif after and "boot:" in l:
+            boots.append(l)
+    for l in boots:
+        print("  log:", l)
+    ok = bool(boots) and "setup_requested=True" in boots[0]
+    print("PASS: setup_requested=True" if ok else "FAIL: %s" % (boots[0] if boots else "no boot line"))
     return ok
 
 
@@ -283,9 +320,10 @@ def test_board_snippets_compile():
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "help"
-    arg = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[2] == "--hours" else 6.0
+    arg = float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[2] in ("--hours", "--minutes") else None
     fn = {"offset": cmd_offset, "setclock": cmd_setclock, "ntp": cmd_ntp, "timer": cmd_timer,
-          "button": cmd_button, "drift-start": lambda: cmd_drift_start(arg),
+          "button": lambda: cmd_button(int(arg or 90)), "usera": lambda: cmd_usera(int(arg or 60)),
+          "drift-start": lambda: cmd_drift_start(arg or 6.0),
           "drift-check": cmd_drift_check}.get(cmd)
     if fn is None:
         sys.exit(__doc__)
