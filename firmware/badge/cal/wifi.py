@@ -1,23 +1,30 @@
-"""Wi-Fi, P0 stub (C-5). W1 replaces this file and keeps these signatures:
+"""Wi-Fi (C-5), W1. Replaces P0's stub with the same signatures:
 
     join(timeout_s=20) -> (ok, reason)     reason in contracts.WIFI_REASONS
-    scan() -> [(ssid, rssi, authmode, channel)]
+    scan() -> [(ssid, rssi, authmode, channel)]   strongest first
     off()
     last_reason() -> reason of the last join()
 
-The stub joins the network in /data/dev_wifi.json (git-ignored, never
-committed), so S1 and R2 can reach the internet before W1 lands:
+Saved networks live in /data/secrets.json (C-3) as "wifi": [{"ssid", "psk"}],
+newest first; the captive portal (cal/portal) adds to the front with
+save_network() only after a join got an IP. /data/dev_wifi.json (git-ignored,
+{"ssid": ..., "psk": ...} or {"wifi": [...]}) is still tried after them, so
+the other tracks can test on the board without running the portal.
 
-    {"ssid": "MyNetwork", "psk": "the password"}
+Reasons: ok, wrong_password, not_found, timeout (nothing decisive in time),
+no_ip (associated with the router but DHCP never answered), no_saved_network.
 
-(or {"wifi": [{"ssid": ..., "psk": ...}, ...]}, tried in order). With no dev
-file it falls back to the networks in /data/secrets.json (C-3).
+The join loop is a small state machine (Attempt) polled by the blocking
+join() and by the portal's asyncio join_async(), so both read WLAN.status()
+the same way.
 """
 
 import time
 
 from cal import contracts as C
 from cal import log
+
+MAX_SAVED = 5  # networks kept in secrets.json
 
 _last = None
 
@@ -49,23 +56,54 @@ def reason_for_status(status):
     return None
 
 
-def saved_networks(dev_path=C.DEV_WIFI_PATH, secrets_path=C.SECRETS_PATH):
-    """[(ssid, psk)] to try, dev file first."""
+# ---------------------------------------------------------------- saved networks
+
+
+def _dev_networks(path):
     from cal import config
 
-    doc = config._read_json(dev_path)
+    doc = config._read_json(path)
     nets = []
     if isinstance(doc, dict):
-        if "wifi" in doc and isinstance(doc["wifi"], list):
+        if isinstance(doc.get("wifi"), list):
             nets = [(n.get("ssid"), n.get("psk", "")) for n in doc["wifi"] if isinstance(n, dict)]
         elif doc.get("ssid"):
             nets = [(doc["ssid"], doc.get("psk", ""))]
-    if not nets:
-        sec = config.load_secrets(secrets_path)
-        nets = [(n["ssid"], n.get("psk", "")) for n in sec.get("wifi", [])]
-    for _, psk in nets:
+    return nets
+
+
+def saved_networks(dev_path=C.DEV_WIFI_PATH, secrets_path=C.SECRETS_PATH):
+    """[(ssid, psk)] to try: secrets.json (newest first), then the dev file."""
+    from cal import config
+
+    sec = config.load_secrets(secrets_path)
+    nets = [(n["ssid"], n.get("psk", "")) for n in sec.get("wifi", [])]
+    nets += _dev_networks(dev_path)
+    out, seen = [], set()
+    for ssid, psk in nets:
+        if not ssid or not isinstance(ssid, str) or ssid in seen:
+            continue
+        seen.add(ssid)
+        psk = psk if isinstance(psk, str) else ""
         log.add_secret(psk)
-    return [(s, p) for s, p in nets if s]
+        out.append((ssid, psk))
+    return out
+
+
+def save_network(ssid, psk, secrets_path=C.SECRETS_PATH):
+    """Put a network that just worked at the front of secrets.json (C-3),
+    replacing an older entry with the same SSID, keeping MAX_SAVED."""
+    from cal import config
+
+    log.add_secret(psk)
+    sec = config.load_secrets(secrets_path)
+    rest = [n for n in sec.get("wifi", []) if n.get("ssid") != ssid]
+    sec["wifi"] = ([{"ssid": ssid, "psk": psk}] + rest)[:MAX_SAVED]
+    config.save_secrets(sec, secrets_path)
+    return sec
+
+
+# ---------------------------------------------------------------- the radio
 
 
 def _wlan():
@@ -76,35 +114,86 @@ def _wlan():
     return w
 
 
-def _join_one(w, ssid, psk, timeout_s, sleep=time.sleep, clock=None):
-    clock = clock or _now
+def _associated(w):
+    """True if the station is associated with an AP (it has an RSSI), IP or not."""
     try:
-        w.disconnect()
+        w.status("rssi")
+        return True
     except Exception:
-        pass
-    w.connect(ssid, psk)
-    start = clock()
-    failing_since = None
-    reason = None
-    fresh = False  # status() still shows the last attempt's failure until this one starts
-    while clock() - start < timeout_s:
+        return False
+
+
+class Attempt:
+    """One connect() to one network. poll() returns a reason when it's decided,
+    else None. WLAN.status() keeps the previous attempt's failure for a moment
+    after connect(), so a failure only counts once STAT_CONNECTING was seen (or
+    3 s passed), and only if it lasts 1.5 s (the driver retries by itself)."""
+
+    def __init__(self, w, ssid, psk, timeout_s=C.JOIN_TIMEOUT_S, clock=None):
+        self.w = w
+        self.clock = clock or _now
+        self.timeout_s = timeout_s
+        try:
+            w.disconnect()
+        except Exception:
+            pass
+        w.connect(ssid, psk)
+        self.start = self.clock()
+        self.failing_since = None
+        self.reason = None
+        self.fresh = False
+
+    def poll(self):
+        w, now = self.w, self.clock()
         st = w.status()
         if st == STAT_CONNECTING:
-            fresh = True
+            self.fresh = True
         r = reason_for_status(st)
         if r == "ok" or w.isconnected():
             return "ok"
-        if r and (fresh or clock() - start >= 3):
-            # The driver retries by itself; a failure that lasts 1.5 s is real.
-            reason = r
-            if failing_since is None:
-                failing_since = clock()
-            elif clock() - failing_since >= 1.5:
+        if r and (self.fresh or now - self.start >= 3):
+            self.reason = r
+            if self.failing_since is None:
+                self.failing_since = now
+            elif now - self.failing_since >= 1.5:
                 return r
         else:
-            failing_since = None
+            self.failing_since = None
+        if now - self.start >= self.timeout_s:
+            if self.reason:
+                return self.reason
+            return "no_ip" if _associated(w) else "timeout"
+        return None
+
+
+def _join_one(w, ssid, psk, timeout_s, sleep=time.sleep, clock=None):
+    a = Attempt(w, ssid, psk, timeout_s, clock)
+    while True:
+        r = a.poll()
+        if r:
+            return r
         sleep(0.1)
-    return reason or "timeout"
+
+
+async def join_async(ssid, psk, timeout_s=C.JOIN_TIMEOUT_S, wlan=None, clock=None):
+    """Join one network without blocking the event loop (the portal's AP_STA
+    join). Returns a C-5 reason; on failure the station is disconnected."""
+    import asyncio
+
+    w = wlan or _wlan()
+    log.add_secret(psk)
+    a = Attempt(w, ssid, psk, timeout_s, clock)
+    while True:
+        r = a.poll()
+        if r:
+            break
+        await asyncio.sleep(0.1)
+    if r != "ok":
+        try:
+            w.disconnect()
+        except Exception:
+            pass
+    return r
 
 
 def join(timeout_s=C.JOIN_TIMEOUT_S, wlan=None):
@@ -121,7 +210,7 @@ def join(timeout_s=C.JOIN_TIMEOUT_S, wlan=None):
         return True, "ok"
     t0 = _now()
     reason = "timeout"
-    for ssid, psk in nets:
+    for ssid, psk in nets[:MAX_SAVED + 1]:
         reason = _join_one(w, ssid, psk, timeout_s)
         log.info("wifi", "join", ssid=ssid, reason=reason, s=round(_now() - t0, 1))
         if reason == "ok":
@@ -140,11 +229,12 @@ def join(timeout_s=C.JOIN_TIMEOUT_S, wlan=None):
 
 
 def scan(wlan=None):
-    """Visible networks, strongest first: [(ssid, rssi, authmode, channel)]."""
+    """Visible networks, strongest first: [(ssid, rssi, authmode, channel)].
+    Hidden networks come back with ssid ""."""
     w = wlan or _wlan()
     out = []
     for entry in w.scan():
-        ssid, _bssid, channel, rssi, authmode = entry[0], entry[1], entry[2], entry[3], entry[4]
+        ssid, channel, rssi, authmode = entry[0], entry[2], entry[3], entry[4]
         try:
             ssid = ssid.decode()
         except Exception:
@@ -155,7 +245,8 @@ def scan(wlan=None):
 
 
 def off():
-    """Disconnect and power the radio down (before sleep, and before ADC2 reads)."""
+    """Disconnect and power the radio down, station and access point (before
+    sleep, and before ADC2 reads)."""
     try:
         import network
 
@@ -165,6 +256,7 @@ def off():
         except Exception:
             pass
         w.active(False)
+        network.WLAN(network.AP_IF).active(False)
     except Exception as e:
         log.warn("wifi", "off failed", err=repr(e))
 
