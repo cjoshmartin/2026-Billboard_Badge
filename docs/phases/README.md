@@ -1,6 +1,6 @@
 # Calendar phases: hand-off guide
 
-The calendar is built in **eleven phases** (eight firmware, three case) by separate agents, some of them at the same time. Each phase has a self-contained brief in this folder. Hand an agent **one brief** and tell it:
+The calendar is built in **thirteen phases** (ten firmware, three case) by separate agents, some of them at the same time. Each phase has a self-contained brief in this folder. Hand an agent **one brief** and tell it:
 
 > Read `docs/phases/README.md` (the rules), then `docs/phases/<ID>-*.md`, and carry it out.
 
@@ -18,7 +18,9 @@ flowchart LR
   P0 --> W1[W1 Wi-Fi portal]
   P0 --> S1[S1 Sleep, clock, power]
   R2 & W1 & S1 --> I1[I1 Integration + hardening<br/>on demo tasks]
-  I1 --> T0[T0 TickTick spike] --> T1[T1 TickTick client<br/>+ switch from demo tasks]
+  R2 --> R3[R3 Bigger small text]
+  I1 & R3 --> X1[X1 Weather]
+  X1 --> T0[T0 TickTick spike] --> T1[T1 TickTick client<br/>+ switch from demo tasks]
   T1 --> E0[E0 Case tooling + coupons] --> E1[E1 Case, stand + wall dock] --> E2[E2 Print + fit]
 ```
 
@@ -26,9 +28,10 @@ flowchart LR
 |---|---|---|---|---|
 | 0 | Now | **P0** | [P0-foundations.md](P0-foundations.md) | Yes |
 | 1 | P0 merged | **R1 → R2**, **W1**, **S1** (three agents) | [R1](R1-screens.md), [R2](R2-partial-updates.md), [W1](W1-wifi-portal.md), [S1](S1-sleep-clock-power.md) | Yes, shared through the lock |
-| 2 | R2, W1, S1 merged | **I1** | [I1-integration.md](I1-integration.md) | Yes |
-| 3 | I1 merged | **T0 → T1** | [T0](T0-ticktick-spike.md), [T1](T1-ticktick-client.md) | T0: 15 min; T1: short sessions |
-| 4 | T1 merged | **E0 → E1 → E2** | [E0](E0-case-tooling-and-hinge.md), [E1](E1-case-and-stand.md), [E2](E2-case-print-and-fit.md) | No (badge in hand for fit checks) |
+| 2 | R2, W1, S1 merged | **I1**, **R3** (two agents) | [I1-integration.md](I1-integration.md), [R3-bigger-text.md](R3-bigger-text.md) | Yes, shared through the lock |
+| 3 | I1 and R3 merged | **X1** | [X1-weather.md](X1-weather.md) | Yes |
+| 4 | X1 merged | **T0 → T1** | [T0](T0-ticktick-spike.md), [T1](T1-ticktick-client.md) | T0: 15 min; T1: short sessions |
+| 5 | T1 merged | **E0 → E1 → E2** | [E0](E0-case-tooling-and-hinge.md), [E1](E1-case-and-stand.md), [E2](E2-case-print-and-fit.md) | No (badge in hand for fit checks) |
 
 At most **three agents** run at once (wave 1). There's no multi-day battery soak (D-17).
 
@@ -40,6 +43,7 @@ Everything Josh is asked to do, in order. Agents collect their asks into these s
 |---|---|---|
 | End of wave 1 | Look at the panel after R2's partial-update tests (is the red clean, any ghosting?) and say partial updates on or off; look at R1's screens on the panel; press SW6 once when S1's agent asks | ~15 min |
 | I1 | Set it up once from your phone (scan the QR, pick your Wi-Fi); then unplug USB and leave it for the 1-hour battery run | ~5 min + waiting |
+| R3 + X1 | Look at the bigger text and the weather box from across the room; set your city and °F/°C once on the setup page | ~5 min |
 | T0 | Register a TickTick developer app and paste its client ID and secret into the `.env` file the agent names; click **Allow** once; say yes to the agent's recommended sign-in option (or pick another) | ~15 min |
 | T1 | Sign in once through the chosen route; glance at the list against TickTick | ~5 min |
 | E0 | Print the coupons on the Bambu; say which hinge and dovetail fit best; weigh the badge; measure the battery (with its protection board), its lead and your USB-C plug; buy the strips the agent names | ~15 min + printing |
@@ -92,5 +96,7 @@ Agents may do these without asking (D-39):
 | S1 | `cal/tz.py`, `cal/tzdata.json`, `cal/clock.py`, `cal/power.py`, `tests/test_s1_*.py` |
 | I1 | `main.py`, `boot.py`, `firmware/badge/README.md` (new), `tools/readlog.py`, `tests/test_i1_*.py`. Small fixes in other tracks' files only when its acceptance checks need them, each listed in the handoff. |
 | T0 | `tools/ticktick_spike/`, `docs/spikes/ticktick-spike-findings.md`, `tests/fixtures/ticktick/` (adds files; P0's fixtures are untouched) |
+| R3 | `cal/screens/fonts.py` and the screens' text styles, `cal/screens/metrics.py`, `data/fonts/`, golden images, `docs/design/tools/make_mockups.py` and the size table in `docs/design/README.md` |
+| X1 | `cal/weather.py`, C-8 in `cal/contracts.py` (approved, D-43), the weather box in `cal/screens/`, the City and units fields in `cal/portal/`, `tests/test_x1_*.py`, `tests/fixtures/weather/` |
 | T1 | `cal/ticktick.py`, `cal/tasks.py`, `tests/test_t1_*.py`, the TickTick sign-in page and route added to `cal/portal/` (W1 is merged by then), the `task_source` default in `cal/config.py` |
 | E0–E2 | `hardware/calendar_case/` (all of it), `docs/case-plan.md` §2 final numbers (E2), `docs/design/tools/make_case_sketch.py`. Never `hardware/back_cover/` (the reference) or anything under `firmware/`. The case track has no `pytest` tests; its check is `make check` in `hardware/calendar_case/`. |

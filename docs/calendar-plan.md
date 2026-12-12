@@ -63,6 +63,8 @@ The work is split into **tracks that separate agents can build at the same time*
 | D-39 | Pre-approved | Agents may, without asking: drop the Mac's Wi-Fi briefly for portal tests; install dev tools (OpenSCAD, the simulator build, Python packages in virtualenvs); create and delete a TickTick test list through the API with the spike's dev app; **merge their own phase PRs** into `cjoshmartin/e-paper-calender` once every check passes (never `main`). |
 | D-40 | Updating the panel, after R2 (supersedes the partial path of D-36/D-37) | **Full refreshes only: partial updates off** (Josh, 2026-12-13, after looking at the panel: a full refresh then 8 partial updates left the red "solid red, no speckles, fading, pink or grey haze", but **the ghosting bothers him; he'd rather have full refreshes only**). A screen that changed gets a full refresh (~34 s with red); a screen that didn't change isn't touched. The footer shows when the list last changed, `Changed 7:00 AM` (D-35), so it doesn't force a refresh every wake. R2's partial-update code stays behind a switch (`cal/screens/refresh.py` `PARTIAL`, cap 8). |
 | D-41 | LED feedback (supersedes D-29) | **Only when someone presses a button** (the update button SW6, or RESET): within a second of the wake, a **dim blue chase** while it fetches and draws, then a **short green flash** if it worked (changed or not) or **red** if Wi-Fi or the fetch failed, then dark. **Scheduled wakes stay dark** (nobody's watching, saves battery, no light at midnight). Josh, 2026-12-13: "light up the leds after the device wakes up from a button press so that way we can give feedback that something happened". With partial updates off (D-40), a press with nothing changed leaves the panel untouched, so the LEDs are the only sign it worked. |
+| D-42 | Text size (after the 2026-12-13 panel look) | **The 16 px task titles are fine; the 14 px group headers, times and footer, and the setup screen's footer, are too small.** Make them bigger with runtime `.bin` fonts (18–20 px, real Bold/SemiBold weights) loaded by the firmware's own `binfont` loader: no reflash. The flashed firmware has Montserrat 14, 16 and 24–48 only. Phase R3. |
+| D-43 | Weather (Josh, 2026-12-13) | **In the empty space under the calendar grid: the temperature at the last update plus today's high and low**, from **Open-Meteo** (free, no key). **A City field on the setup page** (looked up once, coordinates saved). **°F by default, with a °F / °C choice on the setup page.** Built **right after I1, before TickTick**. Adds contract C-8 (`/data/weather.json` and config keys). Phase X1. |
 | D-20 | Case | A new **OpenSCAD** case: thin back with cut-outs, **print-in-place folding stand at 20°**, and a **wall dock** that stays on the wall on Command strips while the case slides on and off it on dovetails (charge it and press User A while docked), printed on a **Bambu**. Details and Josh's answers: [`case-plan.md`](case-plan.md) §0. |
 
 Anything not in this table is either a proposal marked *(proposed)* or an open question in §12. Josh answered every open question on 2026-12-12 (D-21 to D-32), and the battery's polarity was checked from his photo.
@@ -381,14 +383,22 @@ flowchart LR
   subgraph wave2["Wave 2"]
     I1[I1 Integration + hardening:<br/>the wake cycle on demo tasks]
   end
-  subgraph wave3["Wave 3: second to last"]
+  subgraph wave2b["Wave 2, alongside I1"]
+    R3[R3 Bigger small text<br/>runtime fonts]
+  end
+  subgraph wave3a["Wave 3"]
+    X1[X1 Weather under the calendar]
+  end
+  subgraph wave3["Wave 4: second to last"]
     T0[T0 TickTick spike] --> T1[T1 TickTick client<br/>+ switch from demo tasks]
   end
-  subgraph wave4["Wave 4: last"]
+  subgraph wave4["Wave 5: last"]
     E0[E0 Case tooling<br/>+ coupons] --> E1[E1 Case, stand<br/>+ wall dock] --> E2[E2 Print + fit]
   end
   P0 --> R1 & W1 & S1
-  R2 & W1 & S1 --> I1 --> T0
+  R2 & W1 & S1 --> I1
+  R2 --> R3
+  I1 & R3 --> X1 --> T0
   JD{{Josh says yes to the<br/>recommended sign-in}} -.-> T1
   T1 --> E0
 ```
@@ -397,9 +407,10 @@ flowchart LR
 |---|---|---|---|
 | 0 | 1 | P0 | Nothing |
 | 1 | 3 | R1 → R2, W1, S1 | P0 merged (contracts frozen, board updated, tools work) |
-| 2 | 1 | I1, on demo tasks | R2, W1, S1 merged |
-| 3 | 1 | T0 → T1 | I1 merged; Josh registers the TickTick app and says yes to a sign-in option |
-| 4 | 1 | E0 → E1 → E2 | T1 merged; Josh's prints |
+| 2 | 2 | I1 on demo tasks, and R3 (bigger small text) | R2, W1, S1 merged |
+| 3 | 1 | X1 (weather, D-43) | I1 and R3 merged |
+| 4 | 1 | T0 → T1 | X1 merged; Josh registers the TickTick app and says yes to a sign-in option |
+| 5 | 1 | E0 → E1 → E2 | T1 merged; Josh's prints |
 
 TickTick comes second to last and the case last (D-38): they need the most of Josh's time, so everything that can run without him goes first. Josh's few sessions are listed in `phases/README.md`, "Josh's touchpoints".
 
