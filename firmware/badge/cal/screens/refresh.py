@@ -22,6 +22,12 @@ opens on the frame already on the panel, so pixels that don't change are only
 ever driven to ground. If a pull takes the panel's own slow waveform (the
 session didn't take the table), a full refresh repairs the frame.
 
+The saved frame is only trusted if update() made the last write to the
+panel: guard() (below) makes every other refresh drop it, so the next update
+is a full refresh. Without that, a partial update would draw only the deltas
+on top of whatever else is on the glass (found on the badge: 49 partial
+updates landed on W1's setup screen).
+
 State kept on flash (survives deep sleep and power loss):
   /data/last_frame.bin  the frame on the panel: black plane, then red (161 280 bytes),
                         written to a temp file, then renamed
@@ -177,13 +183,51 @@ def save_state(st, path=None):
     os.rename(tmp, path)  # LittleFS replaces the old file atomically
 
 
-def forget():
-    """Drop the saved frame and hash: the next update() is a full refresh."""
-    for p in (FRAME_PATH, STATE_PATH):
+def forget(outside=False):
+    """Drop the saved frame and hash: the next update() is a full refresh.
+    `outside`: the panel was written by something other than update()."""
+    try:
+        os.remove(FRAME_PATH)
+    except OSError:
+        pass
+    if outside:
+        save_state({"v": 1, "hash": None, "partials": 0, "outside": True})
+    else:
         try:
-            os.remove(p)
+            os.remove(STATE_PATH)
         except OSError:
             pass
+
+
+# ---------------------------------------------------------------- the guard
+#
+# last_frame.bin is only true if update() made the last write to the panel.
+# Anything else that refreshes the panel (W1's setup screen, a test script,
+# lib/epd_partial.py's own start()) goes through lib/epd.py's display.update().
+# guard() wraps that method on the display object so every such call drops
+# the saved frame first; the next update() is then a full refresh. update()'s
+# own full refresh passes through without dropping it. guard() is installed
+# by cal/screens/draw.py (every screen drawn by R1, including W1's setup
+# screen and the charge-me screen) and by update(), so any process that draws
+# a screen has it before it can refresh.
+
+_ours = False
+
+
+def guard(display):
+    """Make every panel refresh not started by update() invalidate the saved frame."""
+    if getattr(display, "_r2_guarded", False):
+        return
+    stock = display.update
+
+    def update(*args, **kwargs):
+        if not _ours:
+            forget(outside=True)
+            _log("outside", why="the panel was refreshed outside refresh.update(): next update is full")
+        return stock(*args, **kwargs)
+
+    display.update = update
+    display._r2_guarded = True
 
 
 # ---------------------------------------------------------------- the panel
@@ -211,7 +255,12 @@ def _wait_done(display):
 
 def full_refresh(display):
     """lib/epd.py's normal three-colour refresh of the framebuffers (~34 s with red)."""
-    _wait_done(display)
+    global _ours
+    _ours = True
+    try:
+        _wait_done(display)
+    finally:
+        _ours = False
 
 
 def _keep_red_session():
@@ -317,11 +366,15 @@ def update(h, full=False):
     Returns {"did", "why", "ms", "boxes", "partials"} for the log."""
     from lib.epd import display
 
+    guard(display)
     t0 = _ms()
     st = load_state()
     new = (display._framebuffer_black, display._framebuffer_red)
     old = None if full or h == st.get("hash") else load_frame()
     did, why = decide(h == st.get("hash"), old, new, partial_on(), st.get("partials", 0), cap(), full)
+    if st.get("outside") and did == "full" and why == "no saved frame":
+        why = "panel drawn outside refresh.update()"
+    st.pop("outside", None)
     boxes = []
     pull = panel = None
     if did == "partial":

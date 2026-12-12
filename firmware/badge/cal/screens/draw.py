@@ -11,6 +11,11 @@ import lvgl as lv
 from lib.epd import display
 from cal.screens import fonts as F
 from cal.screens import qr as Q
+from cal.screens import refresh as _refresh
+
+# Any process that draws a screen also gets R2's guard: a panel refresh that
+# doesn't go through refresh.update() drops the saved frame (refresh.guard()).
+_refresh.guard(display)
 
 _RGB = (0xFFFFFF, 0x000000, 0xFF0000)
 

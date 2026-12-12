@@ -111,7 +111,8 @@ def test_state_roundtrip_and_corrupt(tmp_path):
 @pytest.fixture
 def panel(tmp_path, monkeypatch):
     """A fake lib.epd display and panel drivers; files in tmp_path."""
-    disp = types.SimpleNamespace(_framebuffer_black=bytearray(BASE[0]), _framebuffer_red=bytearray(BASE[1]))
+    disp = types.SimpleNamespace(_framebuffer_black=bytearray(BASE[0]), _framebuffer_red=bytearray(BASE[1]),
+                                 update=lambda *a, **k: None)
     fake = types.ModuleType("lib.epd")
     fake.display = disp
     monkeypatch.setitem(sys.modules, "lib.epd", fake)
@@ -194,3 +195,69 @@ def test_footer_follows_the_switch(monkeypatch):
     assert screens.footer_mode() == "changed"
     monkeypatch.setattr(R, "_dev", lambda: {"partial_updates": True})
     assert screens.footer_mode() == "updated"
+
+
+# ---------------------------------------------------------------- the guard: outside panel writes
+
+def _guarded_panel(panel, monkeypatch):
+    disp, calls = panel
+    disp.update = lambda *a, **k: calls.append("stock update")
+    # update()'s own full refresh goes through display.update() too, as on the badge
+    monkeypatch.setattr(R, "full_refresh", lambda d: (setattr(R, "_ours", True), d.update(),
+                                                      setattr(R, "_ours", False), calls.append("full")))
+    return disp, calls
+
+
+def test_outside_full_draw_forces_a_full_refresh(panel, monkeypatch):
+    """The bug found on the badge: W1's setup screen was refreshed on the panel
+    (display.update(), not refresh.update()); the next calendar update must not
+    be a partial on top of it."""
+    disp, calls = _guarded_panel(panel, monkeypatch)
+    assert R.update("cal")["did"] == "full"
+    _footer(disp, 1)
+    assert R.update("cal2")["did"] == "partial"
+    assert R.load_frame() is not None
+    # someone else draws and refreshes the panel (W1's portal, a script...)
+    disp._framebuffer_red[5] = 0xFF
+    disp.update()
+    assert R.load_frame() is None and R.load_state()["hash"] is None
+    # the calendar comes back with exactly the frame saved before: still full
+    disp._framebuffer_red[5] = 0
+    _footer(disp, 2)
+    r = R.update("cal3")
+    assert (r["did"], r["why"]) == ("full", "panel drawn outside refresh.update()")
+    # and from then on partial updates work again
+    _footer(disp, 3)
+    assert R.update("cal4")["did"] == "partial"
+
+
+def test_outside_draw_with_the_same_hash_is_not_skipped(panel, monkeypatch):
+    disp, calls = _guarded_panel(panel, monkeypatch)
+    R.update("same")
+    disp.update()  # the panel now shows something else
+    assert R.update("same")["did"] == "full"  # not "same hash"
+
+
+def test_own_full_refresh_keeps_the_frame(panel, monkeypatch):
+    disp, calls = _guarded_panel(panel, monkeypatch)
+    R.update("a", full=True)
+    assert "stock update" in calls and R.load_frame() is not None
+    assert not R.load_state().get("outside")
+
+
+def test_guard_is_installed_once(monkeypatch):
+    calls = []
+    d = types.SimpleNamespace(update=lambda *a, **k: calls.append(1))
+    monkeypatch.setattr(R, "forget", lambda outside=False: calls.append("forget"))
+    R.guard(d)
+    R.guard(d)
+    d.update()
+    assert calls == ["forget", 1]
+
+
+def test_drawing_a_screen_installs_the_guard():
+    """cal/screens/draw.py (every R1 screen, W1's setup screen included) guards the display."""
+    import os
+
+    src = open(os.path.join(os.path.dirname(R.__file__), "draw.py")).read()
+    assert "_refresh.guard(display)" in src

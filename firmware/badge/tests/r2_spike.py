@@ -79,6 +79,11 @@ def run4():
     series("run4", 12, 4)
 
 
+def run8():
+    """The re-test after the guard fix: 8 partial updates (the cap) on 12 Dec."""
+    series("run8", 12, 8)
+
+
 def today():
     one("today", 13, 720, 0)
 
