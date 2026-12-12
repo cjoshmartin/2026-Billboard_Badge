@@ -14,7 +14,7 @@ matches lv.text_get_width() exactly on the host. For every size used: the line
 height and where the top of a capital letter lands below the label's y.
 """
 
-MEASURED = (14, 16, 18, 20, 22, 24, 26, 28, 30, 40, 48)
+MEASURED = (14, 16, 24, 28, 32, 40, 48)  # the BOARD_SIZES the screens use
 ALL = MEASURED
 CHARS = list(range(32, 127)) + [0xB0, 0x2022]
 ASCII = list(range(32, 127))
@@ -63,7 +63,7 @@ for s in MEASURED:
     adv = bytes([f.get_glyph_width(c, 0) for c in CHARS])
     out.append("    %d: %r," % (s, adv))
 out.append("}")
-out.append("# size -> ASCII kerning pairs, 3 characters each: left, right, chr(ord('P') + px)")
+out.append("# size -> ASCII kerning pairs, 3 bytes each: left, right, 80 + px (bytes: O(1) indexing on the badge)")
 out.append("KERN = {")
 for s in MEASURED:
     f = font(s)
@@ -73,8 +73,8 @@ for s in MEASURED:
         for b in ASCII:
             k = f.get_glyph_width(a, b) - wa
             if k:
-                pairs.append(chr(a) + chr(b) + chr(ord("P") + k))
-    out.append("    %d: %r," % (s, "".join(pairs)))
+                pairs.append(bytes([a, b, 80 + k]))
+    out.append("    %d: %r," % (s, b"".join(pairs)))
 out.append("}")
 out.append("")
 

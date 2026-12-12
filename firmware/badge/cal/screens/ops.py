@@ -65,18 +65,28 @@ def _ser(o, out):
 
 def serialize(ops):
     """A stable text form of the ops: identical on CPython and MicroPython."""
-    out = [VERSION, ":"]
-    _ser(ops, out)
+    out = [VERSION, ":("]
+    for op in ops:
+        _ser(op, out)
+        out.append(",")
+    out.append(")")
     return "".join(out)
 
 
 def render_hash(ops):
-    """16 hex digits of SHA-256 over serialize(ops) (fits RTC memory, C-6)."""
+    """16 hex digits of SHA-256 over serialize(ops) (fits RTC memory, C-6).
+    Hashed op by op, so no one big string is built on the badge."""
     import hashlib
     import binascii
 
-    d = hashlib.sha256(serialize(ops).encode()).digest()
-    return binascii.hexlify(d[:8]).decode()
+    h = hashlib.sha256((VERSION + ":(").encode())
+    for op in ops:
+        out = []
+        _ser(op, out)
+        out.append(",")
+        h.update("".join(out).encode())
+    h.update(b")")
+    return binascii.hexlify(h.digest()[:8]).decode()
 
 
 def bbox(op):

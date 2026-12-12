@@ -26,10 +26,14 @@ def _step(out, n, y, a, b):
         out.append(O.text(108, y + 32, b, F.STEP_SUB))
 
 
-def _qr_box(out, x, y, data):
-    """A 313 px framed square with the QR code inside, as in the mockups."""
-    out.append(O.frame(x, y, 313, 313, 2))
-    out.append(O.qr(x + 4, y + 4, 304, data))
+QR_X = 624  # the mockups' 600, moved right for the 24 px step text
+QR_BOX = 289
+
+
+def _qr_box(out, y, data):
+    """A framed square with the QR code inside, right-aligned at x = 912."""
+    out.append(O.frame(QR_X, y, QR_BOX, QR_BOX, 2))
+    out.append(O.qr(QR_X + 4, y + 4, QR_BOX - 8, data))
 
 
 def wifi_setup_ops(ssid, password, notice=None):
@@ -59,8 +63,8 @@ def wifi_setup_ops(ssid, password, notice=None):
     out.append(O.text(48, H - 64, "Setup closes in 10 min if nobody joins, then the calendar sleeps.", F.SMALL))
     out.append(O.text(48, H - 40, "To open it again: hold User A and press RESET.", F.SMALL))
     # the QR holds the real strings (they're data, not drawn text)
-    _qr_box(out, 600, 120, Q.wifi_string(qr_ssid, qr_password))
-    out.append(O.text(612, 448, "Scan to join", (20, 1)))
+    _qr_box(out, 120, Q.wifi_string(qr_ssid, qr_password))
+    out.append(O.text(QR_X + 12, 120 + QR_BOX + 14, "Scan to join", (24, 0)))
     return out
 
 
@@ -78,7 +82,7 @@ def connect_ticktick_ops(url, alt_url=None):
     if alt_url:
         out.append(O.text(48, y + 46, F.cut("or " + F.clean(alt_url), F.STEP_SUB, 540), F.STEP_SUB))
     # The QR uses the IP address when there is one: phones don't all resolve .local
-    _qr_box(out, 600, 180, alt_url or url)
+    _qr_box(out, 180, alt_url or url)
     if DRAFT_NOTE:
         out.append(O.box(48, H - 82, W - 96 + 1, 37, O.RED, "draft"))
         out.append(O.text(60, H - 74, DRAFT_NOTE, F.NOTE, O.WHITE, "draft"))

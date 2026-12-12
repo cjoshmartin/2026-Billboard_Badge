@@ -36,7 +36,7 @@ for name, call, args in spec:
 from cal.screens import fonts as F
 
 bad = 0
-for size in (14, 16, 18, 20, 22, 24, 26, 28, 30, 40, 48):
+for size in (14, 16, 24, 28, 32, 40, 48):
     font = getattr(lv, "font_montserrat_%d" % size)
     for s in ("TO DO", "15 open", "Renew car registration", "Email landlord about heater", "Nov 28",
               "3:30 PM", "12:00 AM", "Update the README", "+ 6 more in TickTick", "Cafe with Zoe and Jose",

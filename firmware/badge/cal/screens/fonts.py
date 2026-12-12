@@ -1,26 +1,31 @@
 """Fonts for the calendar screens (R1). Pure: no lvgl import, host-tested.
 
-The firmware has LVGL's built-in Montserrat (one weight, Medium) in every even
-size from 8 to 48 (firmware/lvgl_billboard_badge/lv_conf.h), ASCII only plus
-LVGL's symbols. The mockups (docs/design/) use five weights and a few odd
-sizes, so each style maps to the closest built-in size, and the heavier weights
-are drawn "faux bold": the same text twice, the second copy `bold` px to the
-right. No fonts were added (the brief: ask Josh first).
+The badge's firmware has LVGL's built-in Montserrat (one weight, Medium) in
+only nine sizes: 14, 16, 24, 28, 32, 36, 40, 44, 48 (BOARD_SIZES; the plan's
+"8 to 48" is the lv_conf.h in the repo, not the flashed build), ASCII only
+plus LVGL's symbols. The mockups (docs/design/) use five weights and sizes in
+between, so each style maps to the closest size the badge has, and the heavier
+weights are drawn "faux bold": the same text again, 1 px further right, `bold`
+times. No fonts were added (the brief: ask Josh first).
 
-| Mockup                  | Here                         |
-|-------------------------|------------------------------|
-| ExtraBold 30 (TO DO)    | 30, bold 2                   |
-| ExtraBold 40 (DECEMBER) | 40, bold 2                   |
-| ExtraBold 48 (Set up)   | 48, bold 2                   |
-| ExtraBold 56 (Charge me)| 48, bold 2                   |
-| ExtraBold 20 (!)        | 20, bold 2                   |
-| ExtraBold 28 (1 2 3)    | 28, bold 1                   |
-| Bold 14 (group, MON)    | 14, bold 1                   |
-| Bold 16/20/24/26        | 16/20/24/26, bold 1          |
-| SemiBold 22 (day number)| 22, bold 1                   |
-| SemiBold 14/16/22       | 14/16/22, regular            |
-| Medium 14/18/20/22/40   | same size, regular           |
-| Medium 15 (checklist)   | 16, regular                  |
+| Mockup                       | Here               |
+|------------------------------|--------------------|
+| ExtraBold 30 (TO DO)         | 32, bold 2         |
+| ExtraBold 40 (DECEMBER)      | 40, bold 2         |
+| Medium 40 (2026)             | 40                 |
+| ExtraBold 48/56 (titles)     | 48, bold 2         |
+| ExtraBold 20 (!)             | 24, bold 1         |
+| ExtraBold 28 (1 2 3)         | 28, bold 1         |
+| Medium 18 (task)             | 16                 |
+| Medium 15 (checklist item)   | 14                 |
+| Bold/SemiBold 14 (groups...) | 14, bold 1 / 14    |
+| SemiBold 22 (day number)     | 24                 |
+| SemiBold 22 + Medium 20 (setup steps) | 24, bold 1 + 24 |
+| Medium 20 (Network)          | 16                 |
+| Bold 24 (SSID, password)     | 24, bold 1         |
+| Bold 26 (address)            | 28, bold 1         |
+| Medium 22 (body text)        | 24                 |
+| Bold/SemiBold/Medium 16      | 16, bold 1 / 16    |
 
 Text the font can't draw is replaced before it's measured or drawn
 (`clean()`): accented letters lose their accents, typographic punctuation
@@ -29,31 +34,37 @@ becomes ASCII, and anything else (emoji, CJK) is dropped.
 
 from cal.screens import metrics as _m
 
+# The sizes the badge's firmware really has (`dir(lvgl)` on the board,
+# 2026-12-12). firmware/lvgl_billboard_badge/lv_conf.h turns on every even size
+# from 8 to 48, but the flashed build only has these; the simulator has more,
+# so a style outside this set would draw in the sim and crash on the badge.
+BOARD_SIZES = (14, 16, 24, 28, 32, 36, 40, 44, 48)
+
 # Styles: (size, faux-bold px). Names follow the mockups' roles.
-TITLE = (30, 2)  # TO DO
+TITLE = (32, 2)  # TO DO
 COUNT = (14, 0)  # 15 open
 GROUP = (14, 1)  # OVERDUE, TODAY · SAT DEC 12
-TASK = (18, 0)
-ITEM = (16, 0)  # checklist items (D-25)
+TASK = (16, 0)
+ITEM = (14, 0)  # checklist items (D-25)
 META = (14, 0)  # 3:30 PM, Nov 28
-BANG = (20, 2)  # the priority-5 "!"
+BANG = (24, 1)  # the priority-5 "!"
 MORE = (14, 1)  # + 6 more in TickTick
 FOOT = (14, 0)  # Updated 12:00 PM · Next 6:00 PM
 BANNER = (14, 1)  # OFFLINE · list from 7:00 AM
 MONTH = (40, 2)  # DECEMBER
 YEAR = (40, 0)  # 2026
 WEEKDAY = (14, 1)  # MON
-DAY = (22, 1)  # day numbers
+DAY = (24, 0)  # day numbers
 H1 = (48, 2)  # Set up Wi-Fi, Charge me, Connect TickTick
 STEP_N = (28, 1)  # the numbers in the black circles
-STEP = (22, 0)  # SemiBold 22
-STEP_SUB = (20, 0)
+STEP = (24, 1)  # SemiBold 22
+STEP_SUB = (24, 0)
 VALUE = (24, 1)  # Calendar-3F2, 48213907
-LABEL = (20, 0)  # Network, Password
+LABEL = (16, 0)  # Network, Password
 NOTE = (16, 1)  # the red notice bar
 SMALL = (16, 0)  # setup footer
-URL = (26, 1)
-BODY = (22, 0)
+URL = (28, 1)
+BODY = (24, 0)
 
 # Characters the built-in font has, besides ASCII: degree and bullet. "·"
 # (U+00B7) isn't in the font: it's drawn as the bullet "•" (U+2022).
@@ -123,50 +134,57 @@ def clean(s):
     return t
 
 
-_kern_cache = {}
+_cache = {}
 
 
-def _kern(size):
-    k = _kern_cache.get(size)
-    if k is None:
-        s = _m.KERN[size]
-        k = {}
-        for i in range(0, len(s), 3):
-            k[s[i:i + 2]] = ord(s[i + 2]) - 80
-        _kern_cache[size] = k
-    return k
+def _tables(size):
+    """{char: advance} and {pair: kerning} for one size, built once (dict lookups
+    are much faster on the badge than str.find over a non-ASCII string)."""
+    t = _cache.get(size)
+    if t is None:
+        adv = {}
+        a = _m.ADV[size]
+        for i, ch in enumerate(_m.CHARS):
+            adv[ch] = a[i]
+        ks = _m.KERN[size]
+        kern = {}
+        for i in range(0, len(ks), 3):
+            kern[ks[i] << 16 | ks[i + 1]] = ks[i + 2] - 80
+        t = _cache[size] = (adv, kern, a[0])
+    return t
 
 
 def text_width(s, style):
     """Width in px of `s` (already clean()ed) drawn in `style`, as LVGL measures
     it (lv.text_get_width: advances plus kerning), plus the faux-bold offset."""
     size, bold = style
-    adv = _m.ADV[size]
-    chars = _m.CHARS
-    kern = _kern(size)
+    adv, kern, space = _tables(size)
     w = 0
-    prev = None
+    prev = -1
     for ch in s:
-        i = chars.find(ch)
-        w += adv[i] if i >= 0 else adv[0]
-        if prev is not None:
-            w += kern.get(prev + ch, 0)
-        prev = ch
+        w += adv.get(ch, space)
+        o = ord(ch)
+        if prev >= 0:
+            w += kern.get(prev << 16 | o, 0)
+        prev = o
     return w + (bold if s else 0)
 
 
 def cut(s, style, max_w):
-    """`s` cut to fit `max_w` px, ending in "..." when cut (D-2.3: LVGL's DOTS mode
-    draws the same three dots; the font has no "…")."""
+    """`s` cut to fit `max_w` px, ending in "..." when cut (plan 2.3: LVGL's DOTS
+    mode draws the same three dots; the font has no "…")."""
     if text_width(s, style) <= max_w:
         return s
-    n = len(s)
-    while n > 0:
-        t = s[:n].rstrip() + ELLIPSIS
-        if text_width(t, style) <= max_w:
-            return t
-        n -= 1
-    return ELLIPSIS if text_width(ELLIPSIS, style) <= max_w else ""
+    lo, hi = 0, len(s) - 1  # the longest prefix (lo chars) that fits with "..."
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if text_width(s[:mid].rstrip() + ELLIPSIS, style) <= max_w:
+            lo = mid
+        else:
+            hi = mid - 1
+    if lo == 0:
+        return ELLIPSIS if text_width(ELLIPSIS, style) <= max_w else ""
+    return s[:lo].rstrip() + ELLIPSIS
 
 
 def line_height(style):

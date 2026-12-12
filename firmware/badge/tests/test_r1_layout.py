@@ -199,6 +199,21 @@ def test_cut():
 
 def test_text_width_kerning():
     # 'T' + 'o' kerns tighter than the two advances (values measured from LVGL)
-    assert F.text_width("To", (18, 0)) < F.text_width("T", (18, 0)) + F.text_width("o", (18, 0))
+    assert F.text_width("To", (24, 0)) < F.text_width("T", (24, 0)) + F.text_width("o", (24, 0))
     assert F.text_width("", F.TITLE) == 0
-    assert F.text_width("A", (30, 2)) == F.text_width("A", (30, 0)) + 2
+    assert F.text_width("A", (32, 2)) == F.text_width("A", (32, 0)) + 2
+
+
+def test_every_style_is_a_size_the_badge_has():
+    """The flashed firmware only has BOARD_SIZES; anything else crashes on the badge."""
+    import sys
+    sys.path.insert(0, __import__("os").path.dirname(__file__))
+    import r1_golden
+    from cal.screens import ops as O
+
+    styles = {v for k, v in vars(F).items() if k.isupper() and isinstance(v, tuple) and len(v) == 2
+              and isinstance(v[0], int) and isinstance(v[1], int)}
+    for name, call, args in r1_golden.cases():
+        styles |= {op[4] for op in r1_golden.ops_for(call, args) if op[0] == "text"}
+    for size, bold in styles:
+        assert size in F.BOARD_SIZES, (size, bold)

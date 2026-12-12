@@ -249,37 +249,52 @@ def _apply_mask(g, mask):
                 row[x] ^= 1
 
 
+_PAT1 = bytes((1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0))
+_PAT2 = bytes((0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1))
+
+
+def _count(ln, pat):
+    n = 0
+    i = ln.find(pat)
+    while i >= 0:
+        n += 1
+        i = ln.find(pat, i + 1)
+    return n
+
+
 def _penalty(m):
+    """The standard's four mask penalty rules (as python-qrcode and Nayuki score them)."""
     n = len(m)
     score = 0
-    lines = [bytes(r) for r in m] + [bytes(m[y][x] for y in range(n)) for x in range(n)]
-    pat1 = (1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0)
-    pat2 = (0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1)
-    for ln in lines:
+    rows = [bytes(r) for r in m]
+    cols = [bytes(m[y][x] for y in range(n)) for x in range(n)]
+    for ln in rows + cols:
         run = 1
-        for i in range(1, n + 1):
-            if i < n and ln[i] == ln[i - 1]:
+        prev = ln[0]
+        for i in range(1, n):
+            v = ln[i]
+            if v == prev:
                 run += 1
             else:
                 if run >= 5:
-                    score += 3 + run - 5
+                    score += run - 2
                 run = 1
-        for i in range(n - 10):
-            seg = tuple(ln[i:i + 11])
-            if seg == pat1 or seg == pat2:
-                score += 40
+                prev = v
+        if run >= 5:
+            score += run - 2
+        score += 40 * (_count(ln, _PAT1) + _count(ln, _PAT2))
     for y in range(n - 1):
+        a, b = rows[y], rows[y + 1]
         for x in range(n - 1):
-            c = m[y][x]
-            if c == m[y][x + 1] == m[y + 1][x] == m[y + 1][x + 1]:
+            c = a[x]
+            if c == a[x + 1] and c == b[x] and c == b[x + 1]:
                 score += 3
-    dark = sum(sum(r) for r in m)
+    dark = sum(sum(r) for r in rows)
     total = n * n
     k = 0
     while abs(dark * 20 - total * 10) > (k + 1) * total:
         k += 1
-    score += k * 10
-    return score
+    return score + k * 10
 
 
 def encode(text, ec="M", version=None, mask=None):
