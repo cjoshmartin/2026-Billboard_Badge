@@ -59,8 +59,12 @@ RTC_MEM_MAX = 2048  # MICROPY_HW_RTC_USER_MEM_MAX on this build
 # Private RTC keys (C-6's are failed_wakes, render_hash, low_batt_shown):
 #   _wake_at   the wake time asked for (Unix s)     _slept_at  when it slept (Unix s)
 #   _sleep_ms  the timer it set                     _synced    _slept_at came from NTP
-#   _rate_ppm  learned deep-sleep clock error (real/RTC - 1, ppm)
+#   _rate_ppm  learned deep-sleep clock error (real/RTC - 1, ppm; DEFAULT_RATE_PPM until then)
 RATE_LIMIT_PPM = 50000  # ignore anything past 5 %
+# Until a wake has measured it against NTP (power loss clears RTC memory), use
+# this badge's measured deep-sleep clock error: its RTC slow clock runs fast,
+# so a timer sleep ends early and the RTC reads ahead on waking (S1 handoff).
+DEFAULT_RATE_PPM = -5800
 MIN_SLEEP_S = 5
 MAX_SLEEP_S = 7 * 86400
 
@@ -404,7 +408,9 @@ def sleep_until(epoch, now_epoch=None, synced=None):
 
     now_s = clock.now() if now_epoch is None else int(now_epoch)
     d = rtc_all()
-    rate = d.get("_rate_ppm") or 0
+    rate = d.get("_rate_ppm")
+    if rate is None:
+        rate = DEFAULT_RATE_PPM
     ms = sleep_ms_for(int(epoch) - now_s, rate)
     if synced is None:
         synced = _synced

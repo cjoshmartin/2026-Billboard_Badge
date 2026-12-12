@@ -227,6 +227,15 @@ def _patch_machine(monkeypatch):
     return events
 
 
+def test_sleep_until_uses_the_default_rate(rtc, monkeypatch):
+    events = _patch_machine(monkeypatch)
+    monkeypatch.setattr(power, "_stay_awake", lambda: False)
+    power.sleep_until(1797094800 + 6 * 3600, now_epoch=1797094800, synced=False)
+    assert events[-1] == ("deepsleep", power.sleep_ms_for(6 * 3600, power.DEFAULT_RATE_PPM))
+    assert events[-1][1] > 6 * 3600 * 1000  # the clock runs fast: ask for more
+    assert power.rtc_all()["_synced"] is False
+
+
 def test_sleep_until_stay_awake_returns(rtc, monkeypatch):
     events = _patch_machine(monkeypatch)
     monkeypatch.setattr(power, "_stay_awake", lambda: True)
