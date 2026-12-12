@@ -25,7 +25,7 @@ def test_december_2026_five_rows_starts_tuesday():
 def test_six_row_month():
     w = M.weeks(2027, 8)  # 1 August 2027 is a Sunday
     assert len(w) == 6 and w[0] == [0, 0, 0, 0, 0, 0, 1] and w[-1][:2] == [30, 31]
-    assert M.cell_height(6) == 89 and M.cell_height(5) == 96
+    assert M.cell_height(6) == 77 and M.cell_height(5) == 92  # R3: room for the weather box
 
 
 def test_february_2027():

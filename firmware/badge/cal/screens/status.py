@@ -43,7 +43,7 @@ def wifi_setup_ops(ssid, password, notice=None):
     y = 120
     if notice:
         out.append(O.box(48, y, 473, 35, O.RED, "notice"))
-        out.append(O.text(60, y + 8, F.cut(F.clean(notice), F.NOTE, 450), F.NOTE, O.WHITE, "notice"))
+        out.append(O.text(60, y + 6, F.cut(F.clean(notice), F.NOTE, 450), F.NOTE, O.WHITE, "notice"))
         y += 52
     steps = (
         ("Scan the code with your phone's camera.", "Or join this network by hand:"),
@@ -59,8 +59,8 @@ def wifi_setup_ops(ssid, password, notice=None):
             out.append(O.text(108, y + 18, "Password", F.LABEL))
             out.append(O.text(220, y + 14, F.cut(password, F.VALUE, 360), F.VALUE))
             y += 68
-    out.append(O.box(48, H - 78, W - 96 + 1, 1))
-    out.append(O.text(48, H - 64, "Setup closes in 10 min if nobody joins, then the calendar sleeps.", F.SMALL))
+    out.append(O.box(48, H - 80, W - 96 + 1, 1))
+    out.append(O.text(48, H - 68, "Setup closes in 10 min if nobody joins, then the calendar sleeps.", F.SMALL))
     out.append(O.text(48, H - 40, "To open it again: hold User A and press RESET.", F.SMALL))
     # the QR holds the real strings (they're data, not drawn text)
     _qr_box(out, 120, Q.wifi_string(qr_ssid, qr_password))
@@ -85,7 +85,7 @@ def connect_ticktick_ops(url, alt_url=None):
     _qr_box(out, 180, alt_url or url)
     if DRAFT_NOTE:
         out.append(O.box(48, H - 82, W - 96 + 1, 37, O.RED, "draft"))
-        out.append(O.text(60, H - 74, DRAFT_NOTE, F.NOTE, O.WHITE, "draft"))
+        out.append(O.text(60, H - 75, F.cut(DRAFT_NOTE, F.NOTE, W - 120), F.NOTE, O.WHITE, "draft"))
     return out
 
 

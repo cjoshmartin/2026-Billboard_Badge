@@ -4,7 +4,9 @@
 
 Every e-paper image here is **960 × 672**, the panel's real size, and has been snapped to the panel's three inks with the firmware's own rule (`README.md`, "Displaying Images"). What you see is what the panel shows. The main screen was also drawn on the real badge on 2026-12-12.
 
-Regenerate them with `tools/make_mockups.py` (Pillow + segno + the Montserrat TTFs; usage is in the script's header). The sample data is fixed: **Saturday 12 December 2026, the 12:00 PM wake**, 15 open tasks.
+Regenerate them with `tools/make_mockups.py` (Pillow + segno + the Montserrat TTFs, from JulietaUla/Montserrat at commit `555facf`; usage is in the script's header). The sample data is fixed: **Saturday 12 December 2026, the 12:00 PM wake**, 15 open tasks.
+
+**Text sizes (R3, D-42, 2026-12-13):** after Josh looked at the panel, the 14 px headers, times, count and footer became 18 px in real Bold / SemiBold / Medium weights, and the setup screen's labels and footer 20 px (runtime `.bin` fonts on the badge, `firmware/badge/data/fonts/`). Task titles stay 16 px.
 
 R1 builds these screens in LVGL. They should **match in layout, sizes and colour rules**; pixel-exact isn't the goal.
 
@@ -14,17 +16,18 @@ R1 builds these screens in LVGL. They should **match in layout, sizes and colour
 
 | Region | Spec |
 |---|---|
-| To-do list | x 0 to 384 (40 %), 24 px padding. Title `TO DO` Montserrat ExtraBold 30, count `15 open` SemiBold 14 on the right. |
-| Groups | `OVERDUE` (red), `TODAY · SAT DEC 12`, then one group per later day (`MON DEC 14`). Bold 14 caps with a 1 px rule under it. A group header is only drawn if at least one of its tasks fits under it. |
-| Task row | 30 px. A 16 px checkbox outline, then the title in Medium 18 (cut with `…`), then on the right: the 12-hour time for timed tasks, or the due date for overdue tasks (SemiBold 14). A red `!` before the right-hand text marks priority 5. |
+| To-do list | x 0 to 384 (40 %), 24 px padding. Title `TO DO` Montserrat ExtraBold 30, count `15 open` SemiBold 18 on the right, on the title's baseline. |
+| Groups | `OVERDUE` (red), `TODAY · SAT DEC 12`, then one group per later day (`MON DEC 14`). Bold 18 caps with a 1 px rule under it. A group header is only drawn if at least one of its tasks fits under it. |
+| Task row | 30 px. A 16 px checkbox outline, then the title in Medium 16 (cut with `…`; Josh: fine at 16, and 18 would cut more titles), then on the right, on the title's baseline: the 12-hour time for timed tasks, or the due date for overdue tasks (SemiBold 18). A red `!` before the right-hand text marks priority 5. |
 | Red in the list | The whole overdue group (header, boxes, titles, dates). The `!` on priority 5. |
-| Overflow | When the next row wouldn't leave room, `+ N more in TickTick` (SemiBold 14). |
-| Footer | A 1 px rule, then `Changed 7:00 AM` (when the list last changed, D-35/D-40; Medium 14) in its own fixed box, and a battery icon (34 × 16) on the right. The mockups show the `Updated 12:00 PM · Next 6:00 PM` form (D-37), kept in the code for if partial updates are ever turned on. |
+| Overflow | When the next row wouldn't leave room, `+ N more in TickTick` (SemiBold 18). |
+| Footer | A 1 px rule, then `Changed 7:00 AM` (when the list last changed, D-35/D-40; Medium 18) in its own fixed box, and a battery icon (34 × 16) on the right. The `Updated 12:00 PM · Next 6:00 PM` form (D-37), kept in the code for if partial updates are ever turned on, only fits at Medium 16. |
 | Updating | A full refresh (~34 s) when the screen changed, nothing when it didn't (D-40). Partial updates were tried in R2 and turned off: the red stayed clean, but Josh found the ghosting bothersome. |
 | Divider | 2 px vertical line at x = 384 |
 | Month title | `DECEMBER` ExtraBold 40 + `2026` Medium 40 |
-| Weekdays | `MON … SUN` Bold 14 (week starts Monday, D-6), 3 px rule under them |
-| Day cells | 7 columns × 5 or 6 rows, up to 96 px high. Day number SemiBold 22, top left. 1 px rule between weeks. |
+| Weekdays | `MON … SUN` Bold 18 (week starts Monday, D-6), 3 px rule under them |
+| Day cells | 7 columns × 4, 5 or 6 rows: 96, 92 or 77 px high, so the grid always ends above the weather space. Day number SemiBold 22 (the badge: 24), top left. 1 px rule between weeks. |
+| Weather space | x 416 to 934, y 584 to 647 (64 px), kept empty under the grid in every month for the weather box (D-43, phase X1). |
 | Today | The cell filled **red**, number and squares in white |
 | Task squares | One 10 px square per open task due that day, up to 4, then `+`. **Red** if the task is overdue or priority 5, black otherwise. |
 
@@ -32,7 +35,7 @@ R1 builds these screens in LVGL. They should **match in layout, sizes and colour
 
 ![Light month](screen-07-calendar-light-month.png)
 
-Open **checklist items** show as smaller, indented rows under their task (D-25: 16 px font, 12 px box, 24 px rows). They take rows but don't count as tasks in `+ N more`, and they never get split from their task at the bottom edge. Tasks with **no due date** go in an `ANYTIME` group after every dated task, only when there's room (D-26), so they don't appear on the busy main screen.
+Open **checklist items** show as indented rows under their task (D-25: Medium 16, 12 px box, 24 px rows). They take rows but don't count as tasks in `+ N more`, and they never get split from their task at the bottom edge. Tasks with **no due date** go in an `ANYTIME` group after every dated task, only when there's room (D-26), so they don't appear on the busy main screen.
 
 ## Offline
 
@@ -44,7 +47,7 @@ When Wi-Fi or TickTick fails, the saved list stays on screen and a red bar under
 
 ![Setup](screen-03-wifi-setup.png)
 
-The SSID and password are the badge's own (`Calendar-` + 3 hex digits of the MAC, 8 random digits). The QR is `WIFI:T:WPA;S:<ssid>;P:<password>;;`. Shown whenever the captive portal runs.
+Labels (`Network`, `Password`) and the footer are Medium 20; the red notice is Bold 18. The SSID and password are the badge's own (`Calendar-` + 3 hex digits of the MAC, 8 random digits). The QR is `WIFI:T:WPA;S:<ssid>;P:<password>;;`. Shown whenever the captive portal runs.
 
 ![Setup after failures](screen-04-wifi-setup-fallback.png)
 
