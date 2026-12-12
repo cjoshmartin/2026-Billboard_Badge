@@ -1,0 +1,345 @@
+"""Put the frame R1 drew on the panel the cheapest safe way (R2): contract C-4.
+
+    h = screens.calendar(today, now_min, tasks, status)   # R1 draws into the framebuffers
+    r = screens.refresh.update(h)                         # nothing, a partial update or a full refresh
+    r = screens.refresh.update(h, full=True)              # the 00:05 wake: always full (D-37)
+    log.info("refresh", r["did"], why=r["why"], ms=r["ms"])
+
+The choice (`decide()`, plan section 5, D-36, D-37):
+
+* `full=True` (the 00:05 wake)                       -> full refresh
+* the same hash as the frame on the panel             -> nothing: the panel isn't touched
+* no saved frame (/data/last_frame.bin missing, short) -> full refresh
+* the same pixels after all                           -> nothing
+* the red plane changed (a change touches red)        -> full refresh
+* partial updates off (PARTIAL, or dev.json)          -> full refresh
+* CAP partial updates since the last full refresh     -> full refresh
+* otherwise (only black and white pixels changed)     -> partial update of the changed area
+
+A partial update uses lib/epd_partial.py's session without its start(): that
+one wipes the panel (or does a full refresh when there's red). Here the session
+opens on the frame already on the panel, so pixels that don't change are only
+ever driven to ground. If a pull takes the panel's own slow waveform (the
+session didn't take the table), a full refresh repairs the frame.
+
+State kept on flash (survives deep sleep and power loss):
+  /data/last_frame.bin  the frame on the panel: black plane, then red (161 280 bytes),
+                        written to a temp file, then renamed
+  /data/refresh.json    {"v": 1, "hash": ..., "partials": n}  (n since the last full refresh)
+"""
+
+import os
+
+from cal import contracts as C
+
+# Partial updates on or off (D-36, decided with Josh at the end of wave 1),
+# and how many in a row before a full refresh (D-37). /data/dev.json can
+# override both for tests: {"partial_updates": false, "partial_cap": 4}.
+PARTIAL = True
+CAP = 8
+
+PLANE = 80640  # bytes per plane: 960 x 672 / 8
+ROW = 120  # bytes per row
+FRAME_PATH = C.LAST_FRAME_PATH
+STATE_PATH = C.DATA_DIR + "/refresh.json"
+SLOW_PULL_MS = 2500  # a partial pull longer than this played the panel's own waveform
+
+
+def _dev():
+    try:
+        from cal import config
+
+        return config.load_dev()
+    except Exception:
+        return {}
+
+
+def partial_on():
+    return bool(_dev().get("partial_updates", PARTIAL))
+
+
+def cap():
+    c = _dev().get("partial_cap", CAP)
+    return c if isinstance(c, int) and c >= 0 else CAP
+
+
+# ---------------------------------------------------------------- pure parts
+
+
+def changed_rows(a, b):
+    """Rows (0..671) where planes a and b differ."""
+    out = []
+    for y in range(len(a) // ROW):
+        i = y * ROW
+        if a[i:i + ROW] != b[i:i + ROW]:
+            out.append(y)
+    return out
+
+
+def changed_boxes(a, b):
+    """Boxes (x, y, w, h) in pixels covering every difference between planes a
+    and b: one per run of changed rows, x to whole bytes."""
+    rows = changed_rows(a, b)
+    boxes = []
+    i = 0
+    while i < len(rows):
+        j = i
+        while j + 1 < len(rows) and rows[j + 1] == rows[j] + 1:
+            j += 1
+        x0, x1 = ROW, -1
+        for y in range(rows[i], rows[j] + 1):
+            o = y * ROW
+            for x in range(ROW):
+                if a[o + x] != b[o + x]:
+                    if x < x0:
+                        x0 = x
+                    if x > x1:
+                        x1 = x
+        boxes.append((x0 * 8, rows[i], (x1 - x0 + 1) * 8, rows[j] - rows[i] + 1))
+        i = j + 1
+    return boxes
+
+
+def decide(same_hash, old, new, partial, partials, cap_, full=False):
+    """(action, why): action is "none", "partial" or "full". old/new are
+    (black, red) plane pairs; old is None when no frame is saved."""
+    if full:
+        return "full", "forced"
+    if same_hash:
+        return "none", "same hash"
+    if old is None:
+        return "full", "no saved frame"
+    red_same = old[1] == new[1]
+    if red_same and old[0] == new[0]:
+        return "none", "same pixels"
+    if not red_same:
+        return "full", "red changed"
+    if not partial:
+        return "full", "partial updates off"
+    if partials >= cap_:
+        return "full", "cap of %d partial updates" % cap_
+    return "partial", "black and white only"
+
+
+# ---------------------------------------------------------------- files
+
+
+def load_frame(path=None):
+    """(black, red) as bytearrays, or None if missing or the wrong size."""
+    path = path or FRAME_PATH
+    try:
+        with open(path, "rb") as f:
+            raw = f.read(2 * PLANE + 1)
+    except OSError:
+        return None
+    if len(raw) != 2 * PLANE:
+        return None
+    return bytearray(raw[:PLANE]), bytearray(raw[PLANE:])
+
+
+def save_frame(black, red, path=None):
+    path = path or FRAME_PATH
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(black)
+        f.write(red)
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+    os.rename(tmp, path)
+
+
+def load_state(path=None):
+    import json
+
+    path = path or STATE_PATH
+    try:
+        with open(path) as f:
+            st = json.load(f)
+        if isinstance(st, dict) and isinstance(st.get("partials"), int):
+            return st
+    except (OSError, ValueError):
+        pass
+    return {"v": 1, "hash": None, "partials": 0}
+
+
+def save_state(st, path=None):
+    import json
+
+    path = path or STATE_PATH
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(st, f)
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+    os.rename(tmp, path)
+
+
+def forget():
+    """Drop the saved frame and hash: the next update() is a full refresh."""
+    for p in (FRAME_PATH, STATE_PATH):
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+
+
+# ---------------------------------------------------------------- the panel
+
+
+def _wait_done(display):
+    import asyncio
+
+    async def go():
+        task = asyncio.create_task(display.run())
+        try:
+            display.update()
+            await asyncio.sleep_ms(100)
+            while not display.is_done_updating():
+                await asyncio.sleep_ms(100)
+        finally:
+            task.cancel()
+            try:
+                await task
+            except BaseException:  # CancelledError
+                pass
+
+    asyncio.run(go())
+
+
+def full_refresh(display):
+    """lib/epd.py's normal three-colour refresh of the framebuffers (~34 s with red)."""
+    _wait_done(display)
+
+
+def _keep_red_session():
+    """lib/epd_partial.PartialEPD, opened on the frame already on the panel.
+
+    The stock start() cleans the panel first (a black/white wipe, or with red
+    a full refresh: "nothing fast removes red"). Here the session's idea of
+    what the film shows is the old black plane (red pixels count as white:
+    their black bit is 0), so only pixels whose black bit changes are driven;
+    every other pixel, red ones included, gets the table's ground-only
+    transition. lib/epd_partial.py itself is unchanged."""
+    from lib import epd_partial as P
+
+    class KeepRed(P.PartialEPD):
+        async def open_on(self, film):
+            import asyncio
+            from lib import epd as E
+
+            d = E.display
+            while d._framebuffer_ready.is_set() or not d.is_done_updating():
+                await asyncio.sleep_ms(50)
+            await d.lock.acquire()
+            self._locked = True
+            try:
+                if self._rst():  # chips awake, maybe mid-refresh: wait, never reset them then
+                    await self._ready("idle", 60000)
+                self._spi = d.spi
+                if self.buf is None:
+                    import framebuf
+
+                    self.buf = bytearray(PLANE)
+                    self.fb = framebuf.FrameBuffer(self.buf, 960, 672, framebuf.MONO_HLSB)
+                    self._shown = bytearray(PLANE)
+                    self._stage = bytearray(PLANE // 2)
+                self._shown[:] = film
+                await self._open()
+            except BaseException:
+                await self.stop()
+                raise
+
+    return KeepRed()
+
+
+def partial_update(film_black, new_black):
+    """One partial pull from film_black to new_black. Returns (total_ms,
+    send_ms, pull_ms); raises on a panel error."""
+    import asyncio
+    import time
+
+    out = []
+
+    async def go():
+        p = _keep_red_session()
+        t0 = time.ticks_ms()
+        try:
+            await p.open_on(film_black)
+            p.buf[:] = new_black
+            await p.show()
+        finally:
+            await p.stop()
+        out.append((time.ticks_diff(time.ticks_ms(), t0), p.last_send_ms, p.last_pull_ms))
+
+    asyncio.run(go())
+    return out[0]
+
+
+def _ms():
+    import time
+
+    try:
+        return time.ticks_ms()
+    except AttributeError:  # CPython (host tests)
+        return int(time.monotonic() * 1000)
+
+
+def _since(t0):
+    import time
+
+    try:
+        return time.ticks_diff(time.ticks_ms(), t0)
+    except AttributeError:
+        return _ms() - t0
+
+
+def _log(msg, **kw):
+    try:
+        from cal import log
+
+        log.info("refresh", msg, **kw)
+    except Exception:
+        pass
+
+
+def update(h, full=False):
+    """Put the framebuffers on the panel: nothing, a partial update or a full
+    refresh (see the module doc). `h` is the render hash R1's screen returned.
+    Returns {"did", "why", "ms", "boxes", "partials"} for the log."""
+    from lib.epd import display
+
+    t0 = _ms()
+    st = load_state()
+    new = (display._framebuffer_black, display._framebuffer_red)
+    old = None if full or h == st.get("hash") else load_frame()
+    did, why = decide(h == st.get("hash"), old, new, partial_on(), st.get("partials", 0), cap(), full)
+    boxes = []
+    pull = panel = None
+    if did == "partial":
+        boxes = changed_boxes(old[0], new[0])
+        try:
+            panel, send, pull = partial_update(old[0], new[0])
+            if pull > SLOW_PULL_MS:
+                # the session didn't take the table and the panel played its own
+                # waveform, with the old frame in the red RAM: repair with a full refresh
+                did, why = "full", "slow partial pull (%d ms): repaired" % pull
+        except Exception as e:
+            did, why = "full", "partial failed: %r" % (e,)
+    if did == "full":
+        full_refresh(display)
+    if did != "none":
+        save_frame(new[0], new[1])
+        st["partials"] = st.get("partials", 0) + 1 if did == "partial" else 0
+    st["hash"] = h
+    save_state(st)
+    ms = _since(t0)
+    r = {"did": did, "why": why, "ms": ms, "boxes": len(boxes), "partials": st["partials"]}
+    if pull is not None:
+        r["pull_ms"] = pull  # the partial pull itself
+        r["panel_ms"] = panel  # session open + send + pull + power down
+    _log(did, why=why, ms=ms, boxes=len(boxes), partials=st["partials"])
+    return r
