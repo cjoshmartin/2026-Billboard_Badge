@@ -7,7 +7,7 @@
 The badge knows the local date and time with daylight saving time, sleeps until the next of 00:05 / 07:00 / 12:00 / 18:00, wakes close to it, and reports its battery.
 
 ## In scope
-1. Josh's answers: a **dim LED blink while a wake updates**, dark otherwise (D-29: `power.leds_busy(on)` for I1 to call); up to **5 min late** is fine (D-30); low battery at **10 %** (D-31).
+1. Josh's answers: LED feedback only on button/RESET wakes (D-41, which replaced D-29: blue chase while working, then a green or red flash; I1 wires it; `power.leds_busy(on)` stays the building block); up to **5 min late** is fine (D-30); low battery at **10 %** (D-31).
 2. `cal/tzdata.json`: IANA name → POSIX rule, generated from posix_tz_db (MIT; keep its notice). Check the size on flash.
 3. `cal/tz.py` (pure, host-tested): parse POSIX rules (`Mm.w.d/time`, `Jn`, `n`, offsets with minutes, no-DST zones); `utc_to_local(epoch, rule)`; `local_to_utc` with the DST gap and overlap rules written down; `posix_for(name)`.
 4. `cal/clock.py`: `sync()` through `ntptime` with 3 servers and retries; `local_now()`; `next_wake(now)` over the configured wake times, crossing midnight, month and DST changes correctly.
