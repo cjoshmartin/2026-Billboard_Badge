@@ -23,11 +23,11 @@ Weather data and its box (X1). Anything not about text size.
 
 ## Acceptance checks
 **Agent verifies:**
-- [ ] Every screen renders from the fixtures with the new fonts in the simulator and on the board; golden images updated; `pytest firmware/badge/tests` passes
-- [ ] The busy fixture still shows `+ N more` correctly; no text overlaps or clips (check the long-titles and 6-row fixtures)
-- [ ] A missing font file falls back to the built-in size without crashing
-- [ ] Drawing a screen still takes under 3 s on the board, fonts loading included
-- [ ] At least 64 px free under the grid in a 5-row and a 6-row month
+- [x] Every screen renders from the fixtures with the new fonts in the simulator and on the board; golden images updated; `pytest firmware/badge/tests` passes
+- [x] The busy fixture still shows `+ N more` correctly; no text overlaps or clips (check the long-titles and 6-row fixtures)
+- [x] A missing font file falls back to the built-in size without crashing
+- [x] Drawing a screen still takes under 3 s on the board, fonts loading included
+- [x] At least 64 px free under the grid in a 5-row and a 6-row month
 
 **Owner checklist (Josh):** one look from across the room at the main and setup screens (batched with X1's look if X1 is close behind).
 

@@ -166,35 +166,48 @@ _cache = {}
 
 
 def _tables(k):
-    """{char: advance} and {pair: kerning} for one font, built once (dict lookups
-    are much faster on the badge than str.find over a non-ASCII string)."""
+    """{char: advance} and {char: glyph index + 32} for one font, and its
+    metrics.KERN bytes, built once. Kerning pairs are looked up in the bytes
+    (bytes.find runs in C) and remembered: building a dict of every pair took
+    ~0.1 ms a pair on the badge, ~0.5 s a screen."""
     t = _cache.get(k)
     if t is None:
         chars = _m.RCHARS if isinstance(k, str) else _m.CHARS
         adv = {}
+        idx = {}
         a = _m.ADV[k]
         for i, ch in enumerate(chars):
             adv[ch] = a[i]
-        ks = _m.KERN[k]
-        kern = {}
-        for i in range(0, len(ks), 3):
-            kern[ord(chars[ks[i] - 32]) << 16 | ord(chars[ks[i + 1] - 32])] = ks[i + 2] - 80
-        t = _cache[k] = (adv, kern, a[0])
+            idx[ch] = i + 32
+        t = _cache[k] = (adv, idx, _m.KERN[k], {}, a[0])
     return t
+
+
+def _kern(ks, memo, a, b):
+    """The kerning of the pair (glyph indexes + 32) from KERN's 3-byte records."""
+    key = a << 8 | b
+    v = memo.get(key)
+    if v is None:
+        pat = bytes((a, b))
+        pos = ks.find(pat)
+        while pos >= 0 and pos % 3:  # only whole records
+            pos = ks.find(pat, pos + 1)
+        v = memo[key] = ks[pos + 2] - 80 if pos >= 0 else 0
+    return v
 
 
 def text_width(s, style):
     """Width in px of `s` (already clean()ed) drawn in `style`, as LVGL measures
     it (lv.text_get_width: advances plus kerning), plus the faux-bold offset."""
-    adv, kern, space = _tables(key(style))
+    adv, idx, ks, memo, space = _tables(key(style))
     w = 0
-    prev = -1
+    prev = 0
     for ch in s:
         w += adv.get(ch, space)
-        o = ord(ch)
-        if prev >= 0:
-            w += kern.get(prev << 16 | o, 0)
-        prev = o
+        i = idx.get(ch, 0)
+        if prev and i:
+            w += _kern(ks, memo, prev, i)
+        prev = i
     return w + (style[1] if s else 0)
 
 
