@@ -50,7 +50,7 @@ The work is split into **tracks that separate agents can build at the same time*
 | D-26 | Tasks with no due date | **Shown at the bottom** in an `ANYTIME` group, if there's room |
 | D-27 | Secrets on flash | **Plain text is fine** |
 | D-28 | Portal times out with no Wi-Fi ever saved | **Retry at the next scheduled wake** |
-| D-29 | LEDs | **A brief dim blink while updating**, dark otherwise |
+| D-29 | LEDs | ~~A brief dim blink while updating~~ → superseded by D-41 (button presses only) |
 | D-30 | Wake timing | **Up to 5 min late is fine** |
 | D-31 | Low battery | **10 %** |
 | D-32 | Claude's proposals | **Approved:** LVGL with built-in fonts, redraw only on change, bundled time-zone table, dev stay-awake flag |
@@ -62,6 +62,7 @@ The work is split into **tracks that separate agents can build at the same time*
 | D-38 | Order and Josh's time | **TickTick second to last, the case last**, because they take the most time and help. **The plan should be mostly hands-off for Josh**: until TickTick lands the calendar runs on demo tasks, and his asks are batched into a few sessions (`phases/README.md`, "Josh's touchpoints"). |
 | D-39 | Pre-approved | Agents may, without asking: drop the Mac's Wi-Fi briefly for portal tests; install dev tools (OpenSCAD, the simulator build, Python packages in virtualenvs); create and delete a TickTick test list through the API with the spike's dev app; **merge their own phase PRs** into `cjoshmartin/e-paper-calender` once every check passes (never `main`). |
 | D-40 | Updating the panel, after R2 (supersedes the partial path of D-36/D-37) | **Full refreshes only: partial updates off** (Josh, 2026-12-13, after looking at the panel: a full refresh then 8 partial updates left the red "solid red, no speckles, fading, pink or grey haze", but **the ghosting bothers him; he'd rather have full refreshes only**). A screen that changed gets a full refresh (~34 s with red); a screen that didn't change isn't touched. The footer shows when the list last changed, `Changed 7:00 AM` (D-35), so it doesn't force a refresh every wake. R2's partial-update code stays behind a switch (`cal/screens/refresh.py` `PARTIAL`, cap 8). |
+| D-41 | LED feedback (supersedes D-29) | **Only when someone presses a button** (the update button SW6, or RESET): within a second of the wake, a **dim blue chase** while it fetches and draws, then a **short green flash** if it worked (changed or not) or **red** if Wi-Fi or the fetch failed, then dark. **Scheduled wakes stay dark** (nobody's watching, saves battery, no light at midnight). Josh, 2026-12-13: "light up the leds after the device wakes up from a button press so that way we can give feedback that something happened". With partial updates off (D-40), a press with nothing changed leaves the panel untouched, so the LEDs are the only sign it worked. |
 | D-20 | Case | A new **OpenSCAD** case: thin back with cut-outs, **print-in-place folding stand at 20°**, and a **wall dock** that stays on the wall on Command strips while the case slides on and off it on dovetails (charge it and press User A while docked), printed on a **Bambu**. Details and Josh's answers: [`case-plan.md`](case-plan.md) §0. |
 
 Anything not in this table is either a proposal marked *(proposed)* or an open question in §12. Josh answered every open question on 2026-12-12 (D-21 to D-32), and the battery's polarity was checked from his photo.
@@ -334,12 +335,12 @@ These let R1, W1 and S1 be built at the same time against fixtures, I1 run end t
 | Battery divider | 18 µA | From the board's silkscreen; kept for battery % |
 | 8 × WS2812B idle | **~2 to 8 mA** (estimated; WS2812-class parts draw about 0.3 to 1 mA each even when dark) | On the unswitched 3.3 V rail. Can't be measured (no meter, D-22); **accepted** (D-23). |
 | Per day, asleep | **~50 to 190 mAh** if the LED estimate holds; ~2 mAh without the LEDs | |
-| LED blink while updating (D-29) | dim, ~30 to 60 s × 4 a day | Negligible next to the idle current |
+| LED feedback on button presses (D-41) | dim, ~40 s per press | Negligible; scheduled wakes stay dark |
 | Battery life, Josh's 1800 mAh 505060 | **~9 to 32 days** with the LED estimate; **~6 months** without it | Awake ~7 mAh/day + asleep; before any allowance for ageing or cold |
 
 **R-1 is the biggest risk in the plan:** if the LEDs really draw milliamps in sleep, the 1800 mAh cell lasts about 1 to 4 weeks instead of about 6 months. Josh has no current meter (D-22) and **accepts** the battery life whatever it turns out to be (D-23). So nobody measures it up front: every wake logs the battery voltage to `/data/log.txt`, and `tools/readlog.py` (I1) turns the drop per day into a real battery-life figure once the calendar is in use.
 
-Other power rules (S1): the status LED off; the RGB LEDs dark except a dim blink while a wake updates (D-29); `EPD_PWR_EN` low before sleep; Wi-Fi off before sleep; no `time.sleep` busy-waits longer than needed.
+Other power rules (S1): the status LED off; the RGB LEDs dark except the button-press feedback (D-41: blue chase while working, then a green or red flash); `EPD_PWR_EN` low before sleep; Wi-Fi off before sleep; no `time.sleep` busy-waits longer than needed.
 
 ## 8. Security
 
@@ -459,7 +460,7 @@ All answered on 2026-12-12.
 | OQ-2 | TickTick or Dida365; existing developer app? | ticktick.com, no app yet (D-24) |
 | OQ-3 | Portal times out with no Wi-Fi saved | Retry at the next scheduled wake (D-28) |
 | OQ-4 | Recurring tasks, subtasks | Next occurrence; open checklist items indented (D-25) |
-| OQ-5 | LEDs | Brief dim blink while updating (D-29) |
+| OQ-5 | LEDs | ~~Brief dim blink while updating (D-29)~~ → button presses only: blue while working, then green or red (D-41) |
 | OQ-6 | Fork or upstream | Hard fork (D-21) |
 | OQ-7 | If the LEDs drain the battery | Accept it (D-23) |
 | OQ-8 | Undated tasks | `ANYTIME` group at the bottom if there's room (D-26) |

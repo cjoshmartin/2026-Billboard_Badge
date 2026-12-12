@@ -11,7 +11,7 @@
 2. Wakes: the timer, the **update-now button** (GPIO15, D-33; `power.wake_reason()`), RESET, power-on; all run the same cycle. Triggers: no Wi-Fi saved; User A held at reset (D-19); `failed_wakes >= 3`. Leave a clear hook for T1's "no TickTick token → Connect-TickTick screen" (`AuthError`).
 3. Failure paths: Wi-Fi fails or the source fails → `failed_wakes += 1`, offline bar over the saved `tasks.json`.
 4. Putting it on the panel: R2's `screens.refresh.update(hash)` picks nothing or a full refresh (§5, D-40: partial updates are off). The footer shows `Changed …` (D-35), so a wake where nothing changed doesn't touch the panel. Log which path ran. Pass `full=True` on the 00:05 wake (the date changes anyway).
-5. LEDs: a dim blink for the whole of a wake that updates (`power.leds_busy`, D-29), dark otherwise.
+5. LEDs (D-41): **only on a button or RESET wake** (`power.wake_reason()` is `button` or `reset`), start a **dim blue chase within a second of boot**, before Wi-Fi, and keep it running through the fetch and the draw; at the end a **short green flash** if the wake worked (changed or not) or **red** if Wi-Fi or the fetch failed; then dark. Scheduled (timer) wakes stay dark. Build on S1's `power.leds_busy(on)`; the result flash can live in `power` or `main.py`.
 6. Portal timed out with no Wi-Fi ever saved → sleep until the next scheduled wake, which opens the portal again (D-28).
 7. Low battery: below the threshold, draw "Charge me" once and sleep until USB power is seen (a long timer wake checks; S1's `power` tells USB from battery).
 8. A whole-cycle watchdog (`machine.WDT`, for example 180 s), so a hang can't keep the radio on.
@@ -28,7 +28,9 @@ TickTick (T0, T1). The case (E0–E2). A multi-day soak (D-17).
 ## Acceptance checks
 **Agent verifies (stay-awake flag off for the timed tests):**
 - [ ] Fresh board (`tools/deploy.py --full`, no `secrets.json`) → setup screen → setup from the Mac's Wi-Fi (pre-approved) → calendar drawn with demo tasks → sleeps until the right wake time
-- [ ] Update button (SW6) during sleep → wake → nothing changed → **the panel isn't touched** (D-40), LEDs blinked, back to sleep
+- [ ] Update button (SW6) during sleep → wake → nothing changed → **the panel isn't touched** (D-40); the LEDs show the blue chase within ~1 s of the press, then a green flash, then dark; back to sleep
+- [ ] Same with Wi-Fi off (router off or a bad saved password): blue chase, then a **red** flash
+- [ ] A scheduled (timer) wake leaves the LEDs dark the whole time
 - [ ] A demo task renamed in `tasks_*.json` on the board → update button → **full refresh** with the new title and the footer's `Changed` time (D-40)
 - [ ] A demo task made overdue (red) → full refresh
 - [ ] Router off (or a wrong saved password) for 3 wakes (test schedule) → the setup screen with the red notice appears on the 3rd; fixing it keeps working
