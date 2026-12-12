@@ -1,5 +1,8 @@
 ![Billboard_Badge](assets/frame_graphic_demo.png "2026 Hackaday Supercon Billboard Badge")
 
+> **This fork is an e-paper wall calendar** (TickTick tasks + the month), not the Supercon app badge. The app switcher, `firmware/badge/apps/`, `user_apps/`, `lib/presence.py` and `lib/sao.py` were removed in phase P0 (2026-12-12); see [`docs/calendar-plan.md`](docs/calendar-plan.md) and [`docs/handoffs/P0.md`](docs/handoffs/P0.md). The sections below describe the original badge and are kept for reference.
+
+
 # Badge Hardware
 The badge uses a 9.7 inch Pervasive Displays E2969JS0B1 electronic paper panel that was recycled from price tags which were destined for a now bankrupt German department store chain, coupled with an ESP32-S3 microcontroller.
 

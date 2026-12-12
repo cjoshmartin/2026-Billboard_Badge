@@ -26,13 +26,15 @@ Real Wi-Fi setup (W1), screens (R1), time and sleep logic (S1), TickTick (T0/T1)
 
 ## Acceptance checks
 **Agent verifies:**
-- [ ] `tools/badge.py lock` blocks a second caller; `run`, `put`, `get`, `reset`, `fbdump` work; `fbdump` of `docs/design/screen-01-calendar.png` drawn on the panel decodes back to the same image
-- [ ] The board runs this branch: `/apps` is gone, `boot.py` → `main.py` logs each stub step of the wake cycle and stops at the REPL
+- [x] `tools/badge.py lock` blocks a second caller; `run`, `put`, `get`, `reset`, `fbdump` work; `fbdump` of `docs/design/screen-01-calendar.png` drawn on the panel decodes back to the same image
+- [x] The board runs this branch: `/apps` is gone, `boot.py` → `main.py` logs each stub step of the wake cycle and stops at the REPL
 - [ ] Holding User A at reset is logged as `setup_requested=True` (owner check). User B (GPIO16) is broken on this badge: never read it
-- [ ] `cal/contracts.py` validates every fixture; `pytest firmware/badge/tests` passes
+  *(P0: simulated, GPIO39 held low in software across a reset logs `setup_requested=True`; the physical press is left for Josh's end-of-wave-1 session, see `handoffs/P0.md`)*
+- [x] `cal/contracts.py` validates every fixture; `pytest firmware/badge/tests` passes
 - [ ] `cal/wifi.py` stub joins the dev network and returns `(True, "ok")`; with a wrong password returns `(False, "wrong_password")`
-- [ ] Measurements table filled in
-- [ ] Simulator: built and documented, **or** the reason it couldn't be
+  *(P0: wrong password, missing network and no saved network verified on the board; the join itself waits for Josh's `dev_wifi.json`, see `handoffs/P0.md`)*
+- [x] Measurements table filled in
+- [x] Simulator: built and documented, **or** the reason it couldn't be
 
 **Owner checklist (Josh):** none. Check the panel with `tools/badge.py fbdump` (D-38).
 

@@ -48,7 +48,7 @@ The window needs keyboard focus. The on-screen buttons can also be clicked and h
 
 ### REPL
 
-When the sim is started from a terminal, it gives a `>>>` prompt there about a second after boot. Its names are `main.py`'s (`leds`, `display`, `switcher`, `UserA`, `json_configs`, ...), plus `lvgl`, all five buttons, and `press()`:
+When the sim is started from a terminal, it gives a `>>>` prompt there about a second after boot. Its names are `main.py`'s, plus `display`, `leds`, `lvgl`, all five buttons, and `press()`. (The app switcher and `switcher` were removed in P0; the examples below that use them are from the original firmware.)
 
 ```python
 >>> press(UserA)                  # press and release a button (ms=150 by default)
@@ -101,6 +101,39 @@ ports/unix/build-lvgl/micropython -c "import lvgl; print(lvgl.sdl_window_create)
 ```
 
 SDL support is only built in if `pkg-config` finds `sdl2` when `make` runs. If `libsdl2-dev` was installed after a build (or the check above fails), run `make -C ports/unix VARIANT=lvgl clean` and build again.
+
+### macOS (Apple Silicon), checked by P0 on 2026-12-12
+
+Built and run on macOS 26 (arm64) with Homebrew's `sdl2-compat` 2.32 and `pkgconf`, in about 3 minutes. The same steps as above, with three differences:
+
+```bash
+brew install sdl2 pkgconf          # pkg-config must find sdl2 when make runs
+# In step 1, BSD sed needs an empty suffix:  sed -i '' -E 's/.../.../' $B/lv_conf.h
+# Step 2's sed doesn't match on macOS (the line starts with two tabs); edit
+# $B/micropython.mk by hand: put "-include $(LVGL_DIR)/lvgl.h " before
+# "$(LVGL_DIR)/lvgl_private.h | $(LV_PP_FILTER)".
+make -C mpy-cross -j8 CFLAGS_EXTRA=-Wno-error                   # Apple clang 17 errors on
+make -C ports/unix VARIANT=lvgl submodules                      # -Wgnu-folding-constant
+make -C ports/unix VARIANT=lvgl -j8 CFLAGS_EXTRA=-Wno-error
+```
+
+**No viper on arm64.** MicroPython 1.24 has no native code emitter for arm64, so `@micropython.viper` is a syntax error there. `sim.py` notices, and runs a copy of `firmware/badge/lib/` with the viper decorators removed (plain Python, with `ptr8`/`ptr16`/`ptr32` stand-ins) from the git-ignored `firmware/sim/noviper/`, mounted over `/lib` and rebuilt on every start. The firmware isn't changed. Drawing is slower than on Linux x86-64, but fine for checking screens.
+
+**One checkout for every worktree.** The build lives in the calendar branch's main checkout, `firmware/sim/lv_micropython/` (git-ignored). From a phase worktree, point the launcher at it:
+
+```bash
+export LV_MICROPYTHON=/path/to/e-paper-calender/firmware/sim/lv_micropython/ports/unix/build-lvgl/micropython
+firmware/sim/badge-sim
+SDL_VIDEODRIVER=dummy firmware/sim/badge-sim     # no window (agents): the REPL still works
+```
+
+**With the calendar firmware** (P0's `main.py`), the sim runs one wake cycle at import, then keeps the window and the REPL alive. The REPL has `display`, `leds`, `lvgl` and the buttons. To get a frame out of the sim as the same PNG `tools/badge.py fbdump` makes:
+
+```python
+>>> open("/data/fb.bin", "wb").write(bytes(display._framebuffer_black) + bytes(display._framebuffer_red))
+```
+
+then on the Mac: `tools/badge.py fb2png firmware/sim/data/fb.bin out.png` (no lock needed).
 
 ## How sim.py works
 
