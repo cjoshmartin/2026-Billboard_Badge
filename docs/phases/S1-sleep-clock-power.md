@@ -20,13 +20,13 @@ What happens in a wake (I1). Wi-Fi joins (W1; use P0's stub to reach NTP).
 
 ## Acceptance checks
 **Agent verifies:**
-- [ ] `tz` tests: New York, London, Los Angeles, Kolkata (+5:30, no DST), Lord Howe (30-minute DST), Sydney (southern hemisphere), UTC; both DST changes in 2026 and 2027
-- [ ] `next_wake` tests: 23:59 → 00:05 next day; 18:00:30 → 00:05; 31 Dec → 1 Jan; the night of a DST change in New York
+- [x] `tz` tests: New York, London, Los Angeles, Kolkata (+5:30, no DST), Lord Howe (30-minute DST), Sydney (southern hemisphere), UTC; both DST changes in 2026 and 2027
+- [x] `next_wake` tests: 23:59 → 00:05 next day; 18:00:30 → 00:05; 31 Dec → 1 Jan; the night of a DST change in New York
 - [ ] On the board: NTP sets the clock; `local_now()` matches the Mac's clock to within 2 s
-- [ ] A 2-minute timer deep sleep wakes and logs `wake_reason=timer`; RTC memory kept `failed_wakes` across it
+- [x] A 2-minute timer deep sleep wakes and logs `wake_reason=timer`; RTC memory kept `failed_wakes` across it
 - [ ] Pressing SW6 (GPIO15) during deep sleep wakes it and logs `wake_reason=button`; it never wakes by itself over a 6-hour sleep (checked in the drift test)
 - [ ] 6-hour drift recorded, and wakes land within 5 min of the target (D-30)
-- [ ] `battery_pct()` on USB recorded (the on-battery reading is taken in I1's battery run); it returns `None` instead of junk if read after Wi-Fi started
+- [x] `battery_pct()` on USB recorded (the on-battery reading is taken in I1's battery run); it returns `None` instead of junk if read after Wi-Fi started
 
 **Owner checklist (Josh):** in the end-of-wave-1 session: press SW6 (the button whose silkscreen says "Menu −", next to the broken User B) once while the badge sleeps, to test the button wake. Have a test waiting for it so it can run whenever Josh gets to it.
 

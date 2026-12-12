@@ -227,6 +227,15 @@ def cmd_drift_check():
     b, st = _after_wake(badge, 3600)
     off, rtt = measure(b)
     lines = _log_tail(b, 6000)
+    # NTP in the same (timer-woken) interpreter: power.note_sync logs the drift it learns
+    try:
+        out = b.exec(NTP_CODE, timeout_s=90).decode()
+        print(out.strip())
+        for l in _log_tail(b, 1500):
+            if "drift:" in l or "ntp:" in l:
+                print("  log:", l)
+    except Exception as e:
+        print("NTP step skipped:", e)
     b.close()
     # boot lines after the drift sleep: when (badge RTC) and why
     boots = []
