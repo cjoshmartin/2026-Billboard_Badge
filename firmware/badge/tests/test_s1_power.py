@@ -260,3 +260,44 @@ def test_sleep_until_sleeps(rtc, monkeypatch):
     d = power.rtc_all()
     assert d["failed_wakes"] == 2 and d["_wake_at"] == 1797098400 and d["_slept_at"] == 1797094800
     assert d["_synced"] is True and d["_sleep_ms"] == 3596403
+
+
+# ---------------------------------------------------------------- LEDs (D-41)
+
+
+def test_chase_frame_walks_and_comes_back():
+    c = (0, 0, 6)
+    pos = [power.chase_frame(i, c).index(c) for i in range(16)]
+    assert pos == [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1, 0, 1]
+    assert all(sum(1 for v in power.chase_frame(i, c) if v != (0, 0, 0)) == 1 for i in range(20))
+
+
+class FakeNP(list):
+    def __init__(self):
+        super().__init__([(0, 0, 0)] * power.NUM_LEDS)
+        self.writes = []
+
+    def fill(self, c):
+        for i in range(len(self)):
+            self[i] = c
+
+    def write(self):
+        self.writes.append(list(self))
+
+
+def test_leds_busy_chase_and_flash(monkeypatch):
+    np = FakeNP()
+    monkeypatch.setattr(power, "_neopixel", lambda: np)
+    timers = []
+    machine = sys.modules["machine"]
+    T = mock.MagicMock(side_effect=lambda i: timers.append(mock.MagicMock()) or timers[-1])
+    monkeypatch.setattr(machine, "Timer", T, raising=False)
+    power.leds_busy(True)
+    assert np.writes[-1][0] == power.LED_CHASE_COLOR and timers
+    power._tick(None)
+    assert np.writes[-1][1] == power.LED_CHASE_COLOR
+    power.leds_flash(True, ms=1)
+    assert timers[0].deinit.called and power._timer is None
+    assert [(0, 6, 0)] * power.NUM_LEDS in np.writes and np.writes[-1] == [(0, 0, 0)] * power.NUM_LEDS
+    power.leds_flash(False, ms=1)
+    assert [power.LED_FAIL_COLOR] * power.NUM_LEDS in np.writes

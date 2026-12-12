@@ -6,7 +6,8 @@
     power.rtc_get(key) / rtc_set(key, value)
     power.wake_reason() -> "timer" | "button" | "reset" | "power_on"
     power.resleep_if_early()       after clock.sync(): a timer wake >2 min early sleeps again
-    power.leds_busy(on)            the dim blink while a wake updates (D-29)
+    power.leds_busy(on)            the LED bar while a wake works (D-41 chase; D-29 blink)
+    power.leds_flash(ok)           D-41: green (worked) or red (failed), then dark
     power.sleep_until(epoch)       LEDs, panel, Wi-Fi off; GPIO15 + timer armed; deep sleep
 
 Epochs are Unix seconds (cal/clock.py).
@@ -68,8 +69,13 @@ DEFAULT_RATE_PPM = -5800
 MIN_SLEEP_S = 5
 MAX_SLEEP_S = 7 * 86400
 
-LED_BUSY_COLOR = (2, 1, 0)  # (r, g, b) 0..255: a dim warm glow
+LED_BUSY_COLOR = (2, 1, 0)  # (r, g, b) 0..255: D-29's dim warm blink
 LED_BUSY_MS = 500  # on 0.5 s, off 0.5 s
+LED_CHASE_COLOR = (0, 0, 6)  # D-41: dim blue chase while a button/RESET wake works
+LED_CHASE_MS = 80
+LED_OK_COLOR = (0, 6, 0)  # D-41: short green flash, it worked
+LED_FAIL_COLOR = (6, 0, 0)  # D-41: short red flash, Wi-Fi or the fetch failed
+LED_FLASH_MS = 600
 LED_TIMER_ID = 3
 
 # RTC IO pad register for GPIO15 (XTAL_32K_P) on the ESP32-S3
@@ -158,38 +164,73 @@ def leds_off():
 
 
 _timer = None
-_blink = {"on": False, "np": None}
+_blink = {"step": 0, "np": None, "mode": "chase", "color": (0, 0, 0)}
+
+
+def chase_frame(step, color, n=NUM_LEDS):
+    """The LED values for one step of the chase: one lit LED walking along the
+    bar and back (pure, for tests)."""
+    period = 2 * n - 2 if n > 1 else 1
+    k = step % period
+    pos = k if k < n else period - k
+    return [color if i == pos else (0, 0, 0) for i in range(n)]
 
 
 def _tick(_t):
     b = _blink
-    b["on"] = not b["on"]
+    b["step"] += 1
     try:
-        b["np"].fill(LED_BUSY_COLOR if b["on"] else (0, 0, 0))
-        b["np"].write()
+        np = b["np"]
+        if b["mode"] == "chase":
+            for i, c in enumerate(chase_frame(b["step"], b["color"])):
+                np[i] = c
+        else:  # blink
+            np.fill(b["color"] if b["step"] % 2 else (0, 0, 0))
+        np.write()
     except Exception:
         pass
 
 
-def leds_busy(on):
-    """D-29: a dim blink on the LED bar while a wake updates; dark otherwise.
-    Runs from a hardware timer, so it keeps going while the wake works."""
+def leds_busy(on, mode="chase", color=None, period_ms=None):
+    """The LED bar while a wake works: on=True starts it, on=False stops it and
+    leaves the bar dark. Runs from a hardware timer (Timer 3), so it keeps going
+    while the wake joins Wi-Fi, fetches and draws; start it before Wi-Fi.
+
+    mode "chase" (D-41: a dim blue dot walking along the bar, 80 ms a step) or
+    "blink" (D-29's dim on/off, 500 ms). D-41 lights it only on button and RESET
+    wakes; that choice is I1's."""
     global _timer
     from machine import Timer
 
     if on:
         if _timer is not None:
-            return
+            leds_busy(False)
+        chase = mode == "chase"
         _blink["np"] = _neopixel()
-        _blink["on"] = False
+        _blink["mode"] = mode
+        _blink["color"] = color or (LED_CHASE_COLOR if chase else LED_BUSY_COLOR)
+        _blink["step"] = -1
         _tick(None)
         _timer = Timer(LED_TIMER_ID)
-        _timer.init(period=LED_BUSY_MS, mode=Timer.PERIODIC, callback=_tick)
+        _timer.init(period=period_ms or (LED_CHASE_MS if chase else LED_BUSY_MS),
+                    mode=Timer.PERIODIC, callback=_tick)
     else:
         if _timer is not None:
             _timer.deinit()
             _timer = None
         leds_off()
+
+
+def leds_flash(ok, ms=LED_FLASH_MS, color=None):
+    """D-41's end of a button/RESET wake: stop the chase, the whole bar green
+    (ok) or red (Wi-Fi or fetch failed) for `ms`, then dark. Blocks for `ms`."""
+    leds_busy(False)
+    np = _neopixel()
+    np.fill(color or (LED_OK_COLOR if ok else LED_FAIL_COLOR))
+    np.write()
+    time.sleep_ms(ms) if hasattr(time, "sleep_ms") else time.sleep(ms / 1000)
+    np.fill((0, 0, 0))
+    np.write()
 
 
 # ---------------------------------------------------------------- battery
