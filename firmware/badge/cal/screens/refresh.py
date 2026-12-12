@@ -32,9 +32,15 @@ import os
 
 from cal import contracts as C
 
-# Partial updates on or off (D-36, decided with Josh at the end of wave 1),
-# and how many in a row before a full refresh (D-37). /data/dev.json can
-# override both for tests: {"partial_updates": false, "partial_cap": 4}.
+# Partial updates on or off (D-36), and how many in a row before a full
+# refresh (D-37). On by default: R2's spike (docs/handoffs/R2.md) ran 46
+# partial updates with red on the panel, every pull on the fast table
+# (565-575 ms) and the path choice right each time. Whether the red stays
+# clean and the ghosting is acceptable is Josh's call at the end of wave 1;
+# if he says off, set PARTIAL = False (the footer then switches to D-35's
+# "Changed" time by itself, screens.footer_mode()). A day has 4 to 6 wakes and
+# the 00:05 wake is always full, so the cap only matters with button presses.
+# /data/dev.json overrides both for tests: {"partial_updates": false, "partial_cap": 4}.
 PARTIAL = True
 CAP = 8
 
@@ -78,7 +84,8 @@ def changed_rows(a, b):
 
 def changed_boxes(a, b):
     """Boxes (x, y, w, h) in pixels covering every difference between planes a
-    and b: one per run of changed rows, x to whole bytes."""
+    and b: one per run of changed rows, x to whole bytes. For logs and tests;
+    update() takes its boxes from the partial session (cheaper)."""
     rows = changed_rows(a, b)
     boxes = []
     i = 0
@@ -143,11 +150,7 @@ def save_frame(black, red, path=None):
     with open(tmp, "wb") as f:
         f.write(black)
         f.write(red)
-    try:
-        os.remove(path)
-    except OSError:
-        pass
-    os.rename(tmp, path)
+    os.rename(tmp, path)  # LittleFS replaces the old file atomically
 
 
 def load_state(path=None):
@@ -171,11 +174,7 @@ def save_state(st, path=None):
     tmp = path + ".tmp"
     with open(tmp, "w") as f:
         json.dump(st, f)
-    try:
-        os.remove(path)
-    except OSError:
-        pass
-    os.rename(tmp, path)
+    os.rename(tmp, path)  # LittleFS replaces the old file atomically
 
 
 def forget():
@@ -258,7 +257,8 @@ def _keep_red_session():
 
 def partial_update(film_black, new_black):
     """One partial pull from film_black to new_black. Returns (total_ms,
-    send_ms, pull_ms); raises on a panel error."""
+    send_ms, pull_ms, boxes); boxes are the changed areas per driver chip as
+    (x, y, w, h) in pixels. Raises on a panel error."""
     import asyncio
     import time
 
@@ -273,7 +273,12 @@ def partial_update(film_black, new_black):
             await p.show()
         finally:
             await p.stop()
-        out.append((time.ticks_diff(time.ticks_ms(), t0), p.last_send_ms, p.last_pull_ms))
+        boxes = []
+        for c in (0, 1):
+            b = p._now[c]
+            if p._prev_hit[c]:
+                boxes.append(((c * 60 + b[0]) * 8, b[2], (b[1] - b[0] + 1) * 8, b[3] - b[2] + 1))
+        out.append((time.ticks_diff(time.ticks_ms(), t0), p.last_send_ms, p.last_pull_ms, boxes))
 
     asyncio.run(go())
     return out[0]
@@ -320,9 +325,8 @@ def update(h, full=False):
     boxes = []
     pull = panel = None
     if did == "partial":
-        boxes = changed_boxes(old[0], new[0])
         try:
-            panel, send, pull = partial_update(old[0], new[0])
+            panel, send, pull, boxes = partial_update(old[0], new[0])
             if pull > SLOW_PULL_MS:
                 # the session didn't take the table and the panel played its own
                 # waveform, with the old frame in the red RAM: repair with a full refresh
@@ -337,9 +341,9 @@ def update(h, full=False):
     st["hash"] = h
     save_state(st)
     ms = _since(t0)
-    r = {"did": did, "why": why, "ms": ms, "boxes": len(boxes), "partials": st["partials"]}
+    r = {"did": did, "why": why, "ms": ms, "boxes": boxes, "partials": st["partials"]}
     if pull is not None:
         r["pull_ms"] = pull  # the partial pull itself
         r["panel_ms"] = panel  # session open + send + pull + power down
-    _log(did, why=why, ms=ms, boxes=len(boxes), partials=st["partials"])
+    _log(did, why=why, ms=ms, pull_ms=pull, partials=st["partials"])
     return r

@@ -29,10 +29,10 @@ What's drawn (R1). When a wake happens (S1, I1). Gray levels.
 
 ## Acceptance checks
 **Agent verifies:**
-- [ ] Host tests (`tests/test_r2_*.py`): the choice is right for nothing changed, a text-only change, a change touching red, no saved frame, the 00:05 wake, and the cap
-- [ ] On the panel: a text-only change in the list takes the partial path and finishes in under 2 s; a change to today's cell takes the full path
+- [x] Host tests (`tests/test_r2_*.py`): the choice is right for nothing changed, a text-only change, a change touching red, no saved frame, the 00:05 wake, and the cap
+- [x] On the panel: a text-only change in the list takes the partial path and finishes in under 2 s; a change to today's cell takes the full path
 - [ ] The spike's findings (photos, timings, ghosting after 4/12/30 updates) are in the handoff
-- [ ] `last_frame.bin` survives a reset, and a missing or corrupt one falls back to a full refresh
+- [x] `last_frame.bin` survives a reset, and a missing or corrupt one falls back to a full refresh
 
 **Owner checklist (Josh):** in the end-of-wave-1 session:
 1. Look at the panel after the spike's 4, 12 and 30 partial updates: is the red still clean, and is there ghosting you mind?

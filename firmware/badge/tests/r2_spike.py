@@ -5,7 +5,8 @@ with tools/badge.py (the first step in a fresh interpreter, the rest with
 --keep). Every update goes through cal/screens/refresh.update(), so the spike
 measures the real code path. The partial updates change only black-and-white
 text: the footer's "Updated" time on every one, and one TODAY task's title
-on every other one, as a day of wakes would. Red (today's cell, overdue rows,
+on every other one (Meal prep, due 13 Dec, never overdue in the spike),
+as a day of wakes would. Red (today's cell, overdue rows,
 the "!") never changes between them.
 
     baseline   full refresh of the main screen (12 Dec 2026 fixture)
@@ -37,7 +38,9 @@ def status(day, now_min):
 def tasks(i):
     if i % 2 == 0:
         return DEC
-    return [dict(t, title="Call Mom and Dad") if t["title"] == "Call Mom" else t for t in DEC]
+    # due 13 Dec: black on both days (SUN DEC 13, then TODAY); never overdue here
+    return [dict(t, title="Meal prep for the week ahead") if t["title"] == "Meal prep for the week" else t
+            for t in DEC]
 
 
 def draw(day, now_min, i):

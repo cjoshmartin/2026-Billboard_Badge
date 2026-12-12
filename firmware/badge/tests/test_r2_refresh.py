@@ -123,7 +123,7 @@ def panel(tmp_path, monkeypatch):
 
     def partial(film, new):
         calls.append(("partial", bytes(film) == bytes(BASE[0]) if not calls else None))
-        return (900, 150, 600)
+        return (900, 150, 600, [(24, 630, 8, 1)])
 
     monkeypatch.setattr(R, "partial_update", partial)
     monkeypatch.setattr(R, "FRAME_PATH", str(tmp_path / "last_frame.bin"))
@@ -143,7 +143,7 @@ def test_update_sequence(panel):
     assert R.update("h1")["did"] == "none" and calls == ["full"]  # same hash: panel untouched
     _footer(disp, 0x3C)
     r = R.update("h2")
-    assert r["did"] == "partial" and r["boxes"] == 1 and r["partials"] == 1 and r["pull_ms"] == 600
+    assert r["did"] == "partial" and r["boxes"] == [(24, 630, 8, 1)] and r["partials"] == 1 and r["pull_ms"] == 600
     for i in range(R.CAP - 1):
         _footer(disp, i + 1)
         assert R.update("h%d" % (i + 3))["did"] == "partial"
@@ -165,7 +165,7 @@ def test_update_sequence(panel):
 def test_slow_pull_and_errors_fall_back_to_full(panel, monkeypatch):
     disp, calls = panel
     R.update("a")
-    monkeypatch.setattr(R, "partial_update", lambda f, n: (34000, 100, 33500))
+    monkeypatch.setattr(R, "partial_update", lambda f, n: (34000, 100, 33500, []))
     _footer(disp, 1)
     r = R.update("b")
     assert r["did"] == "full" and r["why"].startswith("slow partial pull")
