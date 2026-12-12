@@ -1,0 +1,12 @@
+# Dev tools (P0): the project virtualenv and the phase worktrees
+.venv/
+.worktrees/
+__pycache__/
+.pytest_cache/
+*.pyc
+.DS_Store
+
+# Secrets: never commit (phases README, rule 10)
+.env
+tools/ticktick_spike/.env
+dev_wifi.json

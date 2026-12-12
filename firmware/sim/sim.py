@@ -106,7 +106,9 @@ class Pin:
 
     def __init__(self, id=None, mode=-1, pull=-1, value=None, **_):
         self.id = id
-        self._value = 1 if value else 0
+        # An input with a pull-up and nothing driving it reads high (boot.py's
+        # User A check reads GPIO39 before the sim wires the buttons up)
+        self._value = 1 if value or (value is None and pull == self.PULL_UP) else 0
         self.source = None  # For inputs: a function the sim sets that returns the level
 
     def value(self, value=None):
@@ -298,6 +300,11 @@ for _name, _value in (
     ("reset", _reset),
     ("soft_reset", _reset),
     ("freq", lambda *_: 240_000_000),
+    # The calendar's boot.py reads these: the sim always starts as a power-on
+    ("reset_cause", lambda: 1),
+    ("wake_reason", lambda: 0),
+    ("PWRON_RESET", 1), ("HARD_RESET", 2), ("WDT_RESET", 3), ("DEEPSLEEP_RESET", 4), ("SOFT_RESET", 5),
+    ("EXT0_WAKE", 2), ("EXT1_WAKE", 3), ("TIMER_WAKE", 4),
 ):
     setattr(_fake_machine, _name, _value)
 sys.modules["machine"] = _fake_machine
@@ -421,8 +428,99 @@ def _copy_missing(src, dst):
                     fout.write(chunk)
 
 
+# ---------------------------------------------------------------------------
+# No viper: MicroPython 1.24 has no native emitter for arm64 (Apple Silicon), so
+# `@micropython.viper` is a syntax error there. The sim then runs a copy of
+# firmware/badge/lib/ with those decorators removed, as plain (slower) Python,
+# with ptr8/ptr16/ptr32 stand-ins, mounted over /lib. The firmware is unchanged.
+# ---------------------------------------------------------------------------
+
+def _viper_supported():
+    try:
+        exec("@micropython.viper\ndef _f():\n    pass\n")
+        return True
+    except SyntaxError:
+        return False
+
+
+VIPER = _viper_supported()
+NOVIPER_DIR = SIM_DIR + "/noviper"  # git-ignored, rebuilt on every start
+
+_NOVIPER_PTRS = '''"""ptr8/ptr16/ptr32 for viper code run as plain Python (sim only)."""
+
+
+class _Ptr:
+    def __init__(self, buf, size):
+        self.b = buf
+        self.n = size
+
+    def __getitem__(self, i):
+        b, n, o = self.b, self.n, i * self.n
+        v = 0
+        for k in range(n):
+            v |= b[o + k] << (8 * k)
+        return v
+
+    def __setitem__(self, i, v):
+        b, o = self.b, i * self.n
+        for k in range(self.n):
+            b[o + k] = (v >> (8 * k)) & 0xFF
+
+
+class _Ptr8:
+    def __init__(self, buf):
+        self.b = buf
+
+    def __getitem__(self, i):
+        return self.b[i]
+
+    def __setitem__(self, i, v):
+        self.b[i] = v & 0xFF
+
+
+def ptr8(buf):
+    return buf if isinstance(buf, (bytes, bytearray, memoryview)) else _Ptr8(buf)
+
+
+def ptr16(buf):
+    return _Ptr(buf, 2)
+
+
+def ptr32(buf):
+    return _Ptr(buf, 4)
+
+
+def uint(x):
+    return x & 0xFFFFFFFF
+'''
+
+
+def _make_noviper_lib():
+    try:
+        os.mkdir(NOVIPER_DIR)
+    except OSError:
+        pass
+    src_dir = FIRMWARE_DIR + "/lib"
+    with open(NOVIPER_DIR + "/_noviper.py", "w") as f:
+        f.write(_NOVIPER_PTRS)
+    for entry in os.ilistdir(src_dir):
+        name = entry[0]
+        if not name.endswith(".py"):
+            continue
+        with open(src_dir + "/" + name) as f:
+            text = f.read()
+        if "@micropython.viper" in text or "@micropython.native" in text:
+            text = text.replace("@micropython.viper\n", "").replace("@micropython.native\n", "")
+            # One line, so tracebacks keep the original line numbers
+            text = "from lib._noviper import ptr8, ptr16, ptr32, uint; " + text
+        with open(NOVIPER_DIR + "/" + name, "w") as f:
+            f.write(text)
+
+
 def _setup_filesystem():
     _copy_missing(FIRMWARE_DIR + "/data", DATA_DIR)
+    if not VIPER:
+        _make_noviper_lib()  # before / is remounted: host paths still work
     try:
         import vfs
     except ImportError:
@@ -430,6 +528,8 @@ def _setup_filesystem():
     vfs.umount("/")
     vfs.mount(vfs.VfsPosix(FIRMWARE_DIR), "/")
     vfs.mount(vfs.VfsPosix(DATA_DIR), "/data")
+    if not VIPER:
+        vfs.mount(vfs.VfsPosix(NOVIPER_DIR), "/lib")
     os.chdir("/")
     # Same search path as the badge
     while sys.path:
@@ -532,9 +632,9 @@ class SaoBus:
 _EPD_REFRESH_CMD = 0x15
 
 
-@micropython.viper
+_RENDER_EPD_SRC = """
 def _render_epd(black, red, out, n: int):
-    """Two 1-bit MONO_HLSB planes -> RGB565. Red wins where both are set."""
+    \"\"\"Two 1-bit MONO_HLSB planes -> RGB565. Red wins where both are set.\"\"\"
     b = ptr8(black)
     r = ptr8(red)
     o = ptr16(out)
@@ -547,6 +647,36 @@ def _render_epd(black, red, out, n: int):
             o[i] = 0x0000
         else:
             o[i] = 0xFFFF
+"""
+
+if VIPER:
+    exec("@micropython.viper" + _RENDER_EPD_SRC)
+else:
+    # Plain Python: one 16-byte run of RGB565 per framebuffer byte
+    _WHITE8 = b"\xff\xff" * 8
+
+    def _render_epd(black, red, out, n: int):
+        black = memoryview(black)  # FrameBuffers: index their bytes
+        red = memoryview(red)
+        for byte in range(n >> 3):
+            bb = black[byte]
+            rb = red[byte]
+            o = byte * 16
+            if not (bb | rb):
+                out[o:o + 16] = _WHITE8
+                continue
+            for bit in range(8):
+                mask = 0x80 >> bit
+                if rb & mask:
+                    out[o] = 0x00
+                    out[o + 1] = 0xF8
+                elif bb & mask:
+                    out[o] = 0
+                    out[o + 1] = 0
+                else:
+                    out[o] = 0xFF
+                    out[o + 1] = 0xFF
+                o += 2
 
 
 class EpdPanel:
@@ -637,7 +767,16 @@ def _sdl_keyboard_state():
     import ffi
     import uctypes
 
-    sdl = ffi.open("libSDL2-2.0.so.0")  # Already loaded by LVGL's SDL driver
+    sdl = None  # Already loaded by LVGL's SDL driver; the name differs by OS
+    for name in ("libSDL2-2.0.so.0", "libSDL2-2.0.0.dylib", "/opt/homebrew/lib/libSDL2-2.0.0.dylib",
+                 "/usr/local/lib/libSDL2-2.0.0.dylib", "libSDL2.dylib"):
+        try:
+            sdl = ffi.open(name)
+            break
+        except OSError:
+            pass
+    if sdl is None:
+        raise OSError("can't find libSDL2 for the keyboard state")
     get_state = sdl.func("p", "SDL_GetKeyboardState", "p")
     return uctypes.bytearray_at(get_state(None), 512)  # SDL_NUM_SCANCODES
 
@@ -864,9 +1003,8 @@ async def _poll_loop(face, panel):
 _REPL_BANNER = """
 [sim] REPL ready. The firmware keeps running while you type. Try:
     press(UserA)               press and release a button (also MenuPlus, MenuMinus, UserB, Boot)
-    leds.fill((4, 0, 0))       light every LED red. While the menu is open it redraws
-                               the LEDs constantly, so launch an app first (press(UserA)).
-    switcher.apps              the installed apps
+    leds.fill((4, 0, 0))       light every LED red
+    exec(open("/cal/x.py").read())   run a file from firmware/badge/ (mounted at /)
     display.clear(); display.black.text("hi", 400, 300, 1); display.update()
 End a block (if/for/def...) with an empty line. Ctrl-D closes the REPL; Ctrl-C quits.
 """
@@ -918,8 +1056,11 @@ async def _repl(namespace):
 def _repl_namespace(main, face, lv):
     import lib.button
 
-    namespace = dict(main.__dict__)  # leds, display, switcher, UserA, ... as main.py sees them
-    namespace.update(lvgl=lv, lv=lv)
+    import lib.epd
+    import lib.led_bar
+
+    namespace = dict(main.__dict__)  # main.py's names
+    namespace.update(lvgl=lv, lv=lv, display=lib.epd.display, leds=lib.led_bar.leds)
     for name, _, _ in _BUTTONS:
         namespace[name] = getattr(lib.button, name)
 
@@ -937,6 +1078,15 @@ def _repl_namespace(main, face, lv):
     return namespace
 
 
+def _is_coroutine_fn(f):
+    try:
+        import inspect
+
+        return inspect.iscoroutinefunction(f)
+    except ImportError:  # MicroPython has no inspect: a generator function's type name says
+        return type(f).__name__ in ("generator", "coroutine")
+
+
 def run():
     global _sao_bus
     _setup_filesystem()
@@ -952,7 +1102,8 @@ def run():
 
     # main.py resets the badge if an LVGL display already exists when it starts (one
     # left over from a soft reset), so the sim creates its window after importing it.
-    # main.main() doesn't run until the sim calls it below.
+    # The calendar's main.py runs its wake cycle here, at import; the original
+    # firmware's main.main() didn't run until the sim called it below.
     import main
     import lvgl as lv
     import lib.epd
@@ -975,7 +1126,13 @@ def run():
             asyncio.create_task(_sao_bus.run())
         if OPTIONS["repl"] and _stdin_is_terminal():
             asyncio.create_task(_repl(_repl_namespace(main, face, lv)))
-        await main.main()
+        if hasattr(main, "main") and getattr(main.main, "__name__", "") and _is_coroutine_fn(main.main):
+            await main.main()  # the original app-switcher firmware
+        else:
+            # The calendar's main.py runs its wake cycle once, at import (above).
+            # Keep the window and the REPL alive afterwards.
+            while True:
+                await asyncio.sleep_ms(1000)
 
     print("Supercon 2026 badge simulator")
     asyncio.run(sim_main())
