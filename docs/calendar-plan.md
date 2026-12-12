@@ -329,17 +329,31 @@ These let R1, W1 and S1 be built at the same time against fixtures, I1 run end t
 
 ## 7. Power
 
+The awake times are **measured** (I1, 2026-12-13, on the badge with demo tasks). The currents are estimates, because there's no meter (D-22): about 110 mA awake (80 to 150), and P0's datasheet sleep figures.
+
 | State | Estimate | Note |
 |---|---|---|
-| Awake (Wi-Fi, TLS, refresh) | ~100 to 150 mA for ~35 to 60 s | Boot + LVGL import is a few seconds; red refresh ~20 s |
-| Per day, awake | ~4 × 50 s × 130 mA ≈ **7 mAh** | |
-| ESP32-S3 deep sleep | ~10 µA | |
+| Wake, nothing changed | **~10 s** awake (9.4 to 11.1 s measured) | Boot ~1.2 to 1.7 s, imports ~1.5 s, Wi-Fi 3.6 s, NTP 0.2 s, fetch + screen hash ~2.8 s; the panel isn't touched (D-40) |
+| Wake with a change (full refresh) | **~50 s** awake (49 to 51 s) | The same ~12 s, plus the draw (~1.2 s), the red refresh (~34 s) and saving the frame (~1.7 s) |
+| Offline wake (Wi-Fi fails) | **~11 s** (wrong password 6.8 s; up to 20 s per saved network on a timeout), **~51 s** the first time, when the offline bar appears | The automatic setup portal on the 3rd failure adds up to 10 min with the radio on |
+| Per day, awake | 1 full (00:05, the date moves) + 3 unchanged ≈ **80 s ≈ 2.4 mAh**; every wake a change (X1's temperature, D-43) ≈ 4 × 55 s ≈ **6.7 mAh** | Button presses add ~10 or ~50 s each |
+| ESP32-S3 deep sleep | ~8 to 10 µA | Datasheet, RTC timer + GPIO15 wake |
 | AP2112K LDO | ~55 µA | |
-| Battery divider | 18 µA | From the board's silkscreen; kept for battery % |
-| 8 × WS2812B idle | **~2 to 8 mA** (estimated; WS2812-class parts draw about 0.3 to 1 mA each even when dark) | On the unswitched 3.3 V rail. Can't be measured (no meter, D-22); **accepted** (D-23). |
-| Per day, asleep | **~50 to 190 mAh** if the LED estimate holds; ~2 mAh without the LEDs | |
-| LED feedback on button presses (D-41) | dim, ~40 s per press | Negligible; scheduled wakes stay dark |
-| Battery life, Josh's 1800 mAh 505060 | **~9 to 32 days** with the LED estimate; **~6 months** without it | Awake ~7 mAh/day + asleep; before any allowance for ageing or cold |
+| Battery divider | **~185 µA** | R9 = R10 = 10 kΩ (P0; the silkscreen's 18 µA is 10× too low) |
+| Protection board, charger | ~4 µA | |
+| Asleep without the LEDs | **~255 µA ≈ 6.1 mAh a day** | The divider is ~70 % of it |
+| 8 × WS2812B idle | **~2 to 8 mA** (estimated) ≈ 48 to 190 mAh a day | On the unswitched 3.3 V rail. Can't be measured (no meter, D-22); **accepted** (D-23). |
+| LED feedback on button presses (D-41) | dim, ~10 to 50 s per press | Negligible; scheduled wakes stay dark (lib/epd's own refresh LEDs are muted) |
+
+**Battery life, Josh's 1800 mAh 505060**, counting 1620 mAh (down to the 10 % charge-me screen, D-31), before any allowance for ageing or cold:
+
+| | Demo tasks / few changes (~8.5 mAh/day) | A change every wake, e.g. weather (~12.8 mAh/day) |
+|---|---|---|
+| **If the LEDs draw nothing asleep** | **~190 days (~6 months)** | **~125 days (~4 months)** |
+| If they draw 2 mA | ~29 days | ~27 days |
+| If they draw 8 mA | ~8 days | ~8 days |
+
+The LEDs, if they draw what WS2812-class parts usually do, are 85 to 95 % of the drain; without them the divider is the biggest load. `tools/readlog.py` reads the voltage every wake logs (`/data/wakes.txt`) and prints the real % per day and days left once the badge has been on battery for a few days. A 1-hour run can't show it: at these currents the cell drops well under 1 %.
 
 **R-1 is the biggest risk in the plan:** if the LEDs really draw milliamps in sleep, the 1800 mAh cell lasts about 1 to 4 weeks instead of about 6 months. Josh has no current meter (D-22) and **accepts** the battery life whatever it turns out to be (D-23). So nobody measures it up front: every wake logs the battery voltage to `/data/log.txt`, and `tools/readlog.py` (I1) turns the drop per day into a real battery-life figure once the calendar is in use.
 
