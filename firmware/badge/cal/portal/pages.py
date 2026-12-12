@@ -186,6 +186,6 @@ def render(sess, query):
             return network(net["ssid"], net, sess.tz)
     if "other" in query:
         return network("", None, sess.tz)
-    if st == "failed" and "pick" not in query:
+    if st == "failed" and "pick" not in query and "scan" not in query:
         return failed(sess.ssid, sess.reason, sess.tz, sess.hidden, sess.message)
     return choose(sess.networks, sess.notice)

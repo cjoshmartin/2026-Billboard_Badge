@@ -37,7 +37,7 @@ REASONS = {200: "OK", 302: "Found", 303: "See Other", 400: "Bad Request", 404: "
 
 class BadRequest(Exception):
     def __init__(self, code):
-        Exception.__init__(self, code)
+        super().__init__(code)
         self.code = code
 
 

@@ -369,6 +369,15 @@ def test_scan_again_rescans():
     assert "Fresh" in body and "Martin-Home" not in body
 
 
+def test_scan_again_after_a_failure_shows_the_list():
+    sess = make("wrong_password")
+    req(sess, "POST", "/connect", b"ssid=Martin-Home&psk=wrong-password")
+    _, body = req(sess, "GET", "/", query="scan=1")
+    assert "Choose Wi-Fi" in body
+    _, body = req(sess, "GET", "/")
+    assert "Try again" in body
+
+
 # ---------------------------------------------------------------- saving and timeout
 
 

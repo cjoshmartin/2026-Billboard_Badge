@@ -7,7 +7,7 @@ h1{font-size:28px;margin:2px 0 18px;overflow-wrap:anywhere}
 ul{list-style:none;margin:0 0 10px;padding:0 14px;background:#fff;border:1px solid #ddd;border-radius:12px}
 li{border-top:1px solid #e6e6e6}
 li:first-child{border:0}
-li a,li span{display:flex;align-items:center;gap:8px;padding:14px 0;color:#111;text-decoration:none}
+li>a,li>span{display:flex;align-items:center;gap:8px;padding:14px 0;color:#111;text-decoration:none}
 li .n{flex:1;overflow-wrap:anywhere}
 li .x{color:#999}
 li small{color:#d62020;font-size:12px}

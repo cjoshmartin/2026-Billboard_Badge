@@ -23,13 +23,13 @@ The TickTick step of the page (T1 adds it once T0 decides). When the portal is t
 
 ## Acceptance checks
 **Agent verifies:**
-- [ ] With saved Wi-Fi removed, the badge shows the setup screen; the QR decodes to the exact `WIFI:` string
+- [x] With saved Wi-Fi removed, the badge shows the setup screen; the QR decodes to the exact `WIFI:` string
 - [ ] From the Mac (`networksetup`; pre-approved, D-39: restore the Mac's Wi-Fi afterwards): join the AP; every probe route returns or redirects to the page; `POST /connect` with a wrong password → failed state, nothing saved; with the right one → connected, saved, AP off after `/done`
 - [ ] Hidden network path works
-- [ ] An SSID with `<script>` in its name is shown escaped (fake one via a test fixture of scan results)
+- [x] An SSID with `<script>` in its name is shown escaped (fake one via a test fixture of scan results)
 - [ ] Credentials survive reset; the badge joins without the AP
-- [ ] Page assets under budget; heap minimum during the portal logged
-- [ ] 10-minute timeout returns `"timeout"` (test with a shortened timeout)
+- [x] Page assets under budget; heap minimum during the portal logged
+- [x] 10-minute timeout returns `"timeout"` (test with a shortened timeout)
 
 **Owner checklist (Josh):** none in W1. Test everything from the Mac. The one real-phone check (does the setup page open by itself on Josh's phone, is the time zone right) happens in I1's session. Other phones go untested; note that in the handoff.
 

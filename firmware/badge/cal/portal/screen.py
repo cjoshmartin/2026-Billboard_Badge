@@ -64,18 +64,18 @@ def placeholder(display, ssid, password, notice=None):
     black, red = display.black, display.red
     display.clear()
     big_text(black, "Set up Wi-Fi", 48, 44, 6)
-    x, y = 48, 140
-    for line in ("1. Scan the code with your phone's", "   camera, or join this network:"):
+    x, y = 48, 140  # the text column ends before the QR at x = 600 (34 chars at scale 2)
+    for line in ("1. Scan the code with your", "   phone's camera, or join:"):
         big_text(black, line, x, y, 2)
         y += 24
-    y += 10
-    big_text(black, "Network", x + 48, y + 8, 2)
-    big_text(black, ssid, x + 200, y, 4)
-    y += 44
-    big_text(black, "Password", x + 48, y + 8, 2)
-    big_text(black, password, x + 200, y, 4)
-    y += 62
-    for line in ("2. The setup page opens by itself.", "   Pick your Wi-Fi, type its password.", "",
+    y += 12
+    big_text(black, "Network", x + 48, y + 4, 2)
+    big_text(black, ssid, x + 192, y, 3)
+    y += 38
+    big_text(black, "Password", x + 48, y + 4, 2)
+    big_text(black, password, x + 192, y, 3)
+    y += 52
+    for line in ("2. The setup page opens by", "   itself. Pick your Wi-Fi", "   and type its password.", "",
                  "3. The calendar loads."):
         big_text(black, line, x, y, 2)
         y += 24
