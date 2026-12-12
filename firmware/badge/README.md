@@ -1,0 +1,102 @@
+# The badge calendar
+
+This firmware turns the 2026 Supercon Billboard Badge into a battery wall calendar. The month is on the right. On the left is every open task due this month, plus anything overdue in red. It wakes four times a day (00:05, 07:00, 12:00 and 18:00 local time), fetches the list, and redraws the e-paper panel only when the picture would change. Then it goes back to deep sleep.
+
+Until TickTick is connected (phases T0 and T1), the tasks are **demo tasks** (`cal/source_demo.py`): P0's fixture list, moved so it lands around today.
+
+The full design is in [`docs/calendar-plan.md`](../../docs/calendar-plan.md), and the screens are in [`docs/design/`](../../docs/design/).
+
+## Battery
+
+The battery is a single-cell LiPo on **J1**, a JST-PH 2.0 two-pin socket: red to `BAT +`, black to `BAT −`. Check the polarity before you plug it in, because JST leads aren't standard.
+
+Josh's cell is a **505060 LiPo, 1800 mAh, with a protection board** (Novacell 505060P, 5 × 50 × 60 mm). Anything up to about 7 mm thick fits behind the board. Use a cell with a protection board.
+
+The MCP73831 charges it at 500 mA from USB-C (about 4 h from empty). On USB the badge runs from USB and the cell only charges. The power switch (SW3) cuts everything: off, it never wakes.
+
+For how long a charge lasts, see the I1 handoff ([`docs/handoffs/I1.md`](../../docs/handoffs/I1.md)) and plan section 7. `tools/readlog.py` turns the voltage logged on every wake into a real figure.
+
+## Setting it up
+
+1. Switch it on (or press RESET). With no Wi-Fi saved it shows the **setup screen**: a network name (`Calendar-XXX`), an 8-digit password and a QR code.
+2. Scan the QR code with your phone (or join that network by hand). The setup page should open by itself; if it doesn't, open any `http://` address, for example `http://192.168.4.1`.
+3. Pick your Wi-Fi (2.4 GHz only) and type its password. The page fills in your phone's time zone. Change it if it's wrong.
+4. **Connected** → tap **Done**. The badge saves the Wi-Fi and the time zone, closes its network, and draws the calendar about a minute later.
+
+If nobody sets it up within 10 minutes, the setup network closes. The setup screen stays up, and the badge tries again at the next wake time (or when you press RESET or the update button).
+
+## Setting it up again
+
+* **Hold User A (SW4) while you press and release RESET**, then let go of User A. The setup screen comes up even with Wi-Fi saved. The old network is kept until a new one joins.
+* **On its own**, after the saved Wi-Fi fails on **3 wakes in a row**. Until then the calendar shows a red `OFFLINE · list from …` bar over the last list. The setup screen then says in red which network it couldn't reach. It tries the saved network first on every later wake, so fixing the router is enough.
+
+## The update button
+
+**SW6** (silkscreen "Menu −") wakes the badge at once: it fetches, and redraws if anything changed.
+
+* The LED bar shows a **dim blue chase** within about 1.5 s of the press, while it works.
+* Then a **short green flash** means it worked (whether or not anything changed), and a **red flash** means Wi-Fi or the fetch failed.
+* If nothing changed, **the panel isn't touched**. The flash is the only sign it worked.
+
+RESET and power-on give the same LED feedback. Scheduled wakes keep the LEDs dark.
+
+## When the battery is low
+
+Below 10 % (on battery) it draws **Charge me** once and stops updating. It checks for USB every hour. Plug in USB-C and press the update button to get the calendar back at once.
+
+## What it does on each wake
+
+```
+battery (before Wi-Fi) → low? charge-me screen, sleep
+setup needed? (no Wi-Fi saved, User A at reset) → setup portal
+join Wi-Fi → fails: offline bar over the saved list; 3rd failure in a row → setup portal with a red notice
+set the clock (NTP) → fetch the tasks → save /data/tasks.json
+same picture as the panel? nothing : full refresh (~35 s with red)
+work out the next wake time → deep sleep
+```
+
+The footer reads `Changed 7:00 AM`: when the list last changed, not when it last woke. A wake where nothing changed doesn't touch the panel (D-40). A watchdog resets the board if a wake hangs for 3 minutes.
+
+## Files on the badge
+
+| File | What |
+|---|---|
+| `/data/config.json` | Time zone, wake times, task source (`demo` now, `ticktick` after T1) |
+| `/data/secrets.json` | Saved Wi-Fi networks and the setup password. Plain text (D-27): anyone with the badge and a cable can read them. |
+| `/data/tasks.json` | The last list fetched (shown when offline) |
+| `/data/last_frame.bin`, `/data/refresh.json` | The picture on the panel and its hash |
+| `/data/wake.json` | When the list last changed, the last day drawn, the battery % shown |
+| `/data/log.txt` | The last ~16 KB of log lines (secrets masked) |
+| `/data/wakes.txt` | One line per wake: why it woke, awake time, what the panel did, battery, Wi-Fi, fetch |
+| `/data/dev.json` | Developer switches (below). Normally `{"stay_awake": false}` |
+
+## Reading the log
+
+```bash
+export BADGE_WHO=me; PY=.venv/bin/python
+$PY tools/badge.py lock --minutes 10
+$PY tools/readlog.py          # plug in USB; press SW6 if it's asleep
+$PY tools/badge.py unlock
+```
+
+It prints one line per wake (reason, awake time, refresh path, battery voltage and %, Wi-Fi, fetch, failures, minimum heap, how late the timer wake was), counts watchdog resets and errors, and estimates the battery life from the on-battery wakes. It then resets the badge, so the badge runs a wake and goes back to sleep.
+
+## Flashing and developing
+
+* Copy the code: `tools/deploy.py` (changed files only, then a reset) or `tools/deploy.py --full`. The rules for sharing the one badge are in [`docs/phases/README.md`](../../docs/phases/README.md).
+* The MicroPython firmware: [`firmware/README.md`](../README.md), "Flashing without the BOOT button".
+* Host tests: `pytest firmware/badge/tests`.
+* Never use Ctrl-D (soft reset) on the badge, because LVGL doesn't survive it. Use `tools/badge.py run` or `reset`.
+
+### Developer switches (`/data/dev.json`)
+
+| Switch | What |
+|---|---|
+| `"stay_awake": true` | Run the wake once, then stay at the REPL instead of sleeping. No watchdog either. |
+| `"wake_every_min": 10` | Test schedule: a timer wake every 10 minutes |
+| `"demo_offset_s": 3600` | Demo clock: local time = real time + this, for testing the 00:05 wake |
+| `"demo_tasks_day": "2026-12-12"` | Pin the demo tasks' dates to that day (by default they move with today) |
+| `"portal_timeout_s": 120` | A shorter setup portal |
+| `"partial_updates": true`, `"partial_cap": 8` | R2's partial updates (off: D-40) |
+
+With `stay_awake` off the badge is asleep most of the time, and USB serial is gone while it sleeps. `tools/badge.py wait-port --timeout 700` catches the next wake. Any `tools/badge.py` command then stops the wake (Ctrl-C), and `run` restarts it cleanly with `main.py` skipped. After a Ctrl-C the watchdog still resets the board 3 minutes later, unless `stay_awake` was on.

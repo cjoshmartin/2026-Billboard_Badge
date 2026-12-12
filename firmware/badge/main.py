@@ -240,7 +240,7 @@ class Watchdog:
         self.feed()
         self.until = _ms() + int(seconds * 1000)
         self.timer = machine.Timer(2)  # 3 is power's LED timer
-        self.timer.init(period=10000, mode=machine.Timer.PERIODIC, callback=self._tick)
+        self.timer.init(period=min(10000, WDT_MS // 3), mode=machine.Timer.PERIODIC, callback=self._tick)
 
     def release(self):
         if self.timer:
@@ -533,9 +533,10 @@ def run():
         if synced and why == "timer":
             target = power.rtc_get("_wake_at")
             if target is not None:
-                late = -clock.early_by(target)
-                w.s["late_s"] = late
-                if -late > clock.EARLY_S:
+                # when the chip woke (NTP time minus the time since boot), not now:
+                # a portal or a slow join may have run in between
+                w.s["late_s"] = clock.now() - _ms() // 1000 - target
+                if clock.early_by(target) > clock.EARLY_S:
                     w.s["did"] = "resleep"
                     w.summary(target)
                     w.wdt.release()
