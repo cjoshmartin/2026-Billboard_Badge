@@ -24,7 +24,7 @@ hinge_pin_r   = 1.25;   // pin radius
 hinge_stop    = 40;     // leg-to-back angle at the stop (E-D5: 40 gives the 20-degree lean)
 hinge_relief  = 1.0;    // radius cleared round the axis in the stop segments
 hinge_stop_w  = 3.0;    // width of each stop segment
-hinge_clear   = 0.30;   // default gap
+hinge_clear   = 0.30;   // Josh's pick from the E0 coupons (2026-12-14)
 hinge_zone    = 2.5;    // the full 2 * hinge_r thickness runs this far past the knuckle on each side
 
 _he = 0.01;

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Slice parts with the Bambu Studio CLI to check "no supports" and the print time.
 
-    python tools/slice_bambu.py stl/coupons.stl                 # P1S, 0.20 mm Standard, Bambu PLA Basic
-    python tools/slice_bambu.py stl/coupons.stl --printer A1 --max-minutes 45
+    python tools/slice_bambu.py stl/coupons.stl                 # Josh's A1, 0.20 mm Standard, Bambu PLA Basic
+    python tools/slice_bambu.py stl/coupons.stl --printer P1S --max-minutes 45
 
 Bambu Studio's own profiles inherit from each other; its CLI wants full ones, so this script
 flattens the system profiles that ship inside the app, turns supports off, and slices. It reads
@@ -68,7 +68,7 @@ def flatten(name: str, idx: dict[str, pathlib.Path]) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="+", type=pathlib.Path)
-    ap.add_argument("--printer", choices=sorted(PRINTERS), default="P1S")
+    ap.add_argument("--printer", choices=sorted(PRINTERS), default="A1")  # Josh's printer (2026-12-14)
     ap.add_argument("--max-minutes", type=float, default=0.0)
     ap.add_argument("--out", type=pathlib.Path, help="where to keep the sliced .3mf (default: a temp dir)")
     ap.add_argument("--project", type=pathlib.Path,

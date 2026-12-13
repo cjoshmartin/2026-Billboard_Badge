@@ -41,6 +41,7 @@ if (view == "reference_overlay") {
     color("seagreen") import("../reference/pcb.stl");
     color("gold") import("../reference/display_flex.stl");
     color("royalblue") import("../reference/battery_505060.stl");
+    color("orange") import("../reference/battery_lead.stl");
     color("crimson") import("../reference/usb_plug.stl");
     %import("../../back_cover/billboard_back_cover.stl");
 }

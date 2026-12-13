@@ -1,6 +1,6 @@
 # Calendar case: build and check (case plan §3). Run from hardware/calendar_case/.
 #   make stl        coupon STLs (stl/)
-#   make 3mf        3mf/coupons.3mf: a Bambu Studio project (PLA, 0.20 mm, no supports)
+#   make 3mf        3mf/coupons.3mf: a Bambu Studio project for Josh's A1 (PLA, 0.20 mm, no supports)
 #   make previews   PNGs (previews/)
 #   make check      every check; ends with CASE OK or a list of failures
 #   make all        all of the above
@@ -14,6 +14,7 @@ SCAD_STL     := $(SCAD) --export-format binstl
 # The repo's .venv: at the repo root, or (from a phase worktree in .worktrees/<id>/) two levels up.
 PY           ?= $(firstword $(wildcard $(VIRTUAL_ENV)/bin/python ../../.venv/bin/python ../../../../.venv/bin/python) python3)
 
+PRINTER      ?= A1
 HINGE_CLEARS := 0.25 0.30 0.35 0.40
 DT_GAPS      := 0.15 0.20 0.25
 LIBS         := hinge.scad dovetail.scad
@@ -60,9 +61,9 @@ stl/coupon_dovetail_tongue.stl: coupons.scad $(LIBS)
 
 # The Bambu Studio project: one object per coupon, arranged. Without Bambu Studio, OpenSCAD's
 # plain 3MF of the whole plate (Bambu Studio opens that too, as geometry only).
-3mf/coupons.3mf: $(filter-out stl/coupons.stl,$(COUPON_STLS)) stl/coupon_dovetail_tongue.stl
+3mf/coupons.3mf: tools/slice_bambu.py $(filter-out stl/coupons.stl,$(COUPON_STLS)) stl/coupon_dovetail_tongue.stl
 	@mkdir -p $(@D)
-	$(PY) tools/slice_bambu.py --project $@ $(filter-out stl/coupons.stl,$(COUPON_STLS)) \
+	$(PY) tools/slice_bambu.py --printer $(PRINTER) --project $@ $(filter-out stl/coupons.stl,$(COUPON_STLS)) \
 	    stl/coupon_dovetail_tongue.stl stl/coupon_dovetail_tongue.stl \
 	  || $(SCAD) -o $@ coupons.scad
 

@@ -68,8 +68,8 @@ def checks(py: str, slicer: bool):
     c += [(f"hinge coupon {h}", hinge(py, h, h), True) for h in HINGE_CLEARS]
     c += [(f"dovetail coupon {g}", dock(py, f"{B}/dt_case_{g}.stl", g), True) for g in DT_GAPS]
     if slicer:
-        c += [("coupons: slice, no supports, < 45 min",
-               [py, f"{T}/slice_bambu.py", "--max-minutes", "45", "stl/coupons.stl"], True)]
+        c += [("coupons: slice on the A1, no supports, < 45 min",
+               [py, f"{T}/slice_bambu.py", "--printer", "A1", "--max-minutes", "45", "stl/coupons.stl"], True)]
     return c
 
 

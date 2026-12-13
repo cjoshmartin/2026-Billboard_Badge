@@ -25,7 +25,7 @@ The case and the dock themselves (E1).
 - [x] `make check` runs on a trivial test `.scad` and every check reports; each bad fixture makes its check fail
 - [x] Reference STLs overlay the old cover with no interference (run the checks on the old cover's STL: it must pass, since it was fit-tested)
 - [x] Coupons sliced: no supports, time under 45 min (from Bambu Studio or Josh)
-- [ ] Strip size chosen with the weight, rating and margin written down
+- [x] Strip size chosen with the weight, rating and margin written down (weight: Josh's upper bound, ≤ 1 lb; E2 weighs it)
 
 **Owner checklist (Josh):**
 1. Print the coupons on the Bambu in **PLA** (E-D12). Hinges: does each break free by hand, turn smoothly, hold at the stop under a light push? Dovetails: does each slide on without forcing, grip at the end, and not rattle? Which hinge and which dovetail would you pick?
