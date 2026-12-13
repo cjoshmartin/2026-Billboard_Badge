@@ -27,6 +27,11 @@ FOOTER_BOX = (24, 622, 336, 30)
 FOOT_Y = 630  # H - PAD - 18
 BATTERY_X = L.X1 - 40
 FOOT_ROOM = BATTERY_X - L.X0 - 8  # the footer text's width, left of the battery
+# D1 (D-49): demo mode's footer tag, white DEMO on a black box left of the battery
+DEMO_STYLE = (18, 0, "b")
+DEMO_PAD = 6
+DEMO_GAP = 10  # between the tag and the battery
+DEMO_Y, DEMO_H = 625, 25  # inside FOOTER_BOX (y 622..651)
 
 
 def local_offset(today, now_min, now_epoch):
@@ -70,10 +75,20 @@ def battery_ops(x, y, level):
     return out
 
 
-def footer_style(text):
+def footer_style(text, room=FOOT_ROOM):
     """FOOT (18 px, R3), or the built-in 16 px when the text doesn't fit left of
     the battery (the D-37 "Updated ... Next ..." form; D-40's "Changed" fits)."""
-    return F.FOOT if F.text_width(text, F.FOOT) <= FOOT_ROOM else F.FOOT_LONG
+    return F.FOOT if F.text_width(text, F.FOOT) <= room else F.FOOT_LONG
+
+
+def demo_tag_ops(right):
+    """D1 (D-49): the footer's DEMO tag, ending at x `right`. -> (ops, left x)."""
+    from cal import demo_mode
+
+    w = F.text_width(demo_mode.TAG, DEMO_STYLE) + 2 * DEMO_PAD
+    x = right - w
+    return [O.box(x, DEMO_Y, w, DEMO_H, O.BLACK, "demo"),
+            O.text(x + DEMO_PAD, FOOT_Y - 2, demo_mode.TAG, DEMO_STYLE, O.WHITE, "demo")], x
 
 
 def footer_text(today, now_min, status, footer="updated", clock_24h=False):
@@ -89,7 +104,9 @@ def offline_text(today, now_min, status, clock_24h=False):
     return "OFFLINE %s list from %s" % (F.DOT, when(status["offline_since"], today, off, clock_24h))
 
 
-def list_ops(today, now_min, tasks, status, footer="updated", clock_24h=False):
+def list_ops(today, now_min, tasks, status, footer="updated", clock_24h=False, demo=False):
+    """`demo` (D1, D-49): demo mode's DEMO tag in the footer. False draws
+    exactly what it drew before D1 (same ops, same hash)."""
     out = [O.text(L.X0, 20, "TO DO", F.TITLE),
            O.text(L.X1, 34, "%d open" % len(tasks), F.COUNT, align="r")]  # on TO DO's baseline
     top = L.TOP
@@ -132,6 +149,15 @@ def list_ops(today, now_min, tasks, status, footer="updated", clock_24h=False):
     # footer: the rule, then the text and battery in their own fixed box
     out.append(O.box(L.X0, FOOT_Y - 10, L.X1 - L.X0 + 1, 1))
     foot = footer_text(today, now_min, status, footer, clock_24h)
-    out.append(O.text(L.X0, FOOT_Y - 2, foot, footer_style(foot)))
+    room = FOOT_ROOM
+    if demo:
+        tag, tag_x = demo_tag_ops(BATTERY_X - DEMO_GAP)
+        out += tag
+        room = tag_x - L.X0 - 8
+        style = footer_style(foot, room)
+        foot = F.cut(foot, style, room)
+    else:
+        style = footer_style(foot)
+    out.append(O.text(L.X0, FOOT_Y - 2, foot, style))
     out += battery_ops(BATTERY_X, FOOT_Y, battery_level(status.get("battery_pct")))
     return out

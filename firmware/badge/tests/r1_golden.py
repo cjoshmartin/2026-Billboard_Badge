@@ -57,7 +57,19 @@ def cases():
         ("extra-empty", "calendar", [DEC12, NOON, [], dict(st, battery_pct=None)]),
         ("extra-footer-changed", "calendar_changed", [DEC12, NOON, dec, st]),
         ("extra-busy-days", "calendar", [DEC12, NOON, busy_tasks(), dict(st, battery_pct=5)]),
-    ] + x1_cases(st, dec, aug_status) + r4_cases(st, dec)
+    ] + x1_cases(st, dec, aug_status) + r4_cases(st, dec) + d1_cases(st, dec)
+
+
+def d1_cases(st, dec):
+    """D1 (D-49): demo mode: the sample tasks, the weather box's city hidden
+    ("Outside"), the footer's DEMO tag (D-40's "Changed" footer, as on the badge)."""
+    box = {"city": "Outside", "now": "86\u00b0", "at": "12:00 PM", "high": "93\u00b0", "low": "79\u00b0",
+           "icon": "sun", "unit": "F", "note": None}
+    return [
+        ("d1-demo", "calendar_demo", [DEC12, NOON, dec, st, box]),
+        ("d1-demo-not-found", "calendar_demo", [DEC12, NOON, dec, st, dict(box, city="the city",
+                                                                         note="not_found")]),
+    ]
 
 
 # R4 (D-48): the main screen's sample with one long title, as in
@@ -160,6 +172,8 @@ def ops_for(call, args):
         return screens.calendar_ops(*args, footer="changed")
     if call == "calendar_weather":  # X1
         return screens.calendar_ops(*args[:4], footer="updated", weather=args[4])
+    if call == "calendar_demo":  # D1
+        return screens.calendar_ops(*args[:4], footer="changed", weather=args[4], demo=True)
     if call == "calendar":  # explicit, so the images don't follow R2's switch
         return screens.calendar_ops(*args, footer="updated")
     return getattr(screens, call + "_ops")(*args)

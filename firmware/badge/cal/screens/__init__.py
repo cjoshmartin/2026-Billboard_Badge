@@ -3,6 +3,7 @@
     from cal import screens
     h = screens.calendar(today, now_min, tasks, status)   # -> render hash
     h = screens.calendar(..., weather=box)                # X1: the weather box
+    h = screens.calendar(..., demo=True)                  # D1: the footer's DEMO tag
     h = screens.wifi_setup(ssid, password, notice=None)
     h = screens.connect_ticktick(url, alt_url)
     h = screens.low_battery(last_update, pct=None)
@@ -58,16 +59,18 @@ def footer_mode():
     return "updated" if refresh.partial_on() else "changed"
 
 
-def calendar_ops(today, now_min, tasks, status, footer=None, weather=None):
+def calendar_ops(today, now_min, tasks, status, footer=None, weather=None, demo=False):
     """`weather` (X1, optional): cal.weather.box()'s dict for the box under the
-    grid; None leaves the space empty (and the hash as before X1)."""
+    grid; None leaves the space empty (and the hash as before X1).
+    `demo` (D1, D-49): the footer's DEMO tag. The caller passes the demo tasks
+    and the weather with its city masked (cal.demo_mode); False changes nothing."""
     from cal.screens import month as M
     from cal.screens import ops as O
     from cal.screens import todo
 
     today = tuple(today[:3])
     tasks = _tasks(tasks)
-    out = todo.list_ops(today, now_min, tasks, status, footer or footer_mode(), CLOCK_24H)
+    out = todo.list_ops(today, now_min, tasks, status, footer or footer_mode(), CLOCK_24H, demo=demo)
     out.append(O.box(384, 24, 2, 625))  # the 2 px divider at x = 384
     out += M.grid_ops(today[0], today[1], today, tasks, WEEK_START)
     if weather:
@@ -106,8 +109,8 @@ def _show(ops):
     return h
 
 
-def calendar(today, now_min, tasks, status, footer=None, weather=None):
-    return _show(calendar_ops(today, now_min, tasks, status, footer, weather))
+def calendar(today, now_min, tasks, status, footer=None, weather=None, demo=False):
+    return _show(calendar_ops(today, now_min, tasks, status, footer, weather, demo))
 
 
 def wifi_setup(ssid, password, notice=None):

@@ -49,6 +49,36 @@ Edit [`remote/badge.json`](../../remote/badge.json) on `main` from the GitHub ap
 * **The file is public:** never put a password or the TickTick code in it. **Anyone who can commit to the repository can install code on the badge** (only Josh today).
 * A firmware install downloads the build, checks every file's sha256, swaps it in and restarts. If the new version doesn't finish 2 wakes in a row, the next start puts the old one back by itself (`fwguard.py`, which only a USB deploy changes).
 
+## Buttons
+
+| Press | What it does |
+|---|---|
+| **Menu −** (SW6, the update button) | Wakes it: fetches and redraws if anything changed (above) |
+| **User A + RESET**: hold User A (SW4), press and release RESET, keep holding User A until the blue LEDs start | Wi-Fi setup (above) |
+| **User A + Menu −**: hold User A, tap Menu −, keep holding User A until the blue LEDs start | Turns **demo mode** on or off (below) |
+| RESET alone, or power on | A normal wake, like the update button |
+
+Menu + (GPIO40) and User B do nothing: GPIO40 can't wake the chip from deep sleep, and User B is broken on Josh's badge. While the badge is awake (the LEDs are running, or it's drawing) a press of Menu − does nothing; wait until the LEDs go dark.
+
+## Demo mode
+
+A privacy mode for showing the badge to friends (D-54).
+
+* **Turn it on:** hold **User A**, tap **Menu −**, and keep holding User A until the blue LEDs start (about 1 to 2 s). Let go. The panel redraws (about a minute, the blue chase runs until it's done), then the LEDs blink **green twice**.
+* **Turn it off:** the same again. It fetches your TickTick list in that same wake and redraws, then **one green flash**.
+* A **red** flash at the end means Wi-Fi (or, turning it off, TickTick) failed. The switch still happened: the footer shows whether `DEMO` is on.
+
+While it's on:
+
+* The list is the **built-in sample tasks** (`cal/source_demo.py`, their dates moved to land around today), not your TickTick list. **TickTick isn't fetched at all.**
+* The weather box shows **`Outside`** instead of the city. The temperature, icon, time and high/low stay.
+* The footer has a small **`DEMO`** tag next to the battery.
+* Nothing else changes: the footer's `Changed` time and the battery stay.
+
+It stays on through scheduled wakes, update-button presses, RESET and power loss, until you press User A + Menu − again: the flag is in `/data/demo.json` on flash. It can't be switched from anywhere else (not the setup page, not remote settings). The real list in `/data/tasks.json` isn't touched while it's on, so turning it off goes straight back to it, and if TickTick can't be reached then, the saved real list shows with the offline bar.
+
+Only the weather changes the demo screen during the day, so the scheduled wakes refresh no more than they do with the real list. User A + RESET still opens Wi-Fi setup, in demo mode or not.
+
 ## When the battery is low
 
 Below 10 % (on battery) it draws **Charge me** once and stops updating. It checks for USB every hour, so after you plug in USB-C it comes back within the hour, or at once if you press the update button.
@@ -57,9 +87,10 @@ Below 10 % (on battery) it draws **Charge me** once and stops updating. It check
 
 ```
 battery (before Wi-Fi) → low? charge-me screen, sleep
+User A + update button? → demo mode flips (on or off)
 setup needed? (no Wi-Fi saved, User A at reset) → setup portal
 join Wi-Fi → fails: offline bar over the saved list; 3rd failure in a row → setup portal with a red notice
-set the clock (NTP) → fetch the tasks → save /data/tasks.json
+set the clock (NTP) → fetch the tasks → save /data/tasks.json (demo mode: the sample tasks, nothing fetched or saved)
 same picture as the panel? nothing : full refresh (~35 s with red)
 work out the next wake time → deep sleep
 ```
@@ -74,7 +105,8 @@ The footer reads `Changed 7:00 AM`: when the list last changed, not when it last
 | `/data/secrets.json` | Saved Wi-Fi networks and the setup password. Plain text (D-27): anyone with the badge and a cable can read them. |
 | `/data/tasks.json` | The last list fetched (shown when offline) |
 | `/data/last_frame.bin`, `/data/refresh.json` | The picture on the panel and its hash |
-| `/data/wake.json` | When the list last changed, the last day drawn, the battery % shown |
+| `/data/wake.json` | When the list last changed (the real list and, separately, the demo list), the last day drawn, the battery % shown |
+| `/data/demo.json` | Demo mode on or off (`{"v": 1, "on": true, "at": <epoch>}`); no file means off |
 | `/data/log.txt` | The last ~16 KB of log lines (secrets masked) |
 | `/data/wakes.txt` | One line per wake: why it woke, awake time, what the panel did, battery, Wi-Fi, fetch |
 | `/data/dev.json` | Developer switches (below). Normally `{"stay_awake": false}` |
