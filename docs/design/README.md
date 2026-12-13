@@ -53,11 +53,11 @@ Labels (`Network`, `Password`) and the footer are Medium 20; the red notice is B
 
 The same screen opened automatically after the saved Wi-Fi failed on 3 wakes in a row, with a red notice naming the network.
 
-## Connect TickTick (draft)
+## Connect TickTick
 
-![Connect TickTick](screen-05-connect-ticktick-draft.png)
+![Connect TickTick](screen-05-connect-ticktick.png)
 
-**Placeholder until spike T0 picks the sign-in route.** This version assumes option B or a badge-hosted page for option A (paste a token). With option C, it shows a pairing code for the web service instead.
+Option A (T0, D-45; drawn by T1). Shown when there's no TickTick token, TickTick refuses it (401/403), or it expires within 7 days. The read-only token is made on the Mac (`tools/ticktick_login.py`: scan its QR, tap Allow) and reaches the badge over USB, or is pasted on the setup page's TickTick step (`http://192.168.4.1/ticktick`, on the setup Wi-Fi after User A + RESET). The QR opens that paste page. No red.
 
 ## Low battery
 

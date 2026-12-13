@@ -363,28 +363,30 @@ def screen_setup(notice=None):
 
 
 def screen_ticktick():
+    """Option A (T0, D-45; T1): the read-only token comes from the Mac, over USB
+    or pasted on the setup page."""
     img = Image.new("RGB", (W, H), WHITE)
     d = ImageDraw.Draw(img)
     d.text((48, 44), "Connect TickTick", font=font("ExtraBold", 48), fill=BLACK)
-    d.text((48, 120), "Wi-Fi is set up. Now let the calendar read your tasks.", font=font("Medium", 22), fill=BLACK)
+    d.text((48, 120), "Sign in so the calendar can read your tasks. It never changes them.",
+           font=font("Medium", 22), fill=BLACK)
     y = 190
     for i, (a, b) in enumerate([
-        ("Scan the code, or open the address below.", "Your phone must be on the same Wi-Fi."),
-        ("Sign in to TickTick and tap Allow.", "The calendar only asks to read tasks."),
-        ("Your month appears here.", ""),
+        ("On your Mac, run tools/ticktick_login.py.", "Scan its code with your phone, tap Allow."),
+        ("Plug the calendar into the Mac.", "Then press its update button (Menu -)."),
+        ("Your month appears here.", "Sign-ins last 6 months, then it asks again."),
     ], 1):
         d.ellipse([48, y, 88, y + 40], fill=BLACK)
         d.text((61, y + 4), str(i), font=font("ExtraBold", 28), fill=WHITE)
         d.text((108, y + 2), a, font=font("SemiBold", 22), fill=BLACK)
         d.text((108, y + 32), b, font=font("Medium", 20), fill=BLACK)
         y += 84
-    d.text((48, y + 10), "http://calendar.local/ticktick", font=font("Bold", 26), fill=BLACK)
-    d.text((48, y + 46), "or http://192.168.1.57/ticktick", font=font("Medium", 20), fill=BLACK)
-    d.rectangle([600, 180, 912, 492], outline=BLACK, width=2)
-    qr(d, "http://192.168.1.57/ticktick", 604, 184, 304)
-    d.rectangle([48, H - 82, W - 48, H - 46], fill=RED)
-    d.text((60, H - 74), "DRAFT: the sign-in route depends on the TickTick spike (docs/spikes)",
-           font=font("Bold", 16), fill=WHITE)
+    d.text((48, y + 6), "No cable? Hold User A and press RESET,", font=font("Medium", 20), fill=BLACK)
+    d.text((48, y + 38), "join the setup Wi-Fi, paste the code at", font=font("Medium", 20), fill=BLACK)
+    d.text((48, y + 74), "http://192.168.4.1/ticktick", font=font("Bold", 26), fill=BLACK)
+    d.rectangle([624, 180, 912, 468], outline=BLACK, width=2)
+    qr(d, "http://192.168.4.1/ticktick", 628, 184, 280)
+    d.text((636, 483), "Paste page (setup Wi-Fi)", font=font("Medium", 18), fill=BLACK)
     return img
 
 
@@ -561,7 +563,7 @@ def main():
     save(screen_calendar(offline="OFFLINE · list from 7:00 AM"), "screen-02-calendar-offline.png")
     save(screen_setup(), "screen-03-wifi-setup.png")
     save(screen_setup(notice="Couldn't join Martin-Home on 3 wakes in a row"), "screen-04-wifi-setup-fallback.png")
-    save(screen_ticktick(), "screen-05-connect-ticktick-draft.png")
+    save(screen_ticktick(), "screen-05-connect-ticktick.png")
     save(screen_low_battery(), "screen-06-low-battery.png")
     save(screen_calendar(tasks=LIGHT_TASKS, anytime=LIGHT_ANYTIME), "screen-07-calendar-light-month.png")
     save(phones(), "setup-page-flow.png", epd=False)

@@ -39,9 +39,9 @@
   "call": "wifi_setup",
   "hash": "3b819fee8eaf547d"
  },
- "screen-05-connect-ticktick-draft": {
+ "screen-05-connect-ticktick": {
   "call": "connect_ticktick",
-  "hash": "bb82f477632fcb60"
+  "hash": "44e25c74c61dfdc7"
  },
  "screen-06-low-battery": {
   "call": "low_battery",

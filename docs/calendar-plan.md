@@ -217,7 +217,7 @@ sequenceDiagram
 | Timeout | 10 min with nobody joined → sleep until the next scheduled wake, then open the portal again (D-28). With Wi-Fi saved before (the automatic fallback), the next wake tries the saved Wi-Fi first. |
 | Triggers (D-11) | No Wi-Fi saved; **User A held at reset** (read GPIO39 in `boot.py` before anything else); `failed_wakes >= 3` in RTC memory. The automatic case shows a red notice (`design/screen-04-wifi-setup-fallback.png`) and **keeps the old credentials** until new ones join. |
 | No TLS while the AP is up | Approved (D-34). Like Sleeper Agent: keeps heap and radio simple. The TickTick fetch happens after the AP is off. |
-| After Wi-Fi | If TickTick isn't connected yet, the portal continues to the TickTick step on the **home network** (§4). The screen shows `design/screen-05-connect-ticktick-draft.png`, whose route depends on T0. |
+| After Wi-Fi | If TickTick isn't connected yet, the portal continues to the TickTick step on the **home network** (§4). With option A (D-45) the setup page has a **TickTick sign-in** step to paste the token made on the Mac (`tools/ticktick_login.py`, or it goes over USB); `design/screen-05-connect-ticktick.png` says how. |
 
 ## 4. TickTick
 
@@ -286,7 +286,7 @@ See [`design/README.md`](design/README.md) for every screen with sizes and rules
 | Calendar, offline (`screen-02`) | Fetch or Wi-Fi failed; shows the saved list | Plus the "OFFLINE · list from 7:00 AM" bar |
 | Wi-Fi setup (`screen-03`) | Portal running | None |
 | Wi-Fi setup, automatic (`screen-04`) | After 3 failed wakes | The notice bar |
-| Connect TickTick (`screen-05`) | No token. **Draft until T0.** | None |
+| Connect TickTick (`screen-05`) | No token, refused (401/403), or expiring within 7 days (option A, T1) | None |
 | Charge me (`screen-06`) | Battery under 10 % (D-31) | The battery level |
 | Calendar, light month (`screen-07`) | Few dated tasks: shows the `ANYTIME` group and indented checklist items | As the main screen |
 
