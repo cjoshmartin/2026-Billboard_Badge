@@ -1,70 +1,117 @@
 # Calendar case, stand and wall dock
 
-The new back for the calendar badge: a thin case with a folding stand, and a wall dock it slides onto. The plan is [`docs/case-plan.md`](../../docs/case-plan.md). This folder is built in three phases: E0 (tools, reference parts, test coupons), E1 (the case and dock), E2 (print and fit).
+A printable case for the e-paper calendar (this fork's Billboard Badge). It snaps over the printed front bezel like the old [back cover](../back_cover/), covers the whole back including the PCB strip along the top, and has two ways to stand:
 
-**Status: E1 done (2026-12-14).** The case, its folding stand, the wall dock and the TPU feet are modelled and pass every check; E2 prints them and fits the badge. E0's tools, reference parts and coupons are below: Josh picked **0.30 mm** for the hinge and **0.20 mm** for the dovetail.
+* **On a desk:** a U-shaped leg folds flat into the back and swings out to a stop that leans the calendar back 20°. Two small TPU feet stop it sliding.
+* **On a wall:** a dock goes on the wall with four Command picture-hanging strips. The case slides down onto it on two dovetails and lifts straight off. It charges on the wall through a cable channel in the dock, and two pads on the case's top edge press **User A** and **update now**.
+
+> **Not yet tested on a real print.** Everything here passes the model's checks (fit against the badge's parts, the hinge, the dock's joint, the stand's balance, the buttons, printability), but the first print and fit test is phase E2. Expect small changes after it.
 
 ![The back of the case, leg folded](previews/case_back.png)
 
-## The case, the stand and the dock (E1)
-
-**To print** (Josh's Bambu A1, 0.4 nozzle, *0.20mm Standard @BBL A1*, supports off, Textured PEI): open each project in `3mf/` and print it. Each is one plate.
-
-| Project | Filament | Time | Filament used | What |
-|---|---|---|---|---|
-| `3mf/calendar_case.3mf` | Bambu PLA Basic | 2 h 47 min | 98 g | the case with its leg, printed folded in place (one plate) |
-| `3mf/wall_dock.3mf` | Bambu PLA Basic | 1 h 41 min | 63 g | the wall dock, wall side down |
-| `3mf/tpu_feet.3mf` | Bambu TPU 95A HF | 2 min | 0.2 g | the two feet. Load TPU from the **external spool**, not the AMS lite (Bambu's wiki) |
-
-Bambu Studio's estimates (the CLI, 2026-12-14). Then: free the hinge by working the leg back and forth until it swings; press a foot into each pocket in the leg's end face; snap the badge in.
-
 | | |
 |---|---|
-| ![Leg open on a desk](previews/leg_open.png) | ![Docked, from behind (wall taken away)](previews/docked.png) |
-| On a desk: the leg's stop holds it at 20° | Docked: the dock (green) on the case's back, the four strips (red), a charging cable in the channel |
-| ![The dock's wall side](previews/dock_wall.png) | ![A dovetail, docked, in section (6x)](previews/docked_section.png) |
-| The dock's wall side: one 17206 strip on each bar | Across a dovetail: 0.20 mm all round |
-
-### The case (`calendar_case.scad`)
-Every parameter is at the top of the file; each feature is its own module. Badge frame (below), printed back face down.
-
-* **The whole back is covered, PCB band included** (E-D26, Josh: "the black part should be covered as well"): the outline runs past the PCB's top edge like the old cover's, the band is solid PLA with the lanyard holes open in their bosses, and only the RESET, BOOT and LED holes and the levers' slits open it. `previews/case_cover.png` draws the PCB (red) and bezel (black) outlines over the back.
-* **Shell**: 1.6 mm walls round the bezel and the PCB, the old cover's 8.5 mm cavity, a **1.2 mm back** with 11 mm hex holes (2 mm webs) wherever nothing needs it solid. Snap lips in 7 segments as on the old cover, with an 0.8 mm flat (the old one's 0.4 tips were under the minimum). Seat ribs on the bezel's border, lanyard bosses, 10 PCB posts. Outside 231.3 × 193.2 × 16.65 mm.
-* **Dovetail grooves** at **x = ±95**, 132 mm long from the bottom edge to a closed stop at y 46.6, in 14 × 3.4 mm strips standing **inward**. The plan had them at ±78; there the −X strip would sit on the battery's protection board (x −79.9). At ±95 both strips are 4.3 mm clear of the battery's lead lane, the back stays flat outside, and the dock is still hidden behind the case.
-* **Battery**: no bay (it's stuck to the display). Nothing comes within 2 mm of it round or 1 mm above it (`make check`'s keep-out); the leg's −X arm crosses over it 1.26 mm above its top.
-* **Stand**: a U-shaped leg, arms at x ±40 (either side of the USB window), 2.2 mm thick, a 5.6 mm foot bar at the bottom. It folds into slots in the back whose 45° rails overhang the leg's chamfered edges, so it can't swing into the case; flush with the back face. Two print-in-place hinges (E0's, 18 mm, **0.30 mm** gaps) at y 34; the stop is at **35°** between leg and back, which gives a **20.25° lean**. The foot's end face is cut at 15° so it sits flat on the desk, with a pocket for each TPU foot.
-* **Top-edge levers**: User A (SW4) and update now (SW6). Each is one piece: a pad in the top wall, an 0.84 mm flexure neck at the top of a small ear, and an arm along the back to a nub 0.30 mm under the switch's plunger. Pressing the pad down turns the lever about the neck and the nub presses the switch; letting go, the neck springs it back. Routed at x ±98, between the lanyard bosses and the power switch. Engraved `A` and an update arrow on the pads. Undocked, pressing the lever's arm on the back also presses the switch.
-* **RESET and BOOT**: 3.2 mm paper-clip holes with guide tubes over SW1 and SW2, engraved `RESET` and `BOOT`. Two LED light holes. A `LIFT ↑` arrow on the back.
-* **USB-C window**: x −11.5 … 3.5, y 6 … 57: the plug goes in through it, and its cable bends out through it into the dock's channel.
-
-### The wall dock (`wall_dock.scad`)
-206 × 130 mm, 8.4 mm thick plus the 2.2 mm tongues; a frame, not a plate. Its two tongue bars carry the dovetail tongues and are the only part that touches the case; everything else stays 1 mm off the case's back. Four bars carry one **17206 strip** each (19.1 × 92.7 mm, outlined by a shallow groove on the wall side). The **USB-C channel** (16 mm wide, 7.2 mm deep, 1.2 mm floor) runs its full height at x −4, under the case's window. An engraved level line across the top rail, V notches at x 0 in the channel floor's top and bottom edges, and `LIFT ↑` on the middle rail. It sits about a mated strip pair's thickness off the wall (about 5 mm; nothing depends on it).
-
-**Charging docked:** lift the case off, plug the cable in, and slide the case back down: the cable runs down the dock's channel and out of its bottom edge. A plug can't be pushed up the channel into a docked case: the receptacle is 11 mm in front of the channel.
-
-### The TPU feet (`tpu_feet.scad`)
-Two 10.1 × 2.7 × 2.5 mm blocks, 0.1 mm oversize for a press fit, flush with the leg's end face.
+| ![On a desk, from the side](previews/leg_open.png) | ![On a desk, from behind](previews/stand.png) |
+| On a desk: the leg's stop holds it at 20° | From behind: the leg and its two hinges |
+| ![Docked, from behind](previews/docked.png) | ![The dock's wall side](previews/dock_wall.png) |
+| Docked, seen from behind with the wall taken away: the dock (green), its strips (red), a charging cable | The dock's wall side: one strip on each bar, the cable channel in the middle |
+| ![The back with the badge's outlines](previews/case_cover.png) | ![A dovetail, docked, in section](previews/docked_section.png) |
+| The whole back is covered: the PCB (red) and the bezel (black) outlines lie inside the case | Across a dovetail (6×): the dock's tongue in the case's groove, 0.20 mm all round |
 
 ## Files
 
-| Path | What |
+| File | Use |
 |---|---|
-| `calendar_case.scad` | **The case** (E1): shell, back, grooves, leg and hinges, levers, openings; every parameter at the top. `case_part=` picks a piece for the checks. |
-| `wall_dock.scad` | **The wall dock** (E1). Includes `calendar_case.scad` for the joint's numbers. |
-| `tpu_feet.scad` | **The two TPU feet** (E1). |
-| `badge.scad` | The badge's measured geometry (bezel, PCB, switches, battery, plug) that the case is built round. |
-| `dovetail.scad` | The sliding dovetail joint (groove and tongue), every parameter at the top. Used by the coupons, the case and the dock. |
-| `hinge.scad` | The print-in-place hinge with its stop (40° by default; the case sets 35°). Used by the coupons and the case's stand. |
-| `coupons.scad` | E0's test prints: four hinges (0.25, 0.30, 0.35, 0.40 mm) and three dovetails (0.15, 0.20, 0.25 mm). |
-| `3mf/calendar_case.3mf`, `3mf/wall_dock.3mf`, `3mf/tpu_feet.3mf` | **Open these to print the case, the dock and the feet** (table above). |
-| `3mf/coupons.3mf` | **Open this to print the coupons.** A Bambu Studio project for Josh's **A1**: Bambu PLA Basic, 0.20mm Standard @BBL A1, no supports, Textured PEI, all ten pieces on one plate. |
-| `stl/` | As printed: `calendar_case.stl` (case + leg, two bodies), `wall_dock.stl`, `tpu_feet.stl`; and the coupons. |
-| `reference/` | The badge as STLs, in the old cover's coordinates: bezel, PCB with its back-side parts, display, display flex loops, battery, battery lead lane, USB-C plug. `placement.json` lists each one's bounds and source. |
-| `previews/` | PNGs. E1: `case_back`, `case_cover` (the back with the PCB and bezel outlines on it), `case_front`, `case_inside` (with the badge's parts), `leg_open` (side view on a desk), `stand`, `docked`, `docked_side`, `docked_section` (across a dovetail, 6x), `dock_face`, `dock_wall`, `lever_section` (the update-now lever at rest and pressed). E0: the coupon plate, hinge and dovetail sections, the old cover over the reference parts, `battery_from_photo.png`. |
-| `tools/` | The checks and helpers (below). |
-| `Makefile` | `make stl`, `3mf`, `previews`, `check`, `all`, `reference`. |
+| `3mf/calendar_case_all.3mf` | **Print this.** One Bambu Studio project for the A1 with everything on three named plates: 1 the case, 2 the wall dock, 3 the TPU feet |
+| `3mf/calendar_case.3mf`, `3mf/wall_dock.3mf`, `3mf/tpu_feet.3mf` | The same parts, one project each |
+| `stl/calendar_case.stl`, `stl/wall_dock.stl`, `stl/tpu_feet.stl` | The parts as STLs, as they lie on the bed (the case STL holds the case and its leg, printed in place) |
+| `calendar_case.scad` | The case: parametric OpenSCAD source, every parameter at the top, one module per feature |
+| `wall_dock.scad`, `tpu_feet.scad` | The dock and the feet (they take the joint's and the leg's numbers from `calendar_case.scad`) |
+| `badge.scad` | The badge's measured geometry: bezel, PCB, switches, battery, USB-C plug |
+| `dovetail.scad`, `hinge.scad` | The sliding dovetail and the print-in-place hinge, shared with the test coupons |
+| `coupons.scad`, `3mf/coupons.3mf` | The hinge and dovetail test prints (phase E0) |
+| `previews/` | Renders: the back, the front, the inside with the badge's parts, the stand, docked, the dock's two sides, sections through a dovetail and a lever |
+| `reference/` | The badge's parts as STLs, for the fit checks |
+| `tools/`, `Makefile` | The checks and build tools (see Rebuilding) |
 
-## Setup
+## Printing
+
+Made for a **Bambu Lab A1** (0.4 mm nozzle). Open `3mf/calendar_case_all.3mf` in Bambu Studio, then slice and print **one plate at a time**. The project already has the settings: *0.20mm Standard @BBL A1*, supports **off**, Textured PEI plate.
+
+| Plate | Part | Filament | Time | Filament used |
+|---|---|---|---|---|
+| 1 | Case (with its leg, printed folded in place) | Bambu PLA Basic | 2 h 47 min | 98 g |
+| 2 | Wall dock | Bambu PLA Basic | 1 h 41 min | 63 g |
+| 3 | TPU feet (two) | Bambu TPU 95A HF | 2 min | 0.2 g |
+
+* **TPU from the external spool.** Bambu says not to run TPU 95A HF through the AMS lite. When you send plate 3, map its filament to the **external spool** in the print dialog. (A project file can't fix which spool feeds which filament.)
+* **Bed:** the case is 231.3 × 193.2 × 16.7 mm, so it needs the A1's full 256 mm bed (or any bed of at least 235 × 200 mm). Other Bambu printers: open the per-part projects, or the STLs, and pick your printer.
+* **Orientation:** as in the files. The case prints back face down, the dock wall side down. No supports: every overhang is 45° or less, and the slicer reports none.
+* Times and grams are Bambu Studio's estimates (2026-12-14).
+
+## After printing
+
+1. **Free the hinge.** The leg prints in place in its slot. Lift its foot end gently out of the back and work the leg back and forth until both hinges turn freely. Open it to its stop: it should stop firmly, with the leg at about 35° to the back.
+2. **Press in the feet.** Each TPU foot goes into one of the two pockets in the leg's angled end face, flat face out. Push it in until it's flush. They're a press fit; a drop of glue is fine if they come out.
+3. **Snap in the badge.** Lay the case on the table, inside up. Lower the badge in face up, with the PCB's lanyard holes over the two bosses at the top. Press along the left, right and bottom edges until the lips click over the bezel's front. To take it out, flex a side wall outward at a lip and lift that edge.
+
+## Putting the dock on the wall
+
+The dock uses **Command Large Picture Hanging Strips (17206)**: four interlocking pairs, one on each of the dock's four bars (the four outlined areas on its back).
+
+1. **Clean the wall** with rubbing alcohol (not a household cleaner) and let it dry.
+2. **Prepare the strips.** Press each pair together until it clicks. Peel one liner and press the strip onto the dock inside one of the outlines, pull tab toward the dock's bottom edge.
+3. **Line it up.** The engraved **level line** across the dock's front runs along its top; hold a level on it. The two V **notches** in the channel's top and bottom edges mark the dock's centre (and the calendar's).
+4. **Stick it.** Peel the other liners, press the dock on the wall, then press each strip firmly for **30 seconds**.
+5. **Wait an hour** before sliding the calendar on.
+
+The dock sits about 5 mm (a strip pair's thickness) off the wall. To take it down, pull the dock's bottom edge away from the wall to unclick the strips, then pull each strip's tab slowly straight down along the wall.
+
+## Docking and undocking
+
+* **On:** hold the calendar upright above the dock, line the two grooves in the case's back up with the dock's two tongues, and **slide it straight down** until it stops. It grips over the last few millimetres.
+* **Off:** **lift it straight up.** Never pull it outward from the wall: the dovetails hold it in, so a pull goes into the strips. There's a `LIFT ↑` arrow on the back and on the dock.
+
+## Charging
+
+Charge it on the wall: **lift the case off, plug the USB-C cable in, and slide it back on.** The cable bends out through the window in the case's back, runs down the dock's channel and out of its bottom edge. A plug can't be pushed up the channel into a calendar that's already on the dock (the socket sits in front of the channel), so plug in first. On a desk, plug in through the same window.
+
+## Buttons and holes
+
+* **Top-edge pads**, reachable on the wall and on the desk. Seen from the front, the left pad (engraved `A`) is **User A**; the right pad (an update arrow) is **update now**. Press down on the pad. They're firm, with only a fraction of a millimetre of travel: the pads are 20–37 mm from their switches, in a case only 10 mm deep. Off the wall you can also press each lever's arm on the back, behind the top corner.
+* **RESET and BOOT:** paper-clip holes in the back, engraved, with guide tubes down to the switches. Take the calendar off the dock to reach them. To open Wi-Fi setup again, hold **User A**, press and release RESET, and keep holding User A until the blue LEDs start ([firmware README](../../firmware/badge/README.md)).
+* **Power switch** and the other buttons are covered. The charge and status LEDs show through two small holes.
+
+## What's in the design
+
+* **Shell:** 1.6 mm walls round the bezel and the PCB, the old cover's 8.5 mm cavity behind the display, a **1.2 mm back** with 11 mm hex holes, solid over the PCB band and round everything that needs it. Snap lips in 7 segments, seat ribs on the bezel's border, lanyard bosses with the lanyard holes open, 10 posts pressing on the PCB.
+* **Dovetail grooves** at x = ±95, 132 mm long from the open bottom edge to a closed stop, in 3.4 mm strips inside the case. They miss the battery (which is stuck to the display's back) and its lead.
+* **Battery:** no bay. Nothing comes within 2 mm of it round or 1 mm above it.
+* **Stand:** arms 12 × 2.2 mm either side of the USB-C window and a 5.6 mm foot bar, folding into slots whose 45° rails stop it swinging into the case. Two print-in-place hinges (0.30 mm gaps, Josh's pick from the test coupons) with a hard stop at 35°.
+* **Top-edge levers:** each one piece, turning about a thin flexure at the top of a small ear on the top edge, with an arm along the back to a nub 0.3 mm under the switch.
+* **Wall dock:** 206 × 130 × 8.4 mm (plus the tongues), a frame; only its two tongue bars touch the case. The cable channel is 16 × 7.2 mm, for a plug up to about 13 × 6.5 mm.
+
+### Parameters
+
+All at the top of `calendar_case.scad` and `wall_dock.scad` (mm, degrees). The ones most likely to need changing after a print:
+
+| Name | Default | Meaning |
+|---|---|---|
+| `clear_bezel`, `clear_pcb` | 0.25, 0.40 | Gap between the bezel / PCB edge and the wall, per side. Raise if your bezel prints large |
+| `lip`, `lip_gap` | 1.0, 0.15 | How far the snap lips reach over the bezel, and their vertical play |
+| `hinge_clear` (`hinge.scad`) | 0.30 | Every gap round the hinge and the leg (from the coupons) |
+| `hinge_stop` | 35 | Leg-to-back angle at the stop: more = more lean (about 0.45° of lean per degree) |
+| `dt_clear`, `dt_snug_clear` (`dovetail.scad`) | 0.20, 0.05 | The dovetail's gap, and its gap over the last 5 mm before the stop |
+| `nub_gap` | 0.30 | Lever nub to switch plunger at rest |
+| `neck_t` | 0.84 | The levers' flexure: thinner = lighter press |
+| `tpu_press` (`tpu_feet.scad`) | 0.10 | The feet's press fit |
+| `chan_w`, `chan_depth` (`wall_dock.scad`) | 16, 7.2 | The dock's cable channel |
+
+## Rebuilding
+
+You only need this to change the design; the files in `3mf/` and `stl/` are ready to print.
+
+### Setup
 
 * **OpenSCAD 2026.10.11** (a snapshot build, for the fast manifold backend). Homebrew's plain `openscad` cask is 2021.01 and is disabled (it fails the macOS Gatekeeper check), so:
   ```sh
@@ -78,16 +125,16 @@ Two 10.1 × 2.7 × 2.5 mm blocks, 0.1 mm oversize for a press fit, flush with th
   .venv/bin/python -m pip install -r hardware/calendar_case/tools/requirements.txt
   ```
   The Makefile finds `.venv` at the repo root, or two levels up from a phase worktree.
-* **Bambu Studio** (optional): `brew install --cask bambu-studio`. With it, `make 3mf` writes a proper Bambu Studio project and `make check` slices the coupons to check "no supports, under 45 min". Without it, `make 3mf` writes OpenSCAD's plain 3MF and the slice check is skipped. Tested with Bambu Studio 02.09.02.62.
+* **Bambu Studio** (optional): `brew install --cask bambu-studio`. With it, `make 3mf` writes the Bambu Studio projects and `make check` slices every part and every plate. Without it, the slice checks are skipped. Tested with Bambu Studio 02.09.02.62.
 
-## Building and checking
+### Building and checking
 
 Run everything from this folder:
 
 ```sh
 cd hardware/calendar_case
+make all        # stl/, 3mf/, previews/, then every check
 make check      # renders what it needs into build/, runs every check, ends with CASE OK
-make all        # stl, 3mf, previews and check
 make reference  # rebuild reference/*.stl from the STEP files (about a minute)
 ```
 
@@ -108,6 +155,7 @@ Each tool also runs on its own (`--help` on any of them):
 | `tools/check_dock.py --case --dock …` | The docked case and dock touch only (no overlap); the tongue's gap at chosen heights; the snug zone still clear but as tight as designed; parts that move with the case (USB plug, folded leg) miss the dock; lifting the case off never binds. |
 | `tools/check_stand.py stand.json` | The lean at the hinge stop (20° ± 1°) and the centre of mass inside the footprint with a margin. The JSON format is in the script's help. |
 | `tools/check_hinge.py --back --leg …` | A hinge's printed gap, that it swings free to its stop, and the stop angle. |
+| `tools/project_all.py OUT.3mf` | Writes `3mf/calendar_case_all.3mf`: one Bambu Studio project, a named plate per part, PLA for the case and dock, TPU for the feet. `--check` slices every plate: time, grams, which filament, support warnings. |
 | `tools/slice_bambu.py PART.stl` | Slices with Bambu Studio's CLI (A1 by default, or P1S or X1C; 0.20 mm Standard; Bambu PLA Basic; supports off): print time, grams, and any "floating" or "cantilever" warning. `--project OUT.3mf` writes an arranged project instead. |
 | `tools/step_to_stl.py` | Writes `reference/` from the STEP files. `--battery X,Y,Z --battery-at X,Y --battery-rot DEG` moves the battery block. |
 | `tools/check_levers.py` | E1: each top-edge lever at rest (clear, nub 0.30 under its plunger) and at the end of its travel (into its switch by the switch's travel, nothing else); reports the pad's travel and ratio. |
@@ -118,13 +166,17 @@ Each tool also runs on its own (`--help` on any of them):
 | `tools/clean_mesh.py` | E1: OpenSCAD's .off → a clean STL (manifold3d removes zero-area slivers STL can't express). |
 | `check_dock.py --touch-band` | E1 added: outside the given X bands, the dock stays `--relief` mm off the case. |
 
-## Coordinates
+## Background
+
+How the model was worked out (phases E0 and E1). The plan and the decisions are in [`docs/case-plan.md`](../../docs/case-plan.md); the phase handoffs in [`docs/handoffs/`](../../docs/handoffs/).
+
+### Coordinates
 
 * **Badge frame** (everything in `reference/`, and the case and dock when assembled): mm, origin at the bezel's centre, X as seen from the front, +Y toward the lanyard holes, Z 0 = back face of the bezel, +Z toward the viewer. The same as `hardware/back_cover/`.
 * **`dovetail.scad`**: Y is the slide axis (groove mouth at y 0, stop at y = len), z 0 is the face where case and dock meet, and both parts print with that face down. The groove cuts into +Z; the tongue stands on z 0. The case slides down (−Y) onto the dock and lifts up off it.
 * **`hinge.scad`**: the axis runs along X at (y 0, z = `hinge_r`), the back on +Y, the leg on −Y, outer face on the bed. The leg opens by turning so its free end goes to −Z.
 
-## Reference parts
+### Reference parts
 
 Made by `tools/step_to_stl.py` from `hardware/billboard_mockup-Frame.step` and `hardware/billboard_pcb/billboard_pcb.step`, through the old cover's own `badge_reference()` so they sit exactly where the old cover's fit check put them. The battery, its lead and the USB-C plug are E0's, from Josh's measurements and photo. Each STL is one watertight body (the solids are unioned with manifold3d; 26 zero-volume pads in the PCB STEP are skipped, and one PCB solid whose mesh wasn't closed is replaced by its convex hull).
 
@@ -144,7 +196,7 @@ Found while checking them:
 * The PCB sits about 0.5 mm toward −X of where the mockup puts it (from the lanyard holes in the photo). It doesn't matter for the case: it registers on the bezel.
 * The old cover's snap lips end in a 0.4 mm flat with a 45° ramp, so its lip tips are thinner than 0.8 mm. `check_print.py` reports about 300 mm² of it; `make check` only checks the old cover's bed fit and volume (118.84 cm³, ~147 g).
 
-## The coupons
+### The coupons
 
 All ten pieces print flat on one plate in PLA, with no supports. Bambu Studio's CLI estimates (0.20 mm Standard, Bambu PLA Basic, 2026-12-14): **44 min on Josh's A1** (including its start-up routine), 42 min on a P1S or X1C, 16 g of filament. Josh printed them on 2026-12-14 and picked **hinge 0.30, dovetail 0.20**.
 
@@ -156,7 +208,7 @@ All ten pieces print flat on one plate in PLA, with no supports. Bambu Studio's 
 * Slide a tongue in from the groove's open end until it stops.
 * A good one slides in without forcing, grips over the last few mm, and doesn't rattle.
 
-## Joint numbers (`dovetail.scad` defaults)
+### Joint numbers (`dovetail.scad` defaults)
 
 | Parameter | Value | Note |
 |---|---|---|
@@ -169,7 +221,7 @@ All ten pieces print flat on one plate in PLA, with no supports. Bambu Studio's 
 | Lead-in, flare | 0.6, 0.6 | no knife edges: walls ≥ 0.8 mm everywhere |
 | Groove strip | 3.4 thick at 0.2 gap (`dt_strip_t()`) | the plan said about 3.2; the longer neck keeps the groove's lip from being a thin ridge |
 
-## Where the battery is
+### Where the battery is
 
 Josh's battery is stuck flat on the display's metal back, so the case needs a **clearance pocket** over it, not a bay. His calipers (2026-12-14): **59.32 mm long** (protection board included), **49.64 mm wide**, **5.32 mm proud** of the display back. He didn't measure its position; it comes from his photo (badge back-up, from above):
 
@@ -182,7 +234,7 @@ Josh's battery is stuck flat on the display's metal back, so the case needs a **
 
 ![The reference parts on Josh's photo](previews/battery_from_photo.png)
 
-## Command strips for the dock
+### Command strips for the dock
 
 The dock hangs on **Command Large Picture Hanging Strips, 17206** (Josh bought 17206-12ES, 12 pairs; E-D19). They're interlocking pairs, so the dock can come off the wall and go back on without new strips. 3M's product page, read on command.com on 2026-12-14:
 
@@ -196,3 +248,7 @@ The dock hangs on **Command Large Picture Hanging Strips, 17206** (Josh bought 1
 **Load:** Josh's badge with its battery is "less than 1 pound" (he couldn't weigh it yet), so the upper bound is **454 g**. Add the case (98 g, Bambu Studio's estimate) and the dock (63 g): at most about **615 g (1.36 lb)** on the strips. My estimate for the badge alone was about 190 g.
 
 **Margin:** 15 lb ÷ 1.36 lb is about **11×** at the upper bound (about 19× with the estimate), far over the 2× the plan asks for. The four strips stand upright on the dock's four pad bars. The real weight is still open; E2 records it.
+
+## Licence
+
+These files are contributed to this repository under the repository's own licence terms. (At the time of writing the repo has no top-level `LICENSE` file; whatever licence the maintainers apply to the rest of the hardware applies here too.)

@@ -145,7 +145,9 @@ def e1(py, slicer):
         c += [("case: slice on the A1, no supports", [py, f"{T}/slice_bambu.py", "--printer", "A1", "stl/calendar_case.stl"], True),
               ("wall dock: slice on the A1, no supports", [py, f"{T}/slice_bambu.py", "--printer", "A1", "stl/wall_dock.stl"], True),
               ("TPU feet: slice on the A1 (TPU 95A HF), no supports",
-               [py, f"{T}/slice_bambu.py", "--printer", "A1", "--filament", "Bambu TPU 95A HF @BBL A1", "stl/tpu_feet.stl"], True)]
+               [py, f"{T}/slice_bambu.py", "--printer", "A1", "--filament", "Bambu TPU 95A HF @BBL A1", "stl/tpu_feet.stl"], True),
+              ("all-in-one project: every plate slices with its filament, no supports",
+               [py, f"{T}/project_all.py", "--check", "3mf/calendar_case_all.3mf"], True)]
     return c
 
 

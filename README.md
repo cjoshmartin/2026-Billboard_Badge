@@ -8,6 +8,8 @@ The badge uses a 9.7 inch Pervasive Displays E2969JS0B1 electronic paper panel t
 
 A printable snap-on back cover is in [hardware/back_cover](hardware/back_cover).
 
+The calendar's case, with a folding desk stand and a wall dock, is in [hardware/calendar_case](hardware/calendar_case) (print `3mf/calendar_case_all.3mf`).
+
 ## Pins
 
 The board only has two truly free GPIOs
