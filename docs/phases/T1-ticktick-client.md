@@ -15,6 +15,7 @@
    - **B:** the `/ticktick` authorize + callback routes on the badge.
    - **C:** only the badge side (device key, the service's JSON); the service itself is a separate project Josh scopes.
 5. Update `screen-05-connect-ticktick-draft.png` in `docs/design/tools/make_mockups.py` to match the chosen route (and drop "DRAFT").
+6. **At the end, as the last firmware phase: set `/data/dev.json` to `{"stay_awake": false}`** (no test schedule, no demo clock), so the badge sleeps on its real schedule (moved here from I1 by the coordinator, 2026-12-13; see `docs/handoffs/I1.md`). I1's hook for the source and `AuthError` is in that handoff (`main.source()`, `fetch_tasks()`, `need_auth()` with `connect_urls()`).
 
 ## Out of scope
 When fetching happens (I1 built it). Writing to TickTick.

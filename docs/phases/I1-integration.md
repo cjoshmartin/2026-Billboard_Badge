@@ -20,7 +20,7 @@
 11. Hardening pass: no secrets in logs (grep a full run's log); `secrets.json`, `tasks.json` and `last_frame.bin` written atomically; the portal's request-size limits; a corrupt `tasks.json` or `config.json` falls back to defaults instead of crashing.
 12. **Battery life, estimated:** there's no meter (D-22), so estimate from P0's datasheet sleep figure, this phase's measured awake **time** per wake type and the 1800 mAh cell (D-18). Write it into the handoff and plan §7.
 13. `firmware/badge/README.md`: what the calendar does, which battery fits (plan §1), setup, re-setup (User A + RESET), the update-now button, flashing.
-14. At the end: dev stay-awake flag, test schedule and demo clock **off**, calendar branch deployed.
+14. At the end: dev stay-awake flag, test schedule and demo clock **off**, calendar branch deployed. *(Changed 2026-12-13 by the coordinator: I1 leaves stay-awake **on**, because X1 and T1 still need the board; turning it off moves to T1, the last firmware phase. Test schedule and demo clock are off.)*
 
 ## Out of scope
 TickTick (T0, T1). The case (E0–E2). A multi-day soak (D-17).
