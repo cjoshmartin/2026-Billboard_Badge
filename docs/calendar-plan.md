@@ -62,7 +62,7 @@ The work is split into **tracks that separate agents can build at the same time*
 | D-38 | Order and Josh's time | **TickTick second to last, the case last**, because they take the most time and help. **The plan should be mostly hands-off for Josh**: until TickTick lands the calendar runs on demo tasks, and his asks are batched into a few sessions (`phases/README.md`, "Josh's touchpoints"). |
 | D-39 | Pre-approved | Agents may, without asking: drop the Mac's Wi-Fi briefly for portal tests; install dev tools (OpenSCAD, the simulator build, Python packages in virtualenvs); create and delete a TickTick test list through the API with the spike's dev app; **merge their own phase PRs** into `cjoshmartin/e-paper-calender` once every check passes (never `main`). |
 | D-40 | Updating the panel, after R2 (supersedes the partial path of D-36/D-37) | **Full refreshes only: partial updates off** (Josh, 2026-12-13, after looking at the panel: a full refresh then 8 partial updates left the red "solid red, no speckles, fading, pink or grey haze", but **the ghosting bothers him; he'd rather have full refreshes only**). A screen that changed gets a full refresh (~34 s with red); a screen that didn't change isn't touched. The footer shows when the list last changed, `Changed 7:00 AM` (D-35), so it doesn't force a refresh every wake. R2's partial-update code stays behind a switch (`cal/screens/refresh.py` `PARTIAL`, cap 8). |
-| D-41 | LED feedback (supersedes D-29) | **Only when someone presses a button** (the update button SW6, or RESET): within a second of the wake, a **dim blue chase** while it fetches and draws, then a **short green flash** if it worked (changed or not) or **red** if Wi-Fi or the fetch failed, then dark. **Scheduled wakes stay dark** (nobody's watching, saves battery, no light at midnight). Josh, 2026-12-13: "light up the leds after the device wakes up from a button press so that way we can give feedback that something happened". With partial updates off (D-40), a press with nothing changed leaves the panel untouched, so the LEDs are the only sign it worked. |
+| D-41 | LED feedback (supersedes D-29) | **Only when someone presses a button** (the update button SW6, or RESET): within a second of the wake, a **dim blue chase** while it fetches and draws, then a **short green flash** if it worked (changed or not) or **red** if Wi-Fi or the fetch failed, then dark. **Scheduled wakes stay dark** (nobody's watching, saves battery, no light at midnight). Josh, 2026-12-13: "light up the leds after the device wakes up from a button press so that way we can give feedback that something happened". With partial updates off (D-40), a press with nothing changed leaves the panel untouched, so the LEDs are the only sign it worked. **Amended 2026-12-13 (Josh, I1 session: "the leds should keep doing something til the screen is finished updated"):** the blue chase keeps running until the **panel refresh has finished** (the setup screen or the calendar fully drawn), then the green or red flash; if nothing is drawn (nothing changed) it runs until the fetch is done. During setup: chase while the setup screen draws, a flash, dark while it waits for the phone, then the chase again while the calendar draws. |
 | D-42 | Text size (after the 2026-12-13 panel look) | **The 16 px task titles are fine; the 14 px group headers, times and footer, and the setup screen's footer, are too small.** Make them bigger with runtime `.bin` fonts (18–20 px, real Bold/SemiBold weights) loaded by the firmware's own `binfont` loader: no reflash. The flashed firmware has Montserrat 14, 16 and 24–48 only. Phase R3. |
 | D-43 | Weather (Josh, 2026-12-13) | **In the empty space under the calendar grid: the temperature at the last update plus today's high and low**, from **Open-Meteo** (free, no key). **A City field on the setup page** (looked up once, coordinates saved). **°F by default, with a °F / °C choice on the setup page.** Built **right after I1, before TickTick**. Adds contract C-8 (`/data/weather.json` and config keys). Phase X1. |
 | D-44 | Weather location and the iPhone "Done" button (Josh, 2026-12-13, after the I1 session) | **Find the location automatically, and let Josh correct it.** Josh asked for the browser's location API. It can't work here: browsers only allow it on HTTPS pages, and the setup page is plain `http://192.168.4.1`. Instead, on the first wake after setup with no city saved, the badge looks up its **approximate location from its public IP** (a free HTTPS service, no key; one call, not every wake), saves `city`, `lat` and `lon`, and the weather box shows the city name so a wrong guess is visible. The setup page's City field shows the saved city and **overrides it** when Josh types a different one. **iPhone "Done":** after a successful Connect, the portal answers Apple's captive probe with its "Success" page, so the iOS sign-in sheet changes **Cancel** to **Done**. The portal then closes on its own after a short grace period. Seen on Josh's iPhone 16 Plus: the setup page opened by itself and the time zone filled in as Asia/Manila. Phase X1. |
@@ -329,17 +329,31 @@ These let R1, W1 and S1 be built at the same time against fixtures, I1 run end t
 
 ## 7. Power
 
+The awake times are **measured** (I1, 2026-12-13, on the badge with demo tasks). The currents are estimates, because there's no meter (D-22): about 110 mA awake (80 to 150), and P0's datasheet sleep figures.
+
 | State | Estimate | Note |
 |---|---|---|
-| Awake (Wi-Fi, TLS, refresh) | ~100 to 150 mA for ~35 to 60 s | Boot + LVGL import is a few seconds; red refresh ~20 s |
-| Per day, awake | ~4 × 50 s × 130 mA ≈ **7 mAh** | |
-| ESP32-S3 deep sleep | ~10 µA | |
+| Wake, nothing changed | **~10 s** awake (9.4 to 11.1 s measured) | Boot ~1.2 to 1.7 s, imports ~1.5 s, Wi-Fi 3.6 s, NTP 0.2 s, fetch + screen hash ~2.8 s; the panel isn't touched (D-40) |
+| Wake with a change (full refresh) | **~50 s** awake (49 to 51 s) | The same ~12 s, plus the draw (~1.2 s), the red refresh (~34 s) and saving the frame (~1.7 s) |
+| Offline wake (Wi-Fi fails) | **~11 s** (wrong password 6.8 s; up to 20 s per saved network on a timeout), **~51 s** the first time, when the offline bar appears | The automatic setup portal on the 3rd failure adds up to 10 min with the radio on |
+| Per day, awake | 1 full (00:05, the date moves) + 3 unchanged ≈ **80 s ≈ 2.4 mAh**; every wake a change (X1's temperature, D-43) ≈ 4 × 55 s ≈ **6.7 mAh** | Button presses add ~10 or ~50 s each |
+| ESP32-S3 deep sleep | ~8 to 10 µA | Datasheet, RTC timer + GPIO15 wake |
 | AP2112K LDO | ~55 µA | |
-| Battery divider | 18 µA | From the board's silkscreen; kept for battery % |
-| 8 × WS2812B idle | **~2 to 8 mA** (estimated; WS2812-class parts draw about 0.3 to 1 mA each even when dark) | On the unswitched 3.3 V rail. Can't be measured (no meter, D-22); **accepted** (D-23). |
-| Per day, asleep | **~50 to 190 mAh** if the LED estimate holds; ~2 mAh without the LEDs | |
-| LED feedback on button presses (D-41) | dim, ~40 s per press | Negligible; scheduled wakes stay dark |
-| Battery life, Josh's 1800 mAh 505060 | **~9 to 32 days** with the LED estimate; **~6 months** without it | Awake ~7 mAh/day + asleep; before any allowance for ageing or cold |
+| Battery divider | **~185 µA** | R9 = R10 = 10 kΩ (P0; the silkscreen's 18 µA is 10× too low) |
+| Protection board, charger | ~4 µA | |
+| Asleep without the LEDs | **~255 µA ≈ 6.1 mAh a day** | The divider is ~70 % of it |
+| 8 × WS2812B idle | **~2 to 8 mA** (estimated) ≈ 48 to 190 mAh a day | On the unswitched 3.3 V rail. Can't be measured (no meter, D-22); **accepted** (D-23). |
+| LED feedback on button presses (D-41) | dim, ~10 to 50 s per press | Negligible; scheduled wakes stay dark (lib/epd's own refresh LEDs are muted) |
+
+**Battery life, Josh's 1800 mAh 505060**, counting 1620 mAh (down to the 10 % charge-me screen, D-31), before any allowance for ageing or cold:
+
+| | Demo tasks / few changes (~8.5 mAh/day) | A change every wake, e.g. weather (~12.8 mAh/day) |
+|---|---|---|
+| **If the LEDs draw nothing asleep** | **~190 days (~6 months)** | **~125 days (~4 months)** |
+| If they draw 2 mA | ~29 days | ~27 days |
+| If they draw 8 mA | ~8 days | ~8 days |
+
+The LEDs, if they draw what WS2812-class parts usually do, are 85 to 95 % of the drain; without them the divider is the biggest load. `tools/readlog.py` reads the voltage every wake logs (`/data/wakes.txt`) and prints the real % per day and days left once the badge has been on battery for a few days. A 1-hour run can't show it: at these currents the cell drops well under 1 %.
 
 **R-1 is the biggest risk in the plan:** if the LEDs really draw milliamps in sleep, the 1800 mAh cell lasts about 1 to 4 weeks instead of about 6 months. Josh has no current meter (D-22) and **accepts** the battery life whatever it turns out to be (D-23). So nobody measures it up front: every wake logs the battery voltage to `/data/log.txt`, and `tools/readlog.py` (I1) turns the drop per day into a real battery-life figure once the calendar is in use.
 

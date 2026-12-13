@@ -20,26 +20,26 @@
 11. Hardening pass: no secrets in logs (grep a full run's log); `secrets.json`, `tasks.json` and `last_frame.bin` written atomically; the portal's request-size limits; a corrupt `tasks.json` or `config.json` falls back to defaults instead of crashing.
 12. **Battery life, estimated:** there's no meter (D-22), so estimate from P0's datasheet sleep figure, this phase's measured awake **time** per wake type and the 1800 mAh cell (D-18). Write it into the handoff and plan §7.
 13. `firmware/badge/README.md`: what the calendar does, which battery fits (plan §1), setup, re-setup (User A + RESET), the update-now button, flashing.
-14. At the end: dev stay-awake flag, test schedule and demo clock **off**, calendar branch deployed.
+14. At the end: dev stay-awake flag, test schedule and demo clock **off**, calendar branch deployed. *(Changed 2026-12-13 by the coordinator: I1 leaves stay-awake **on**, because X1 and T1 still need the board; turning it off moves to T1, the last firmware phase. Test schedule and demo clock are off.)*
 
 ## Out of scope
 TickTick (T0, T1). The case (E0–E2). A multi-day soak (D-17).
 
 ## Acceptance checks
 **Agent verifies (stay-awake flag off for the timed tests):**
-- [ ] Fresh board (`tools/deploy.py --full`, no `secrets.json`) → setup screen → setup from the Mac's Wi-Fi (pre-approved) → calendar drawn with demo tasks → sleeps until the right wake time
-- [ ] Update button (SW6) during sleep → wake → nothing changed → **the panel isn't touched** (D-40); the LEDs show the blue chase within ~1 s of the press, then a green flash, then dark; back to sleep
-- [ ] Same with Wi-Fi off (router off or a bad saved password): blue chase, then a **red** flash
-- [ ] A scheduled (timer) wake leaves the LEDs dark the whole time
-- [ ] A demo task renamed in `tasks_*.json` on the board → update button → **full refresh** with the new title and the footer's `Changed` time (D-40)
-- [ ] A demo task made overdue (red) → full refresh
-- [ ] Router off (or a wrong saved password) for 3 wakes (test schedule) → the setup screen with the red notice appears on the 3rd; fixing it keeps working
-- [ ] User A held at reset → setup screen
-- [ ] The 00:05 wake (demo clock) moves "today", re-buckets overdue and does a full refresh
-- [ ] **1-hour run on battery** with the test schedule (a wake every 10 min): all 6 wakes in `tools/readlog.py`, none more than 1 min late, no watchdog resets; `battery_pct()` on battery recorded
-- [ ] Awake time recorded for each wake type: nothing changed, full, offline
-- [ ] Battery-life estimate written down
-- [ ] Hardening checks in step 11 each pass
+- [x] Fresh board (`tools/deploy.py --full`, no `secrets.json`) → setup screen → setup from the Mac's Wi-Fi (pre-approved) → calendar drawn with demo tasks → sleeps until the right wake time
+- [x] Update button (SW6) during sleep → wake → nothing changed → **the panel isn't touched** (D-40); the LEDs show the blue chase within ~1 s of the press, then a green flash, then dark; back to sleep
+- [ ] Same with Wi-Fi off (router off or a bad saved password): blue chase, then a **red** flash *(software path verified on the badge; the red flash wasn't watched by eye)*
+- [x] A scheduled (timer) wake leaves the LEDs dark the whole time
+- [x] A demo task renamed in `tasks_*.json` on the board → update button → **full refresh** with the new title and the footer's `Changed` time (D-40)
+- [x] A demo task made overdue (red) → full refresh
+- [x] Router off (or a wrong saved password) for 3 wakes (test schedule) → the setup screen with the red notice appears on the 3rd; fixing it keeps working
+- [x] User A held at reset → setup screen
+- [x] The 00:05 wake (demo clock) moves "today", re-buckets overdue and does a full refresh
+- [x] **1-hour run on battery** with the test schedule (a wake every 10 min): all 6 wakes in `tools/readlog.py`, none more than 1 min late, no watchdog resets; `battery_pct()` on battery recorded
+- [x] Awake time recorded for each wake type: nothing changed, full, offline
+- [x] Battery-life estimate written down
+- [x] Hardening checks in step 11 each pass
 
 **Owner checklist (Josh), one session:**
 1. Set it up once from your phone: forget the Wi-Fi (the agent does it), scan the QR, pick your Wi-Fi. Did the setup page open by itself? (This is the phone check W1 left for here.)

@@ -16,10 +16,28 @@ try:
 
     _rc = machine.reset_cause()
     _wr = machine.wake_reason()
+    _wake = contracts.wake_name(_rc, _wr)
+    # D-41: a person started this wake (SW6, RESET, power-on): start the dim
+    # blue chase now, before main.py's imports and Wi-Fi, so it shows within
+    # about a second. Not for a timer or watchdog wake, and not when
+    # tools/badge.py resets for a clean interpreter (main.py is skipped then).
+    _leds = _wake in ("button", "reset", "power_on") and _rc != 3  # 3: machine.WDT_RESET
+    if _leds:
+        try:
+            import os
+
+            os.stat("/data/dev_skip_main")
+            _leds = False
+        except OSError:
+            pass
+    if _leds:
+        from cal import power  # first: releases the pins held through sleep
+
+        power.leds_busy(True)
     cal.BOOT.update(setup_requested=_setup, reset_cause=_rc, wake_reason=_wr, boot_ms=_t,
-                    wake=contracts.wake_name(_rc, _wr))
-    log.info("boot", wake=cal.BOOT["wake"], reset_cause=_rc, wake_reason=_wr,
-             setup_requested=_setup)
+                    wake=_wake, leds=_leds)
+    log.info("boot", wake=_wake, reset_cause=_rc, wake_reason=_wr, setup_requested=_setup,
+             leds=_leds, ms=time.ticks_ms())
 except Exception as e:  # boot.py must never stop the board reaching the REPL
     import sys
 
