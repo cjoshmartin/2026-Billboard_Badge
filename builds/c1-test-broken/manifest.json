@@ -1,11 +1,11 @@
 {
- "built": "2026-12-13T23:06:38Z",
+ "built": "2026-12-13T23:46:54Z",
  "bundle": {
   "path": "bundle.bin",
-  "sha256": "6ee62ff284c1bc398ecdd3f9a7354a3facd9c78de6f33a29f2ac009ef806762f",
-  "size": 415744
+  "sha256": "a5c3bc411473acd485a3f0ffd10d24eee9e75c684c0c219a1c759eed275cb815",
+  "size": 415738
  },
- "commit": "d0e9e5d13b0dfc77b7ff12cc5f23185445178f37",
+ "commit": "81bc2511089017241919c31476a93a22d2788322",
  "files": [
   {
    "path": "/README.md",
@@ -164,8 +164,8 @@
   },
   {
    "path": "/cal/remote.mpy",
-   "sha256": "01fcc86f45c4b8a8f6194f73dbc22cd24cf56e55229ca475000dfad62deb6807",
-   "size": 11894
+   "sha256": "e593d905d7c617cbac5ec776347de2f0c598df9a1e20bff10ade2c67efd63500",
+   "size": 11888
   },
   {
    "path": "/cal/screens/__init__.mpy",
@@ -254,7 +254,7 @@
   },
   {
    "path": "/cal/version.json",
-   "sha256": "b92504d9c672bff390c0f606579e96cb082f7ceb4f849e7cfc329fa31f9d7ea5",
+   "sha256": "2a0dd4896f4425d7ac7002c1a1070f1aae35b9b52c436067590964a855bc812a",
    "size": 123
   },
   {
