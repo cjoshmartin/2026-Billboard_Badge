@@ -192,6 +192,15 @@ def report(wakes, log_text, out=None, tz=None, last=None):
         for (wake, kind), ms in sorted(kinds.items(), key=lambda kv: str(kv[0])):
             print("  %-9s %-22s n=%-3d median %.1f s  max %.1f s"
                   % (wake, kind, len(ms), sorted(ms)[len(ms) // 2] / 1000, max(ms) / 1000), file=out)
+    wx = [w for w in wakes if w.get("weather")]
+    if wx:  # X1: the weather step (v2 lines)
+        res = {}
+        for w in wx:
+            res[w["weather"]] = res.get(w["weather"], 0) + 1
+        ms = sorted(w["wx_ms"] for w in wx if w.get("wx_ms") is not None)
+        print("\nweather: %s%s" % (", ".join("%s %d" % kv for kv in sorted(res.items())),
+                                   "; median %.1f s, max %.1f s" % (ms[len(ms) // 2] / 1000, ms[-1] / 1000)
+                                   if ms else ""), file=out)
     est = battery_estimate(wakes)
     print("", file=out)
     if est is None:

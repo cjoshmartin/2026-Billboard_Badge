@@ -34,13 +34,13 @@ Forecasts beyond today, rain alerts, hourly data.
 
 ## Acceptance checks
 **Agent verifies:**
-- [ ] Host tests: IP lookup, geocode and forecast parsing from recorded responses (commit them as fixtures), °F and °C, stale data, no location yet, a city that isn't found, a typed city never overwritten by the IP guess
-- [ ] On the board with no city saved: the first wake finds a location from the IP and the box shows it
-- [ ] Portal: after Connect, `/hotspot-detect.html` returns Apple's Success page (curl from the Mac); before Connect it still redirects; the portal closes by itself if Done isn't tapped
-- [ ] On the board: a real fetch for the saved city writes `weather.json`; the box draws in the reserved space without overlapping the grid in a 5-row and a 6-row month
-- [ ] Setup from the Mac (pre-approved) with a city and °C saves `city`, `lat`, `lon`, `temp_unit`; an unknown city is reported and the Wi-Fi still saves
-- [ ] With the weather service unreachable (block its host), the wake still finishes, the tasks still update, and the box shows the last data
-- [ ] Awake time with the weather fetch added, recorded
+- [x] Host tests: IP lookup, geocode and forecast parsing from recorded responses (commit them as fixtures), °F and °C, stale data, no location yet, a city that isn't found, a typed city never overwritten by the IP guess
+- [x] On the board with no city saved: the first wake finds a location from the IP and the box shows it
+- [x] Portal: after Connect, `/hotspot-detect.html` returns Apple's Success page (curl from the Mac); before Connect it still redirects; the portal closes by itself if Done isn't tapped
+- [x] On the board: a real fetch for the saved city writes `weather.json`; the box draws in the reserved space without overlapping the grid in a 5-row and a 6-row month
+- [x] Setup from the Mac (pre-approved) with a city and °C saves `city`, `lat`, `lon`, `temp_unit`; an unknown city is reported and the Wi-Fi still saves
+- [x] With the weather service unreachable (block its host), the wake still finishes, the tasks still update, and the box shows the last data
+- [x] Awake time with the weather fetch added, recorded
 
 **Owner checklist (Josh):** in one sitting: check the city the badge guessed in the weather box; run setup once from your iPhone (hold User A + RESET) to see that **Done** appears in the sheet's corner after Connect, and fix the city or pick °C there if you want; look at the weather box from across the room.
 
