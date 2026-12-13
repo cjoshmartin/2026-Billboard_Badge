@@ -1,17 +1,17 @@
 # Spike T0 findings: getting my to-dos out of TickTick
 
-*Started 2026-12-13 by Claude (T0 agent). Status: **phase 0 done; phase 1 waiting on Josh.** Plan: [`ticktick-spike-plan.md`](ticktick-spike-plan.md). Brief: [`../phases/T0-ticktick-spike.md`](../phases/T0-ticktick-spike.md).*
+*Started 2026-12-13 by Claude (T0 agent). Status: **phases 0 to 3 done, phase 5 drafted; phase 4 (the badge) waits for the board lock; the recommendation waits for Josh.** Plan: [`ticktick-spike-plan.md`](ticktick-spike-plan.md). Brief: [`../phases/T0-ticktick-spike.md`](../phases/T0-ticktick-spike.md).*
 
 ## Progress
 
 | Phase | Status |
 |---|---|
 | 0 · Desk research | **Done, 2026-12-13** (this section) |
-| 1 · Register the app | Waiting on Josh (steps in [`../../tools/ticktick_spike/README.md`](../../tools/ticktick_spike/README.md)) |
-| 2 · OAuth from the Mac | Ready: `oauth_local.py authorize` |
-| 3 · Data experiments | Ready: `make_test_list.py`, `compare_endpoints.py` |
-| 4 · The badge (TLS) | Root CAs extracted; board script written in phase 4 (needs the board lock) |
-| 5 · Write-up and recommendation | Not started |
+| 1 · Register the app | **Done, 2026-12-13 09:43 UTC.** Josh registered `Badge Calendar (dev)` with redirect `http://192.168.254.109:8765/cb` (accepted, no error), sent the keys through the phone form, made a personal API token, and said yes to one Inbox test task |
+| 2 · OAuth from the Mac | **Done, 09:47 UTC.** Josh tapped Allow on his phone |
+| 3 · Data experiments | **Done, 09:48 to 10:00 UTC.** The list was created, compared and deleted; the rest of the account is unchanged |
+| 4 · The badge (TLS) | **Waiting:** the I1 agent holds the board lock and the badge is unplugged. Root CAs are extracted |
+| 5 · Write-up and recommendation | **Drafted below.** Provisional until phase 4; Josh chooses |
 
 ## Phase 0: what the docs say
 
@@ -47,3 +47,74 @@
 * **A (laptop helper)** and **C (web service)** work whatever Q-2 says. Their weak spot is Q-1: how often re-auth is needed.
 * **B (badge does OAuth)** depends on Q-2: TickTick has to accept a LAN `http://` redirect, and the badge has to keep the client secret.
 * **The personal API token** could make A almost free: no app, no OAuth, Josh pastes one token on the setup page. The cost is that it probably can't be limited to `tasks:read` (*"It provides access to your TickTick account"*). The spike checks its lifetime and access if Josh makes one (it's optional in phase 1).
+
+## Phase 2: OAuth (2026-12-13)
+
+| Q | Answer | Evidence |
+|---|---|---|
+| **Q-1** | The access token lasts **180 days** (`expires_in: 15551999`). There is **no refresh token**. The token response has exactly `access_token`, `token_type` (`bearer`), `expires_in` and `scope` (`"tasks:read tasks:write"`, as asked). The access token is an opaque 36-character UUID. The personal API token is `tp_` + 32 hex characters, and Josh's token page said nothing about expiry. | `tools/ticktick_spike/findings/token-response.json` (masked), 09:47:48 UTC |
+| **Q-2** | **A home-network `http://` redirect works.** The console saved `http://192.168.254.109:8765/cb` without complaint. After Allow, TickTick sent Josh's phone to it with `code`, `state` and also `iss` (RFC 9207 issuer). **Not tested:** whether TickTick insists on an exact match with the registered URL (it would cost Josh one more tap; it only matters for option B). | `findings/redirect-results.jsonl` |
+
+## Phase 3: data (2026-12-13, run at 09:48 and 09:58 UTC)
+
+The test list `Calendar spike` held 16 tasks made through the API (the plan's 1 to 13, plus 14: timed, in a far zone; 15: a child task of 9; 16: starts this month, due next month). Task 13 was in Josh's Inbox, with his OK. The user's zone (from `/open/v1/preference`) is **America/Chicago**. "Right" = after plan §4.3's client rule, the method shows every task it should and none it shouldn't.
+
+| Method | Calls | Bytes (whole account) | Time from the Mac | Test tasks right | Misses |
+|---|---|---|---|---|---|
+| `project-data`: `/project` + `/project/{id}/data` per list + `inbox` | 6 | 26 088 | 3.9 s | **16/16** | none |
+| `filter {status:[0], endDate: Dec 31}` | 1 | 12 033 | 0.65 s | 15/16 | 7: undated tasks never come back |
+| **`filter {status:[0]}`** (no dates) | **1** | **24 979** | **0.8 s** | **16/16** | none; returns exactly the same open tasks as `project-data` (49, 0 different) |
+| `undone`, three 14-day windows + one overdue window | 4 | 10 992 | 2.6 s | 14/16 | 3 (overdue more than 14 days), 7 (undated) |
+| `search {status:[0], dueTo}` without keywords | 1 | 2 | 0.65 s | 3/16 (only the "must not show" ones) | everything: returns `[]` |
+
+Full tables: `tools/ticktick_spike/findings/compare.md` (OAuth token) and `compare-personal-token.md` (the same results with the personal token). Fixtures: `firmware/badge/tests/fixtures/ticktick/` (one per method, the spike's own tasks only, plus `expected.json` in C-1 shape, which validates with `contracts.validate_tasks`).
+
+| Q | Answer | Evidence |
+|---|---|---|
+| **Q-3** | **`POST /open/v1/task/filter` with `{"status":[0]}` and no dates**, filtered on the badge. One call returns every open task (dated and undated, Inbox included, completed excluded). With a date range it drops undated tasks. `undone` can't reach old overdue tasks, and its 14-day limit is real: a 31-day range returns `[]`, not an error. `search` needs keywords, and it seems to index new tasks late: `"S0"` and `"overdue"` found none of the test tasks a few minutes after they were made. | `compare.md`, `probes.json` |
+| **Q-4** | **Yes.** `GET /project/inbox/data` works, `undone` with `["inbox"]` works, and `filter` with no `projectIds` includes Inbox tasks. In responses, Inbox tasks carry `projectId: "inbox<account number>"` (the scrubber replaces it with `inbox`). The Inbox is not in `GET /project`. | same |
+| **Q-5** | Josh's account: 34 open real tasks plus the test tasks. That's **~25 KB in one call**, about 500 bytes per task. 4 lists. Per wake: 2 calls (`GET /project` for list names, 353 bytes, and the filter). Josh has 11 dated and 23 undated open tasks, so ANYTIME matters (D-26). | same |
+| **Q-6** | **All-day = midnight in the task's own zone**, sent back as UTC with milliseconds (`2026-12-13T06:00:00.000+0000` for Chicago; Tokyo's Dec 14 is `2026-12-13T15:00:00.000+0000`). Using the task's zone gives the right date. Using Chicago for the Tokyo task would give Dec 13: **plan §4.3's rule is confirmed.** All 9 of Josh's real all-day tasks sit at 00:00 in their own zone. **His tasks are in two zones: 16 Asia/Manila, 18 America/Chicago.** His TickTick profile says Chicago; the badge's zone comes from his phone (Manila, D-44). Timed tasks are instants, so they convert to the badge's zone. New field `isFloating` is false on every task. | dates table in `compare.md`; `probes.json` |
+| **Q-7** | Checklist `items` carry `status` 0 (open) / 1 (done), in order (D-25 works as planned). Recurring tasks come back as one task with `repeatFlag` and the next date; `repeatFrom` isn't echoed. **Child tasks (`parentId`) come back as separate tasks**; the parent lists them in `childIds`. **Josh uses child tasks heavily: 13 of his 34 open tasks are children (12 undated, 5 nested deeper than one level), and none of his tasks use checklist items.** How to show them is a question for Josh (below). | `probes.json` |
+| **Q-8** | **No: `/task/filter` filters on the due date, not the start date as the docs say.** Task 11 (start Nov 25, due Dec 15) is returned for the range Dec 1 to Dec 31; task 16 (start Dec 20, due Jan 3) is not returned for `endDate` Dec 31. `undone` also uses the due date. | `probes.json` |
+| **Q-9** | No rate-limit headers on any response, and 20 quick reads all returned 200. **A bad token → 401 JSON whose `error_description` repeats the token** (`"Invalid access token: <token>"`), so **T1 must never log a 401 body.** Unknown task → 404 `{"errorCode":"resource_not_found",...}`. Bad filter input → 400 `{"errorCode":"invalid_request",...}`. **Unknown list → 200 with `{}`** (no error). A >14-day `undone` range → 200 `[]`. | `findings/errors.json` |
+| **Q-10** | Waiting for phase 4 (board). | — |
+| **Q-11** | ticktick.com works as documented (authorize and token on `ticktick.com`, API on `api.ticktick.com`). | phases 2 and 3 |
+
+**Personal API token:** it reads exactly the same data as the OAuth token, and it **can write**: a test update to a spike task returned 200. So it has full access to the account.
+
+**Cleanup:** the `Calendar spike` list (with its tasks) and the Inbox test task were deleted through the API (HTTP 200). A fingerprint of every other list and task (ids, etags, status, modified time) taken before and after is identical. **One trace remains:** the deleted Inbox task, `S13 in Inbox`, is still readable by its id, so it's probably in TickTick's Trash. Josh can empty the Trash, or leave it.
+
+## Phase 5: scoring and recommendation (provisional until phase 4)
+
+Option D is new: the **personal API token**, typed into the setup page. It's the same as A, minus the app and OAuth.
+
+| | A · Mac helper, OAuth `tasks:read` | B · Badge does OAuth | C · Small web service | D · Personal API token |
+|---|---|---|---|---|
+| Secrets on the badge | Read-only token | Read-only token **+ client secret** | Device key only | **Full-access token** (read and write) |
+| Re-auth (Q-1) | Every **180 days**: run `oauth_local.py authorize`, tap Allow on the phone, token goes to the badge (USB or setup page) | Every 180 days: scan a QR on the badge, tap Allow | Every 180 days on a web page (no refresh token there either) | **None stated.** A new token if it's ever revoked |
+| What could block it (Q-2) | Nothing | A home-network redirect works ✓, but the console takes **one** URL, so the badge needs a fixed address (`calendar.local` or a DHCP reservation; untested). The phone can't use the badge's own AP (no internet there) | Nothing | Nothing |
+| T1's build | Small: a token field on the setup page + this spike's Mac script | Largest on the badge: a portal route, code exchange, TLS to `ticktick.com` too, QR | Largest overall: a service, hosting, its own auth | Smallest: a token field on the setup page |
+| Battery and wake (Q-5, Q-10) | 2 calls, ~25 KB | Same | One call to our service, small JSON (TLS cost similar) | Same as A |
+| Plan §8 "scope `tasks:read` only" | ✓ | ✓ | ✓ | ✗ |
+| Josh's time now | One more Allow tap (for a `tasks:read` token) | Same, after T1 builds it | Hosting decisions | None (but a fresh token for the badge would be cleaner) |
+
+**Recommendation: A, with a `tasks:read` OAuth token.** The data path is the same for every option. A keeps the plan's read-only rule and needs no server. Re-auth twice a year with one tap is small. B adds a secret on the badge and a fixed-address problem to save that one step. C costs a service for no gain in lifetime. D is the easiest, but it puts a full-access token in plain text on a device anyone can read over USB. **If Josh would rather never re-auth and accepts that, D is the runner-up**, and T1's code is the same apart from where the token comes from.
+
+### Call sequence for T1 (any of A, B, D)
+
+1. `GET https://api.ticktick.com/open/v1/project` with `Authorization: Bearer <token>` → list names (`id` → `name`). Inbox tasks (`projectId` starting `inbox`) are listed as `Inbox`.
+2. `POST https://api.ticktick.com/open/v1/task/filter`, `Content-Type: application/json`, body `{"status":[0]}` → every open task.
+3. If step 2 returns **200 tasks** (the documented cap), fall back to `GET /open/v1/project/{id}/data` for each open `TASK` list plus `inbox`. Treat a response without a `tasks` key as an error: an unknown list returns 200 `{}`.
+4. On the badge (plan §4.3): keep `status == 0` and `kind != "NOTE"`. Due = `dueDate`, falling back to `startDate`. Parse with or without `.000`. All-day → the date in the **task's** `timeZone`; timed → the badge's zone. Show if due ≤ the last day of this month; undated → ANYTIME. Checklist items: only `status == 0`. Child tasks: see Josh's answer below.
+5. Errors: 401 → `AuthError` (**never log the body: it contains the token**); 400 / 404 / 5xx / timeouts → `FetchError` with a short retry. No rate limits were seen.
+
+### Token shape for C-3 (proposed, needs Josh's OK)
+
+`"ticktick": {"access_token": "<36-char token>", "expires_at": <UTC epoch>, "scope": "tasks:read", "source": "oauth"}` (`"source": "personal"` and no `expires_at` for D). The badge shows the Connect-TickTick screen on 401, or when `expires_at` is less than 7 days away.
+
+### Questions for Josh
+
+1. **Option:** A (recommended), D, B or C?
+2. **Child tasks:** 13 of his open tasks are subtasks (TickTick's "add subtask"), and he uses no checklist items. Should they show **indented under their parent**, like checklist items (D-25), or **as their own rows**? Today's fixtures (`expected.json`) show task 15 as its own row until he decides.
+3. **At the end of the spike:** keep or revoke the dev app's token and the personal token? Empty TickTick's Trash of `S13 in Inbox`?

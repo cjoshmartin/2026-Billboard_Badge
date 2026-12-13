@@ -20,10 +20,10 @@ The real client (T1). Writing to any list except the spike's own `Calendar spike
 ## Acceptance checks
 **Agent verifies:**
 - [ ] Q-1 to Q-11 each answered with evidence and a date
-- [ ] The endpoint comparison table shows, for each method, which of the 13 test tasks it got right
+- [x] The endpoint comparison table shows, for each method, which of the 13 test tasks it got right (16 tasks; `tools/ticktick_spike/findings/compare.md`, 2026-12-13)
 - [ ] The badge fetched `/open/v1/project` with a **verified** certificate, and a wrong root CA was **rejected**; time and memory recorded
-- [ ] Fixtures contain no real titles outside the `Calendar spike` list; `git grep` finds no token or secret
-- [ ] The `Calendar spike` list was created and then deleted through the API; nothing else in Josh's account changed
+- [x] Fixtures contain no real titles outside the `Calendar spike` list; `git grep` finds no token or secret (checked against all 77 real titles/ids and the four secrets, 2026-12-13)
+- [x] The `Calendar spike` list was created and then deleted through the API; nothing else in Josh's account changed (before/after fingerprint identical; the deleted Inbox test task, made with Josh's OK, is still readable by id, so it's probably in TickTick's Trash)
 - [ ] Scoring table for A/B/C with one recommendation
 
 **Owner checklist (Josh):**

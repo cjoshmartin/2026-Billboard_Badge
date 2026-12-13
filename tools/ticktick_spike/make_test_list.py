@@ -57,6 +57,8 @@ def build_specs(today, tz):
     the_28th = today.replace(day=min(28, eom.day))
     next_monday = today + timedelta(days=(7 - today.weekday()) % 7)
     in_two = min(today + timedelta(days=2), eom)
+    next_month_3 = (eom + timedelta(days=1)).replace(day=3)
+    the_20th = today.replace(day=min(20, eom.day))
     far = far_zone(tz, today)
     z = ZoneInfo(tz)
 
@@ -92,6 +94,11 @@ def build_specs(today, tz):
         # Not in the plan's table: TickTick also has real subtasks (tasks with parentId),
         # besides checklist items. How they come back decides whether D-25 covers them.
         (15, "child task of 9", allday(tomorrow), "dated" if tomorrow <= eom else None, tomorrow, None, {}),
+        # Q-8: starts this month, due next month. /task/filter returns it only if it
+        # filters on startDate; the calendar must not show it (due is next month).
+        (16, "start this month, due next month",
+         dict(allday(next_month_3), startDate=td.to_tt(td.local_midnight(the_20th, tz))),
+         None, next_month_3, None, {}),
     ]
     out = []
     for n, name, dates, expect, due, hhmm, extra in specs:
@@ -175,6 +182,33 @@ def create(args):
     print("record: %s" % RECORD)
 
 
+def add_missing(args):
+    """Create spec tasks that aren't in the record yet (e.g. a test added later)."""
+    env = c.load_env()
+    bearer = c.token(env)
+    record = c.read_json(RECORD)
+    if not record:
+        sys.exit("no record: run without --add-missing first")
+    pid = record["project_id"]
+    have = {t["n"] for t in record["tasks"]}
+    from datetime import date
+    for s in build_specs(date.fromisoformat(record["today"]), record["tz"]):
+        if s["n"] in have or s["inbox"] or s["complete"] or s.get("parent_n"):
+            continue
+        body = dict(s["body"], projectId=pid)
+        r = c.api("POST", "/open/v1/task", bearer, body=body, spike_project_id=pid)
+        record["calls"].append(r.summary())
+        if r.status != 200:
+            print("task %d: HTTP %s" % (s["n"], r.status), file=sys.stderr)
+            continue
+        made = r.json()
+        entry = {k: v for k, v in s.items() if k != "body"}
+        entry.update(id=made.get("id"), project_id=made.get("projectId"), sent=body, created=made)
+        record["tasks"].append(entry)
+        c.write_json(RECORD, record)
+        print("  made %2d %s" % (s["n"], s["title"]))
+
+
 def delete(args):
     env = c.load_env()
     bearer = c.token(env)
@@ -203,8 +237,9 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-inbox", action="store_true", help="skip task 13 even if Josh said yes")
     ap.add_argument("--delete", action="store_true")
+    ap.add_argument("--add-missing", action="store_true", help="create tests added since the list was made")
     args = ap.parse_args()
-    (delete if args.delete else create)(args)
+    (delete if args.delete else add_missing if args.add_missing else create)(args)
 
 
 if __name__ == "__main__":

@@ -90,6 +90,7 @@ def serve_once(port, handler_factory, minutes):
     state = {"done": False, "result": None}
     srv = ThreadingHTTPServer(("0.0.0.0", port), handler_factory(state))
     srv.timeout = 1
+    srv.daemon_threads = False  # finish replies before exit (avoids a stderr lock crash at shutdown)
     deadline = time.monotonic() + minutes * 60
     try:
         while not state["done"] and time.monotonic() < deadline:
