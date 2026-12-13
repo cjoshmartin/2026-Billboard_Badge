@@ -3,7 +3,7 @@
 
     python tools/check_dock.py --case A.stl --dock B.stl --face-z -10.5 --tongue-dir 1 \
         --gap-at 10 --gap-at 20 --gap 0.20 --snug-at 37.5 --snug 0.05 \
-        [--with-case reference/usb_plug.stl] [--sweep 30]
+        [--with-case reference/usb_plug.stl] [--sweep 30] [--touch-band 86:104 --touch-band -104:-86 --relief 0.5]
 
 Both STLs are in their docked positions, in the same frame. The case slides along Y: down (-Y)
 onto the dock, up (+Y) to come off. The two parts meet on the plane Z = --face-z; the dock's
@@ -15,7 +15,9 @@ Checks (Sleeper Agent's names, case plan §2.3):
   dock_tongue_snug      at each --snug-at Y (the snug zone at the stop), the gap is still > 0 (>= --min-gap)
   dock_tongue_snug_max  ... and no wider than --snug + --gap-tol (as tight as designed)
   with_case             each --with-case mesh (USB plug, folded leg, feet), moved with the case, misses the dock
-  sweep                 lifting the case 0..--sweep mm in 1 mm steps: still contact only, with_case still clear
+  sweep                 lifting the case 0..--sweep mm in --sweep-step steps (default 1 mm): still contact only, with_case still clear
+  touch_only_in_bands   with --touch-band X0:X1 (repeatable): outside those X bands the dock stays at least
+                        --relief mm off the case (the case moved --relief toward the dock still misses it)
 Exit code 0 = every check passes.
 """
 from __future__ import annotations
@@ -24,6 +26,7 @@ import argparse
 import pathlib
 import sys
 
+import manifold3d as m3d
 import numpy as np
 import shapely
 from shapely.geometry import box as sbox
@@ -74,6 +77,9 @@ def main() -> int:
     ap.add_argument("--with-case", type=pathlib.Path, action="append", default=[])
     ap.add_argument("--sweep", type=float, default=0.0, help="lift distance to sweep, mm (0 = no sweep)")
     ap.add_argument("--tol", type=float, default=0.05, help="allowed overlap, mm^3")
+    ap.add_argument("--touch-band", action="append", default=[], help="X0:X1 where the parts may touch; repeatable")
+    ap.add_argument("--relief", type=float, default=0.5, help="clearance outside the touch bands, mm")
+    ap.add_argument("--sweep-step", type=float, default=1.0, help="lift step for --sweep, mm")
     args = ap.parse_args()
 
     rep = Report(f"check_dock {args.case.name} + {args.dock.name}")
@@ -94,6 +100,17 @@ def main() -> int:
         rep.line(g is not None and g <= args.snug + args.gap_tol, f"dock_tongue_snug_max at Y {y:g}",
                  f"{'no tongue' if g is None else f'{g:.3f} mm'} (want <= {args.snug + args.gap_tol:g})")
 
+    if args.touch_band:
+        bands = [tuple(float(v) for v in b.split(":")) for b in args.touch_band]
+        lo, hi = dock_m.bounds
+        outside = dock
+        for x0, x1 in bands:
+            cut = m3d.Manifold.cube([x1 - x0, hi[1] - lo[1] + 20, hi[2] - lo[2] + 20]).translate([x0, lo[1] - 10, lo[2] - 10])
+            outside = outside - cut
+        v = overlap_volume(case.translate([0, 0, -args.tongue_dir * args.relief]), outside)
+        rep.line(v <= args.tol, "touch_only_in_bands",
+                 f"outside X {', '.join(args.touch_band)}: case moved {args.relief:g} mm toward the dock overlaps {v:.3f} mm^3")
+
     extras = [(p.stem, to_manifold(load(p), p.name)) for p in args.with_case]
     for name, m in extras:
         v = overlap_volume(m, dock)
@@ -101,7 +118,7 @@ def main() -> int:
 
     if args.sweep > 0:
         worst, worst_at = 0.0, 0.0
-        for dy in np.arange(1.0, args.sweep + 1e-9, 1.0):
+        for dy in np.arange(args.sweep_step, args.sweep + 1e-9, args.sweep_step):
             for name, m in [("case", case)] + extras:
                 v = overlap_volume(m.translate([0, float(dy), 0]), dock)
                 if v > worst:

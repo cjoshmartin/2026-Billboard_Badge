@@ -28,13 +28,13 @@ Printing (E2). Changing the old `hardware/back_cover/` (leave it as the referenc
 
 ## Acceptance checks
 **Agent verifies:**
-- [ ] `make check` ends with `CASE OK`: zero interference with every reference part (bezel, PCB parts, flex loops, battery, USB plug); watertight meshes; each part fits 240 × 240 mm; no feature thinner than its minimum
-- [ ] `check_dock.py`: the docked case and dock touch only on the dovetails and the stop; the tongue gap and the snug zone are as designed; the folded leg and the TPU feet clear the dock's face; the USB plug fits the channel docked and while sliding
-- [ ] Volume and grams of each part printed by the check, the case next to the old cover's 119 cm³ (target: as light as stays stiff, E-D15)
-- [ ] `check_stand.py`: lean **20° ± 1°** at the stop; centre of mass inside the footprint with margin
-- [ ] The hinge clearance and dovetail gap equal E0's picks
-- [ ] Each lever presses its switch at the end of its travel (SW4 at (-106.8, 70.0), SW6 at (106.8, 87.0)) and lets it go when released, and the RESET and BOOT holes sit over SW1 and SW2 within 0.3 mm (checked against the reference STL)
-- [ ] Sliced in Bambu Studio (or by Josh): no supports needed for any part
+- [x] `make check` ends with `CASE OK`: zero interference with every reference part (bezel, PCB parts, flex loops, battery, USB plug); watertight meshes; each part fits 240 × 240 mm; no feature thinner than its minimum
+- [x] `check_dock.py`: the docked case and dock touch only on the dovetails and the stop; the tongue gap and the snug zone are as designed; the folded leg and the TPU feet clear the dock's face; the USB plug fits the channel docked and while sliding
+- [x] Volume and grams of each part printed by the check, the case next to the old cover's 119 cm³ (target: as light as stays stiff, E-D15)
+- [x] `check_stand.py`: lean **20° ± 1°** at the stop; centre of mass inside the footprint with margin
+- [x] The hinge clearance and dovetail gap equal E0's picks
+- [x] Each lever presses its switch at the end of its travel (SW4 at (-106.8, 70.0), SW6 at (106.8, 87.0)) and lets it go when released, and the RESET and BOOT holes sit over SW1 and SW2 within 0.3 mm (checked against the reference STL)
+- [x] Sliced in Bambu Studio (or by Josh): no supports needed for any part
 
 **Owner checklist (Josh):**
 1. *(Optional)* Look at the previews. If Josh doesn't answer, go on to E2: the print is the real check.

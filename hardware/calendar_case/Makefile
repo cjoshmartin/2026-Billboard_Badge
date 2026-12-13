@@ -1,6 +1,7 @@
 # Calendar case: build and check (case plan §3). Run from hardware/calendar_case/.
-#   make stl        coupon STLs (stl/)
-#   make 3mf        3mf/coupons.3mf: a Bambu Studio project for Josh's A1 (PLA, 0.20 mm, no supports)
+#   make stl        the case, wall dock and TPU feet (E1) and the coupons (E0), as printed (stl/)
+#   make 3mf        Bambu Studio projects for Josh's A1 (0.20 mm Standard, no supports): calendar_case,
+#                   wall_dock (Bambu PLA Basic), tpu_feet (Bambu TPU 95A HF), coupons
 #   make previews   PNGs (previews/)
 #   make check      every check; ends with CASE OK or a list of failures
 #   make all        all of the above
@@ -18,6 +19,20 @@ PRINTER      ?= A1
 HINGE_CLEARS := 0.25 0.30 0.35 0.40
 DT_GAPS      := 0.15 0.20 0.25
 LIBS         := hinge.scad dovetail.scad
+CASE_SRC     := calendar_case.scad badge.scad $(LIBS)
+DOCK_SRC     := wall_dock.scad $(CASE_SRC)
+FEET_SRC     := tpu_feet.scad $(CASE_SRC)
+CLEAN        := $(PY) tools/clean_mesh.py
+# OpenSCAD -> .off (keeps the mesh's topology) -> clean binary STL. $(1) = output .stl, the rest = scad args.
+render       = @mkdir -p $(dir $(1)) && $(SCAD) -o $(1:.stl=.off) $(2) && $(CLEAN) $(1:.stl=.off) $(1) && rm -f $(1:.stl=.off)
+
+E1_STLS      := stl/calendar_case.stl stl/wall_dock.stl stl/tpu_feet.stl
+E1_3MF       := 3mf/calendar_case.3mf 3mf/wall_dock.3mf 3mf/tpu_feet.3mf
+CASE_PARTS   := case body fixed leg leg_open leg_play levers levers_pressed
+E1_CHECK     := $(foreach p,$(CASE_PARTS),build/case_$(p).stl) build/case_nolabels.stl \
+                build/dock_docked.stl build/dock_nolabels.stl build/feet_in_place.stl build/usb_cable.stl \
+                build/keepout/battery_keepout.stl build/keepout/lead_keepout.stl build/bad_rib.stl build/open_band.stl \
+                build/case_info.json build/stand_estimate.json build/hinge_case_fixed.stl build/hinge_case_leg.stl
 
 COUPON_STLS  := stl/coupons.stl \
                 $(foreach c,$(HINGE_CLEARS),stl/coupon_hinge_$(c).stl) \
@@ -27,7 +42,11 @@ CHECK_STLS   := build/coupons_nolabels.stl build/trivial.stl build/fit_overlap.s
                 $(foreach c,$(HINGE_CLEARS) fused,build/hinge_back_$(c).stl build/hinge_leg_$(c).stl) \
                 $(foreach g,$(DT_GAPS) nogap,build/dt_case_$(g).stl) build/dt_dock.stl
 PREVIEWS     := previews/coupons.png previews/hinge_open.png previews/hinge_section.png \
-                previews/dovetail_section.png previews/reference_overlay.png
+                previews/dovetail_section.png previews/reference_overlay.png \
+                $(foreach v,$(E1_VIEWS),previews/$(v).png)
+FLAT_VIEWS   := docked_section lever_section   # 2-D cuts: preview mode keeps their colours
+E1_VIEWS     := case_back case_cover case_front case_inside leg_open stand docked_side docked_section docked \
+                dock_face dock_wall lever_section
 
 .PHONY: all stl 3mf previews check reference clean openscad-version
 all: stl 3mf previews check
@@ -38,12 +57,61 @@ openscad-version:
 	  echo "Need OpenSCAD $(OPENSCAD_MIN) or newer (found '$$v'): brew install --cask openscad@snapshot"; exit 1; \
 	else echo "OpenSCAD $$v"; fi
 
-stl: openscad-version $(COUPON_STLS)
-3mf: 3mf/coupons.3mf
+stl: openscad-version $(E1_STLS) $(COUPON_STLS)
+3mf: $(E1_3MF) 3mf/coupons.3mf
 previews: openscad-version $(PREVIEWS)
 
-check: openscad-version stl/coupons.stl $(CHECK_STLS)
+check: openscad-version stl/coupons.stl $(CHECK_STLS) $(E1_STLS) $(E1_CHECK)
 	$(PY) tools/run_checks.py
+
+# ---- E1: the case, the wall dock and the TPU feet ----
+stl/calendar_case.stl: $(CASE_SRC) tools/clean_mesh.py
+	$(call render,$@,-D 'case_part="print"' calendar_case.scad)
+stl/wall_dock.stl: $(DOCK_SRC) tools/clean_mesh.py
+	$(call render,$@,-D 'dock_part="print"' wall_dock.scad)
+stl/tpu_feet.stl: $(FEET_SRC) tools/clean_mesh.py
+	$(call render,$@,-D 'feet_part="print"' tpu_feet.scad)
+3mf/calendar_case.3mf: stl/calendar_case.stl tools/slice_bambu.py
+	@mkdir -p $(@D)
+	$(PY) tools/slice_bambu.py --printer $(PRINTER) --project $@ $<
+3mf/wall_dock.3mf: stl/wall_dock.stl tools/slice_bambu.py
+	@mkdir -p $(@D)
+	$(PY) tools/slice_bambu.py --printer $(PRINTER) --project $@ $<
+3mf/tpu_feet.3mf: stl/tpu_feet.stl tools/slice_bambu.py
+	@mkdir -p $(@D)
+	$(PY) tools/slice_bambu.py --printer $(PRINTER) --filament "Bambu TPU 95A HF @BBL $(PRINTER)" --project $@ $<
+
+# check inputs, in the badge frame
+build/case_%.stl: $(CASE_SRC) tools/clean_mesh.py
+	$(call render,$@,-D 'case_part="$*"' calendar_case.scad)
+build/case_nolabels.stl: $(CASE_SRC) tools/clean_mesh.py
+	$(call render,$@,-D 'case_part="print"' -D labels=false calendar_case.scad)
+build/dock_docked.stl: $(DOCK_SRC) tools/clean_mesh.py
+	$(call render,$@,-D 'dock_part="docked"' wall_dock.scad)
+build/dock_nolabels.stl: $(DOCK_SRC) tools/clean_mesh.py
+	$(call render,$@,-D 'dock_part="print"' -D labels=false wall_dock.scad)
+build/feet_in_place.stl: $(FEET_SRC) tools/clean_mesh.py
+	$(call render,$@,-D 'feet_part="in_place"' tpu_feet.scad)
+build/usb_cable.stl: tools/fixtures/usb_cable.scad $(DOCK_SRC) reference/usb_plug.stl tools/clean_mesh.py
+	$(call render,$@,tools/fixtures/usb_cable.scad)
+build/keepout/%_keepout.stl: tools/fixtures/keepout.scad reference/battery_505060.stl reference/battery_lead.stl tools/clean_mesh.py
+	$(call render,$@,-D 'which="$*"' tools/fixtures/keepout.scad)
+build/open_band.stl: tools/fixtures/open_band.scad $(CASE_SRC) tools/clean_mesh.py
+	$(call render,$@,tools/fixtures/open_band.scad)
+build/bad_rib.stl: tools/fixtures/keepout.scad
+	@mkdir -p $(@D)
+	$(SCAD_STL) -o $@ -D 'which="bad_rib"' $<
+build/info.echo: $(DOCK_SRC)
+	@mkdir -p $(@D)
+	$(OPENSCAD) --backend=manifold -o $@ -D 'dock_part="none"' wall_dock.scad 2>/dev/null
+build/case_info.json: build/info.echo tools/case_info.py
+	$(PY) tools/case_info.py $< $@
+build/stand_estimate.json: build/case_info.json build/case_case.stl tools/stand_json.py
+	$(PY) tools/stand_json.py --info build/case_info.json --case build/case_case.stl --out-dir build
+# the case and its leg moved into hinge.scad's frame (axis on y 0, z hinge_r) for check_hinge.py
+build/hinge_case_%.stl: build/case_%.stl build/case_info.json
+	$(PY) -c "import json,trimesh; c=json.load(open('build/case_info.json'))['case']; m=trimesh.load('$<'); \
+	m.apply_translation([0,-c['hinge_y'],-c['Z_OUT']]); m.export('$@')"
 
 # ---- coupons ----
 stl/coupons.stl: coupons.scad $(LIBS)
@@ -102,6 +170,22 @@ VIEW_ARGS_hinge_open        := --camera=0,0,0,70,0,120,0 --viewall --autocenter
 VIEW_ARGS_hinge_section     := --camera=0,0,0,0,0,0,0 --viewall --autocenter --projection=ortho
 VIEW_ARGS_dovetail_section  := --camera=0,0,0,0,0,0,0 --viewall --autocenter --projection=ortho
 VIEW_ARGS_reference_overlay := --camera=0,0,0,215,0,200,0 --viewall --autocenter
+VIEW_ARGS_case_back       := --camera=0,0,0,213,0,200,0 --viewall --autocenter
+VIEW_ARGS_case_cover      := --camera=0,0,0,0,180,0,0 --viewall --autocenter --projection=ortho
+VIEW_ARGS_case_front      := --camera=0,0,0,35,0,20,0 --viewall --autocenter
+VIEW_ARGS_case_inside     := --camera=0,0,0,0,0,0,0 --viewall --autocenter --projection=ortho
+VIEW_ARGS_leg_open        := --camera=0,0,0,90,0,90,0 --viewall --autocenter --projection=ortho
+VIEW_ARGS_stand           := --camera=0,0,0,65,0,150,0 --viewall --autocenter
+VIEW_ARGS_docked_side     := --camera=0,0,0,0,90,0,0 --viewall --autocenter --projection=ortho
+VIEW_ARGS_docked_section  := --camera=0,0,0,0,0,0,0 --viewall --autocenter --projection=ortho
+VIEW_ARGS_docked          := --camera=0,0,0,213,0,160,0 --viewall --autocenter
+VIEW_ARGS_dock_face       := --camera=0,0,0,40,0,20,0 --viewall --autocenter
+VIEW_ARGS_dock_wall       := --camera=0,0,0,0,180,0,0 --viewall --autocenter --projection=ortho
+VIEW_ARGS_lever_section   := --camera=0,0,0,0,0,0,0 --viewall --autocenter --projection=ortho
+$(foreach v,$(E1_VIEWS),previews/$(v).png): previews/%.png: tools/case_previews.scad $(DOCK_SRC) tpu_feet.scad build/usb_cable.stl
+	@mkdir -p $(@D)
+	$(SCAD) -o $@ $(if $(filter $*,$(FLAT_VIEWS)),,--render) --imgsize=1600,1000 --colorscheme=Tomorrow $(VIEW_ARGS_$*) \
+	    -D 'view="$*"' tools/case_previews.scad
 previews/%.png: tools/previews.scad coupons.scad $(LIBS)
 	@mkdir -p $(@D)
 	$(SCAD) -o $@ --imgsize=1600,1000 --colorscheme=Tomorrow $(VIEW_ARGS_$*) -D 'view="$*"' tools/previews.scad
