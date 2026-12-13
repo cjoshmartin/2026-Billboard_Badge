@@ -1,0 +1,5 @@
+# Spike secrets and raw recordings: never commit (spike plan §6).
+.env
+*.env
+findings/raw/
+findings/token-response.json
