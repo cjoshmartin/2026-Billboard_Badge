@@ -15,7 +15,7 @@ import pytest
 
 from cal import config, contracts as C, log
 
-# Saturday 12 Dec 2026, 07:00 in Asia/Manila (UTC+8) = 2026-12-11 23:00 UTC
+# Saturday 12 Dec 2026, 07:00 in Australia/Perth (UTC+8) = 2026-12-11 23:00 UTC
 T0 = 1797116400 - 86400  # 2026-12-11 23:00:00 UTC
 
 
@@ -183,7 +183,7 @@ def env(monkeypatch, tmp_path):
     cal.BOOT.update(wake="timer", reset_cause=4, setup_requested=False, leds=False)
 
     cfg = config.default_config()
-    cfg.update(tz_name="Asia/Manila", tz_posix="PST-8", task_source="demo")  # T1: the default is ticktick now
+    cfg.update(tz_name="Australia/Perth", tz_posix="AWST-8", task_source="demo")  # T1: the default is ticktick now
     fs[C.CONFIG_PATH] = json.dumps(cfg)
     fs[C.SECRETS_PATH] = json.dumps({"v": 1, "wifi": [{"ssid": "Home", "psk": "pw123456"}],
                                      "ap_password": "12345678", "ticktick": {}})
@@ -293,9 +293,9 @@ def test_first_wake_draws_and_sleeps_to_next_wake_time(env):
     assert u[2] == "full"
     doc = json.loads(env.fs[C.TASKS_PATH])
     assert C.tasks_errors(doc) == [] and doc["fetched_at"] == T0
-    # 07:00 Manila -> next is 12:00 Manila
+    # 07:00 Perth -> next is 12:00 Perth
     (t,) = env.power.slept
-    assert clock.hhmm(t, "PST-8") == "12:00"
+    assert clock.hhmm(t, "AWST-8") == "12:00"
     assert env.power.flashes == []  # timer wake: dark
     st = json.loads(env.fs[env.main.STATE_PATH])
     assert st["changed_at"] == T0 and st["day"] == "2026-12-12"
@@ -427,10 +427,10 @@ def test_test_schedule(env):
 
 def test_tz_posix_rewritten_from_tz_name(env):
     cfg = json.loads(env.fs[C.CONFIG_PATH])
-    cfg.update(tz_name="Asia/Manila", tz_posix="EST5EDT,M3.2.0,M11.1.0")
+    cfg.update(tz_name="Australia/Perth", tz_posix="EST5EDT,M3.2.0,M11.1.0")
     env.fs[C.CONFIG_PATH] = json.dumps(cfg)
     env.wake("timer")
-    assert json.loads(env.fs[C.CONFIG_PATH])["tz_posix"] == "PST-8"
+    assert json.loads(env.fs[C.CONFIG_PATH])["tz_posix"] == "AWST-8"
 
 
 def test_corrupt_files_fall_back(env, monkeypatch):

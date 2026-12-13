@@ -31,8 +31,8 @@ def timed_get(host, path):
     return status, body
 
 
-def local_manila(epoch):
-    t = time.gmtime(epoch + 8 * 3600)  # Asia/Manila, no DST
+def local_perth(epoch):
+    t = time.gmtime(epoch + 8 * 3600)  # Australia/Perth, no DST
     return (t.tm_year, t.tm_mon, t.tm_mday, t.tm_hour, t.tm_min, t.tm_wday)
 
 
@@ -57,7 +57,7 @@ def main():
         cfg = {"city": p["city"], "lat": p["lat"], "lon": p["lon"], "city_source": src, "temp_unit": unit}
         doc = W.fetch(cfg, now, timed_get)
         print("weather.json (%s): %s" % (unit, json.dumps(doc)))
-        print("box (%s): %s" % (unit, W.box_line(W.box(doc, cfg, now, local_manila))))
+        print("box (%s): %s" % (unit, W.box_line(W.box(doc, cfg, now, local_perth))))
     print("calls:")
     for host, path, status, size, ms in CALLS:
         print("  %-30s %-14s HTTP %d  %5d B  %4d ms" % (host, path, status, size, ms))

@@ -32,12 +32,12 @@ The console takes **one** redirect URL per app. We use the Mac's address on the 
 2. Tap **New App** (top right). Name: `Badge Calendar (dev)`. Leave the rest empty. Tap **Add**.
 3. On the new app's row, tap **Edit**.
 4. In **OAuth redirect URL**, type exactly:
-   `http://192.168.254.109:8765/cb`
+   `http://<mac-lan-ip>:8765/cb`
    Tap **Save** (the button says *Back* until you type something).
    *If it shows an error:* copy the error text, then enter `http://localhost:8765/cb` instead and tap **Save**.
 5. Leave that page open. It shows the **Client ID** and **Client Secret**, each with a **Copy** button.
 6. *Optional, 1 minute:* in the TickTick web app (ticktick.com/webapp), tap your avatar → **Settings** → **Account** → **API Token**, create a token and copy it. Note anything the page says about expiry or access. This lets the spike test a simpler sign-in with no app at all.
-7. On your phone, **on the home Wi-Fi**, open the link Claude sends you (it starts with `http://192.168.254.109:8765/k/`). Paste the Client ID and Client Secret, pick the redirect URL you saved, and add any error text from step 4. Paste the optional token from step 6 if you made one. Tap **Save**. The page says *Saved*.
+7. On your phone, **on the home Wi-Fi**, open the link Claude sends you (it starts with `http://<mac-lan-ip>:8765/k/`). Paste the Client ID and Client Secret, pick the redirect URL you saved, and add any error text from step 4. Paste the optional token from step 6 if you made one. Tap **Save**. The page says *Saved*.
 
 Please don't paste the secret or a token into the chat.
 

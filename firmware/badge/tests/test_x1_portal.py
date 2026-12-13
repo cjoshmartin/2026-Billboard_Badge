@@ -9,7 +9,7 @@ from cal.portal import http, netlist, pages
 from cal import portal
 from test_w1_portal import SCAN, Clock, code, location, req
 
-SAVED_IP = {"city": "Manila", "unit": "F", "hint": "Found automatically. Type another city to change it.",
+SAVED_IP = {"city": "Perth", "unit": "F", "hint": "Found automatically. Type another city to change it.",
             "bad": False}
 
 
@@ -53,7 +53,7 @@ def test_network_page_has_city_and_units_blank_by_default():
 
 def test_network_page_shows_the_saved_city_and_unit():
     _, body = req(make(prefs=dict(SAVED_IP, unit="C")), "GET", "/", query="other=1")
-    assert 'name="city" value="Manila"' in body and "Found automatically" in body
+    assert 'name="city" value="Perth"' in body and "Found automatically" in body
     assert 'name="unit" value="C" checked' in body
 
 
@@ -73,7 +73,7 @@ def test_city_is_escaped():
 
 def test_typed_city_and_celsius_save_with_the_wifi():
     s = make()
-    head, _ = req(s, "POST", "/connect", b"ssid=Martin-Home&psk=right-password&tz=Asia%2FManila"
+    head, _ = req(s, "POST", "/connect", b"ssid=Martin-Home&psk=right-password&tz=Australia%2FPerth"
                                          b"&city=Paris%2C+Texas&unit=C")
     assert code(head) == 303 and s.state == "connected"
     assert s.calls == [("join", "Martin-Home"), ("save", "Martin-Home"), ("wx", "Paris, Texas", "C")]
@@ -94,12 +94,12 @@ def test_blank_city_means_automatic():
 
 def test_unchanged_city_keeps_the_ip_guess():
     cfg = config.default_config()
-    cfg.update(city="Manila", lat=14.6, lon=121.0, city_source="ip")
+    cfg.update(city="Perth", lat=-32.0, lon=115.9, city_source="ip")
     s = make(cfg=cfg, prefs=W.setup_prefs(cfg))
-    req(s, "POST", "/connect", b"ssid=Martin-Home&psk=right-password&city=Manila&unit=F")
-    assert (cfg["city_source"], cfg["lat"]) == ("ip", 14.6)
+    req(s, "POST", "/connect", b"ssid=Martin-Home&psk=right-password&city=Perth&unit=F")
+    assert (cfg["city_source"], cfg["lat"]) == ("ip", -32.0)
     _, body = req(s, "GET", "/")
-    assert "Weather for Manila, in &deg;F." in body
+    assert "Weather for Perth, in &deg;F." in body
 
 
 def test_wifi_failure_saves_no_weather_and_keeps_the_entry():

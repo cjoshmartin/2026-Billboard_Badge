@@ -213,7 +213,7 @@ CONFIG_DEFAULTS = {
     "low_battery_pct": 10,  # D-31
     "task_source": "demo",  # "ticktick" once T1 lands (D-38)
     # C-8 (X1, D-43/D-44): where the weather is for, and its unit
-    "city": None,  # "Manila": the IP guess or what Josh typed; None = not known yet
+    "city": None,  # "Perth": the IP guess or what Josh typed; None = not known yet
     "lat": None,  # degrees, None until the city is looked up
     "lon": None,
     "city_source": None,  # "ip" (guessed from the public IP) or "typed" (setup page; never overwritten)
@@ -426,7 +426,7 @@ TEMP_RANGE = (-150, 150)  # whole degrees, either unit
 
 
 def weather_errors(doc):
-    """Every way `doc` breaks C-8: {"v":1, "fetched_at": epoch, "city": "Manila",
+    """Every way `doc` breaks C-8: {"v":1, "fetched_at": epoch, "city": "Perth",
     "unit": "F", "now": 88, "code": 2, "high": 91, "low": 79}. Temperatures are
     whole degrees in `unit`; code is the WMO weather code (Open-Meteo)."""
     if not isinstance(doc, dict):

@@ -2,7 +2,7 @@
 
 It fills R3's reserved space, month.WEATHER_BOX (x 416..934, y 584..647):
 
-    [icon]  86°   Manila            H 93°
+    [icon]  86°   Perth             H 93°
                   at 6:00 PM        L 79°
 
 Black only (no grey on this panel). A value we don't have (data older than a
