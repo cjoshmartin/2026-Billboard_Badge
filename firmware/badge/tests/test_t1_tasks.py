@@ -11,10 +11,10 @@ from cal import tasks, tz
 
 FX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "ticktick")
 TODAY = (2026, 12, 13, 12, 0, 6)  # T0's expected.json: 13 Dec 2026 ...
-CHICAGO = tz.posix_for("America/Chicago")  # ... with America/Chicago as the badge's zone
+MATAMOROS = tz.posix_for("America/Matamoros")  # ... with America/Matamoros as the badge's zone
 NEW_YORK = tz.posix_for("America/New_York")
-MANILA = tz.posix_for("Asia/Manila")
-ZONES = tasks.zone_rules(tz.posix_for, CHICAGO)
+PERTH = tz.posix_for("Australia/Perth")
+ZONES = tasks.zone_rules(tz.posix_for, MATAMOROS)
 
 
 def load(name):
@@ -39,7 +39,7 @@ def raw_of(name):
     return out
 
 
-def convert(raw, today=TODAY, rule=CHICAGO, projs=None):
+def convert(raw, today=TODAY, rule=MATAMOROS, projs=None):
     names, ranks = tasks.lists(projects() if projs is None else projs)
     return tasks.convert(raw, names, ranks, today, rule, tasks.zone_rules(tz.posix_for, rule))
 
@@ -61,7 +61,7 @@ MISSES = {
 def test_fixture_tz_and_today_are_what_expected_json_assumes():
     for name in MISSES:
         doc = load(name)
-        assert doc["tz"] == "America/Chicago" and doc["today"] == "2026-12-13"
+        assert doc["tz"] == "America/Matamoros" and doc["today"] == "2026-12-13"
 
 
 @pytest.mark.parametrize("name", ["project-data", "filter-all"])
@@ -90,7 +90,7 @@ def test_subtask_goes_into_its_parent_after_checklist_items():
 
 def task(**kw):
     t = {"id": kw.pop("id", "t1"), "title": "T", "projectId": "p1", "status": 0, "kind": "TEXT",
-         "priority": 0, "isAllDay": False, "timeZone": "America/Chicago", "sortOrder": 0}
+         "priority": 0, "isAllDay": False, "timeZone": "America/Matamoros", "sortOrder": 0}
     t.update(kw)
     return t
 
@@ -123,19 +123,19 @@ def test_all_day_tokyo_task_seen_from_new_york_keeps_its_date():
     assert tasks.local_due(t, NEW_YORK) == ("2026-12-13", None)  # the badge's zone would be wrong
 
 
-def test_all_day_chicago_and_manila_tasks_on_a_manila_badge():
-    # Josh: profile America/Chicago, badge Asia/Manila, tasks in both zones
-    zr = tasks.zone_rules(tz.posix_for, MANILA)
-    chi = task(dueDate="2026-12-20T06:00:00.000+0000", isAllDay=True, timeZone="America/Chicago")
-    mnl = task(dueDate="2026-12-19T16:00:00.000+0000", isAllDay=True, timeZone="Asia/Manila")
-    assert tasks.local_due(chi, MANILA, zr) == ("2026-12-20", None)
-    assert tasks.local_due(mnl, MANILA, zr) == ("2026-12-20", None)
+def test_all_day_tasks_in_two_zones_on_a_badge_in_one_of_them():
+    # a profile in America/Matamoros, the badge in Australia/Perth, tasks in both zones
+    zr = tasks.zone_rules(tz.posix_for, PERTH)
+    prof = task(dueDate="2026-12-20T06:00:00.000+0000", isAllDay=True, timeZone="America/Matamoros")
+    here = task(dueDate="2026-12-19T16:00:00.000+0000", isAllDay=True, timeZone="Australia/Perth")
+    assert tasks.local_due(prof, PERTH, zr) == ("2026-12-20", None)
+    assert tasks.local_due(here, PERTH, zr) == ("2026-12-20", None)
 
 
 def test_timed_task_uses_the_badge_zone():
     t = task(dueDate="2026-12-14T00:00:00.000+0000", timeZone="Asia/Tokyo")  # 9:00 Tokyo (S14)
-    assert tasks.local_due(t, CHICAGO, ZONES) == ("2026-12-13", "18:00")
-    assert tasks.local_due(t, MANILA, ZONES) == ("2026-12-14", "08:00")
+    assert tasks.local_due(t, MATAMOROS, ZONES) == ("2026-12-13", "18:00")
+    assert tasks.local_due(t, PERTH, ZONES) == ("2026-12-14", "08:00")
 
 
 def test_timed_last_day_of_month_2330_shows_and_0030_on_the_1st_does_not():
@@ -159,12 +159,12 @@ def test_february_in_a_leap_year():
 
 def test_start_date_is_used_when_there_is_no_due_date():
     t = task(startDate="2026-12-20T06:00:00.000+0000", isAllDay=True)
-    assert tasks.local_due(t, CHICAGO, ZONES) == ("2026-12-20", None)
+    assert tasks.local_due(t, MATAMOROS, ZONES) == ("2026-12-20", None)
 
 
 def test_unknown_zone_falls_back_to_the_badge_zone():
     t = task(dueDate="2026-12-20T06:00:00.000+0000", isAllDay=True, timeZone="Mars/Olympus_Mons")
-    assert tasks.local_due(t, CHICAGO, ZONES) == ("2026-12-20", None)
+    assert tasks.local_due(t, MATAMOROS, ZONES) == ("2026-12-20", None)
 
 
 # ---------------------------------------------------------------- what shows
@@ -239,7 +239,7 @@ def test_odd_values_are_made_safe():
         "junk",
     ]
     names, ranks = tasks.lists(projects())
-    out, counts = tasks.convert_counts(raw, names, ranks, TODAY, CHICAGO, ZONES)
+    out, counts = tasks.convert_counts(raw, names, ranks, TODAY, MATAMOROS, ZONES)
     assert out == [{"id": "p", "title": tasks.UNTITLED, "due": "2026-12-15", "time": None, "priority": 0,
                     "list": "", "items": ["ok"]}]
     assert counts["skipped"] == 3
@@ -251,7 +251,7 @@ def test_cap_200_keeps_the_first_in_order():
     raw += [task(id="d%03d" % i, dueDate="2026-12-%02dT06:00:00+0000" % (1 + i % 28), isAllDay=True)
             for i in range(100)]
     names, ranks = tasks.lists(projects())
-    out, counts = tasks.convert_counts(raw, names, ranks, TODAY, CHICAGO, ZONES)
+    out, counts = tasks.convert_counts(raw, names, ranks, TODAY, MATAMOROS, ZONES)
     assert len(out) == C.TASKS_MAX and counts["cut"] == 50
     assert sum(1 for t in out if t["due"]) == 100  # dated first, ANYTIME cut
     tasks.make_doc(out, 1797155465)

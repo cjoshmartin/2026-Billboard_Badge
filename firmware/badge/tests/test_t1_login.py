@@ -40,7 +40,7 @@ def test_saved_token_reads_the_env(monkeypatch):
 def test_terminal_qr_decodes():
     zxingcpp = pytest.importorskip("zxingcpp")
     Image = pytest.importorskip("PIL.Image")
-    url = "http://192.168.254.109:8765/"
+    url = "http://192.168.1.50:8765/"
     for light in (False, True):
         lines = tl.terminal_qr(url, light).split("\n")
         w, h = len(lines[0]), len(lines) * 2

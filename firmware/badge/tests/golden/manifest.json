@@ -69,19 +69,19 @@
  },
  "x1-icon-cloud": {
   "call": "calendar_weather",
-  "hash": "03a0d79162f0fe02"
+  "hash": "6b042c435103af41"
  },
  "x1-icon-fog": {
   "call": "calendar_weather",
-  "hash": "1bc1e02fb7c01600"
+  "hash": "f7e9d833409eef5b"
  },
  "x1-icon-rain": {
   "call": "calendar_weather",
-  "hash": "d2ef03054aa781bf"
+  "hash": "c31c2a37a1abec36"
  },
  "x1-weather": {
   "call": "calendar_weather",
-  "hash": "20c3e49c0c00afb7"
+  "hash": "372fc6d253136331"
  },
  "x1-weather-6-rows": {
   "call": "calendar_weather",
@@ -97,10 +97,10 @@
  },
  "x1-weather-stale": {
   "call": "calendar_weather",
-  "hash": "47de87e21738d60e"
+  "hash": "43a2705603465902"
  },
  "x1-weather-yesterday": {
   "call": "calendar_weather",
-  "hash": "430f42d22e46c532"
+  "hash": "b2496795f9654e95"
  }
 }

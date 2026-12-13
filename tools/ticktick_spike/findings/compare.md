@@ -1,6 +1,6 @@
 # Endpoint comparison (Q-3, Q-4, Q-5)
 
-Run 2026-12-13T09:51:05+00:00, user zone America/Chicago, today 2026-12-13. Test tasks by number (spike plan §5, phase 3).
+Run 2026-12-13T09:51:05+00:00, user zone America/Matamoros, today 2026-12-13. Test tasks by number (spike plan §5, phase 3).
 
 | Method | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | right |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -30,22 +30,22 @@ Rate-limit headers seen: none
 
 | # | sent dueDate | sent zone | returned dueDate | returned startDate | timeZone | isAllDay | local date (rule) |
 |---|---|---|---|---|---|---|---|
-| 1 | 2026-12-13T06:00:00+0000 | America/Chicago | 2026-12-13T06:00:00.000+0000 | 2026-12-13T06:00:00.000+0000 | America/Chicago | True | 2026-12-13  |
-| 2 | 2026-12-13T21:30:00+0000 | America/Chicago | 2026-12-13T21:30:00.000+0000 | 2026-12-13T21:30:00.000+0000 | America/Chicago | False | 2026-12-13 15:30 |
-| 3 | 2026-11-10T06:00:00+0000 | America/Chicago | 2026-11-10T06:00:00.000+0000 | 2026-11-10T06:00:00.000+0000 | America/Chicago | True | 2026-11-10  |
-| 4 | 2026-12-10T06:00:00+0000 | America/Chicago | 2026-12-10T06:00:00.000+0000 | 2026-12-10T06:00:00.000+0000 | America/Chicago | True | 2026-12-10  |
-| 5 | 2026-12-28T06:00:00+0000 | America/Chicago | 2026-12-28T06:00:00.000+0000 | 2026-12-28T06:00:00.000+0000 | America/Chicago | True | 2026-12-28  |
-| 6 | 2027-01-05T06:00:00+0000 | America/Chicago | 2027-01-05T06:00:00.000+0000 | 2027-01-05T06:00:00.000+0000 | America/Chicago | True | 2027-01-05  |
-| 7 |  |  |  |  | America/Chicago | False |   |
-| 8 | 2026-12-14T06:00:00+0000 | America/Chicago | 2026-12-14T06:00:00.000+0000 | 2026-12-14T06:00:00.000+0000 | America/Chicago | True | 2026-12-14  |
-| 9 | 2026-12-14T06:00:00+0000 | America/Chicago | 2026-12-14T06:00:00.000+0000 | 2026-12-14T06:00:00.000+0000 | America/Chicago | True | 2026-12-14  |
+| 1 | 2026-12-13T06:00:00+0000 | America/Matamoros | 2026-12-13T06:00:00.000+0000 | 2026-12-13T06:00:00.000+0000 | America/Matamoros | True | 2026-12-13  |
+| 2 | 2026-12-13T21:30:00+0000 | America/Matamoros | 2026-12-13T21:30:00.000+0000 | 2026-12-13T21:30:00.000+0000 | America/Matamoros | False | 2026-12-13 15:30 |
+| 3 | 2026-11-10T06:00:00+0000 | America/Matamoros | 2026-11-10T06:00:00.000+0000 | 2026-11-10T06:00:00.000+0000 | America/Matamoros | True | 2026-11-10  |
+| 4 | 2026-12-10T06:00:00+0000 | America/Matamoros | 2026-12-10T06:00:00.000+0000 | 2026-12-10T06:00:00.000+0000 | America/Matamoros | True | 2026-12-10  |
+| 5 | 2026-12-28T06:00:00+0000 | America/Matamoros | 2026-12-28T06:00:00.000+0000 | 2026-12-28T06:00:00.000+0000 | America/Matamoros | True | 2026-12-28  |
+| 6 | 2027-01-05T06:00:00+0000 | America/Matamoros | 2027-01-05T06:00:00.000+0000 | 2027-01-05T06:00:00.000+0000 | America/Matamoros | True | 2027-01-05  |
+| 7 |  |  |  |  | America/Matamoros | False |   |
+| 8 | 2026-12-14T06:00:00+0000 | America/Matamoros | 2026-12-14T06:00:00.000+0000 | 2026-12-14T06:00:00.000+0000 | America/Matamoros | True | 2026-12-14  |
+| 9 | 2026-12-14T06:00:00+0000 | America/Matamoros | 2026-12-14T06:00:00.000+0000 | 2026-12-14T06:00:00.000+0000 | America/Matamoros | True | 2026-12-14  |
 | 10 | 2026-12-13T15:00:00+0000 | Asia/Tokyo | 2026-12-13T15:00:00.000+0000 | 2026-12-13T15:00:00.000+0000 | Asia/Tokyo | True | 2026-12-14  |
-| 11 | 2026-12-15T06:00:00+0000 | America/Chicago | 2026-12-15T06:00:00.000+0000 | 2026-12-15T06:00:00.000+0000 | America/Chicago | True | 2026-12-15  |
-| 12 | 2026-12-13T06:00:00+0000 | America/Chicago | 2026-12-13T06:00:00.000+0000 | 2026-12-13T06:00:00.000+0000 | America/Chicago | True | 2026-12-13  |
-| 13 | 2026-12-14T06:00:00+0000 | America/Chicago | 2026-12-14T06:00:00.000+0000 | 2026-12-14T06:00:00.000+0000 | America/Chicago | True | 2026-12-14  |
+| 11 | 2026-12-15T06:00:00+0000 | America/Matamoros | 2026-12-15T06:00:00.000+0000 | 2026-12-15T06:00:00.000+0000 | America/Matamoros | True | 2026-12-15  |
+| 12 | 2026-12-13T06:00:00+0000 | America/Matamoros | 2026-12-13T06:00:00.000+0000 | 2026-12-13T06:00:00.000+0000 | America/Matamoros | True | 2026-12-13  |
+| 13 | 2026-12-14T06:00:00+0000 | America/Matamoros | 2026-12-14T06:00:00.000+0000 | 2026-12-14T06:00:00.000+0000 | America/Matamoros | True | 2026-12-14  |
 | 14 | 2026-12-14T00:00:00+0000 | Asia/Tokyo | 2026-12-14T00:00:00.000+0000 | 2026-12-14T00:00:00.000+0000 | Asia/Tokyo | False | 2026-12-13 18:00 |
-| 15 | 2026-12-14T06:00:00+0000 | America/Chicago | 2026-12-14T06:00:00.000+0000 | 2026-12-14T06:00:00.000+0000 | America/Chicago | True | 2026-12-14  |
-| 16 | 2027-01-03T06:00:00+0000 | America/Chicago | 2027-01-03T06:00:00.000+0000 | 2027-01-03T06:00:00.000+0000 | America/Chicago | True | 2027-01-03  |
+| 15 | 2026-12-14T06:00:00+0000 | America/Matamoros | 2026-12-14T06:00:00.000+0000 | 2026-12-14T06:00:00.000+0000 | America/Matamoros | True | 2026-12-14  |
+| 16 | 2027-01-03T06:00:00+0000 | America/Matamoros | 2027-01-03T06:00:00.000+0000 | 2027-01-03T06:00:00.000+0000 | America/Matamoros | True | 2027-01-03  |
 
 Task 9 items (Q-7): [{"title": "open item", "status": 0}, {"title": "ticked item", "status": 1}]
 Task 8 (Q-7): repeatFlag 'RRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO', repeatFrom None, dueDate 2026-12-14T06:00:00.000+0000
