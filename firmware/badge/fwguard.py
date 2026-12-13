@@ -265,6 +265,7 @@ def boot(reset=None, arm=None):
         st["phase"] = "trial"
         st["tries"] = 0
         write_json(STATE, st)
+        rmtree(NEW)  # only empty folders are left in it
         write_json(LAST, {"v": 1, "result": "installed", "ref": st.get("ref"), "commit": st.get("commit"),
                           "from": st.get("from")})
         _log("installed: restarting into it", ref=st.get("ref"), units=len(st["units"]))

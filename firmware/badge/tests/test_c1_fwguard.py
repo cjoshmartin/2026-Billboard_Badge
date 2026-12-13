@@ -93,6 +93,7 @@ def test_swap_then_trial_then_confirm(root):
     assert r.n == 1  # swapped, then a reset so the new boot.py runs
     assert live(root) == {**NEW, **RUNTIME}  # /cal/sub/b.mpy gone with the old /cal
     assert tree(root, "/upd/prev") == OLD
+    assert not os.path.exists(str(root) + "/upd/new")
     st = G.read_json(G.STATE)
     assert st["phase"] == "trial" and st["tries"] == 0 and st["fresh"] == ["/data/fonts"]
     assert G.read_json(G.LAST)["result"] == "installed"
