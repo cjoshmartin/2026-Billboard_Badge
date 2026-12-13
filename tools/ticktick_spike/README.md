@@ -5,7 +5,7 @@ Throwaway tools for [the spike](../../docs/spikes/ticktick-spike-plan.md). Findi
 ## Secrets
 
 * **One file:** `ticktick_spike.env` at the root of the **main checkout** (next to `dev_wifi.json`), chmod 600. It's git-ignored through the root `.gitignore` and the repo's `info/exclude`. Set `TICKTICK_SPIKE_ENV=/path` to use another file.
-* It holds `TICKTICK_CLIENT_ID`, `TICKTICK_CLIENT_SECRET`, `TICKTICK_REDIRECT_URI`, `TICKTICK_ACCESS_TOKEN`, `TICKTICK_REFRESH_TOKEN`, `TICKTICK_TOKEN_SAVED_AT` and the optional `TICKTICK_PERSONAL_TOKEN`.
+* It holds `TICKTICK_CLIENT_ID`, `TICKTICK_CLIENT_SECRET`, `TICKTICK_REDIRECT_URI`, the spike's read-write `TICKTICK_ACCESS_TOKEN` (+ `_TOKEN_SAVED_AT`), the optional `TICKTICK_PERSONAL_TOKEN`, and the **badge's read-only token** `TICKTICK_BADGE_ACCESS_TOKEN` (+ `_TOKEN_SAVED_AT`, `_EXPIRES_AT`). As of 2026-12-13 all three tokens are live (Josh chose to keep them).
 * The tools never print a secret. Tokens show as their first 4 characters and `…`.
 * Git-ignored in this folder: `findings/raw/` (raw responses, the test list record, Josh's phase 1 answers) and `findings/token-response.json` (masked anyway).
 * **Write fence:** `common.api()` refuses every write except to the spike's own `Calendar spike` list (D-39). The one exception is the optional Inbox test task, and only if Josh ticked yes.
@@ -16,11 +16,12 @@ Throwaway tools for [the spike](../../docs/spikes/ticktick-spike-plan.md). Findi
 |---|---|---|
 | `common.py` | all | env file, masking, HTTP, write fence |
 | `ttdates.py` | 3 | TickTick date strings, plan §4.3's "what shows" rule |
-| `oauth_local.py` | 1, 2 | `creds` (phone form or `--terminal`), `authorize`, `check`, `refresh`, `revoke`, `status` |
+| `oauth_local.py` | 1, 2 | `creds` (phone form or `--terminal`), `authorize [--scope tasks:read --badge]`, `check [--personal/--badge]`, `refresh`, `revoke`, `status` |
 | `make_test_list.py` | 3 | create / `--delete` the `Calendar spike` list with test tasks 1 to 15 |
-| `compare_endpoints.py` | 3 | the six methods; table → `findings/compare.md`; fixtures → `firmware/badge/tests/fixtures/ticktick/`; `errors` for Q-9 |
+| `compare_endpoints.py` | 3 | the six methods; table → `findings/compare.md`; fixtures → `firmware/badge/tests/fixtures/ticktick/`; `errors` for Q-9; `expected` rebuilds `expected.json` from the fixtures (D-46) |
 | `scrub.py` | 3 | anonymises anything outside the spike list before it's a fixture; refuses to write if original text remains |
-| `badge_tls.py` | 4 | `extract-ca` (done: `certs/`); the board part is written in phase 4 |
+| `badge_tls.py` | 4 | `extract-ca` (`certs/`); `board` puts the CAs and the badge token on the badge, runs `board_tls_check.py`, removes them |
+| `board_tls_check.py` | 4 | runs **on the badge**: Wi-Fi, NTP, then GET/POST over TLS with no check, each root, and the wrong root; prints timings and heap |
 | `certs/` | 4 | public root CA certificates (DER): USERTrust RSA, Sectigo R46, and ISRG X1 as the "wrong" root |
 
 ## Phase 1: Josh registers the app (about 10 minutes, phone is fine)
@@ -52,6 +53,21 @@ $PY tools/ticktick_spike/oauth_local.py check            # GET /open/v1/project,
 $PY tools/ticktick_spike/oauth_local.py refresh          # only if TickTick gave a refresh token
 $PY tools/ticktick_spike/oauth_local.py authorize --redirect http://localhost:8765/cb --no-exchange   # Q-2: unregistered URL; strict match?
 $PY tools/ticktick_spike/oauth_local.py check --personal # the optional personal token
+```
+
+## Renewing the badge's token (every 180 days, option A)
+
+```sh
+$PY tools/ticktick_spike/oauth_local.py authorize --scope tasks:read --badge   # Josh taps Allow on his phone (home Wi-Fi)
+```
+T1 replaces this with its own helper that also copies the token to the badge.
+
+## Phase 4: the badge (board lock)
+
+```sh
+$PY tools/badge.py --who t0 lock --minutes 20
+$PY tools/ticktick_spike/badge_tls.py board        # results -> findings/board-tls.json
+$PY tools/badge.py --who t0 reset && $PY tools/badge.py --who t0 unlock
 ```
 
 ## Phase 3: data (agent only)

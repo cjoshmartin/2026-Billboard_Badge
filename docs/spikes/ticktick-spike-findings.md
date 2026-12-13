@@ -1,6 +1,6 @@
 # Spike T0 findings: getting my to-dos out of TickTick
 
-*Started 2026-12-13 by Claude (T0 agent). Status: **Josh chose option A (2026-12-13). The badge's read-only token is made and checked. Phase 4: see below.** Plan: [`ticktick-spike-plan.md`](ticktick-spike-plan.md). Brief: [`../phases/T0-ticktick-spike.md`](../phases/T0-ticktick-spike.md).*
+*Started 2026-12-13 by Claude (T0 agent). Status: **Josh chose option A (2026-12-13). The badge's read-only token is made and checked. Phase 4 passed on the badge. Spike done.** Plan: [`ticktick-spike-plan.md`](ticktick-spike-plan.md). Brief: [`../phases/T0-ticktick-spike.md`](../phases/T0-ticktick-spike.md).*
 
 ## Progress
 
@@ -10,7 +10,7 @@
 | 1 · Register the app | **Done, 2026-12-13 09:43 UTC.** Josh registered `Badge Calendar (dev)` with redirect `http://192.168.254.109:8765/cb` (accepted, no error), sent the keys through the phone form, made a personal API token, and said yes to one Inbox test task |
 | 2 · OAuth from the Mac | **Done, 09:47 UTC.** Josh tapped Allow on his phone |
 | 3 · Data experiments | **Done, 09:48 to 10:00 UTC.** The list was created, compared and deleted; the rest of the account is unchanged |
-| 4 · The badge (TLS) | **Waiting:** the I1 agent holds the board lock and the badge is unplugged. Root CAs are extracted |
+| 4 · The badge (TLS) | **Done, 10:10 to 10:12 UTC**, with the badge's own read-only token. A verified fetch works and a wrong root is refused |
 | 5 · Write-up and recommendation | **Done.** Josh chose **A** and "subtasks indented under the parent" (plan D-45, D-46, §11 rows 21 and 22, C-3) |
 
 ## Phase 0: what the docs say
@@ -78,12 +78,36 @@ Full tables: `tools/ticktick_spike/findings/compare.md` (OAuth token) and `compa
 | **Q-7** | Checklist `items` carry `status` 0 (open) / 1 (done), in order (D-25 works as planned). Recurring tasks come back as one task with `repeatFlag` and the next date; `repeatFrom` isn't echoed. **Child tasks (`parentId`) come back as separate tasks**; the parent lists them in `childIds`. **Josh uses child tasks heavily: 13 of his 34 open tasks are children (12 undated, 5 nested deeper than one level), and none of his tasks use checklist items.** How to show them is a question for Josh (below). | `probes.json` |
 | **Q-8** | **No: `/task/filter` filters on the due date, not the start date as the docs say.** Task 11 (start Nov 25, due Dec 15) is returned for the range Dec 1 to Dec 31; task 16 (start Dec 20, due Jan 3) is not returned for `endDate` Dec 31. `undone` also uses the due date. | `probes.json` |
 | **Q-9** | No rate-limit headers on any response, and 20 quick reads all returned 200. **A bad token → 401 JSON whose `error_description` repeats the token** (`"Invalid access token: <token>"`), so **T1 must never log a 401 body.** Unknown task → 404 `{"errorCode":"resource_not_found",...}`. Bad filter input → 400 `{"errorCode":"invalid_request",...}`. **Unknown list → 200 with `{}`** (no error). A >14-day `undone` range → 200 `[]`. | `findings/errors.json` |
-| **Q-10** | Waiting for phase 4 (board). | — |
+| **Q-10** | **Yes.** The badge verifies `api.ticktick.com` with either pinned root, and a **wrong root is refused** (`ValueError: The certificate is not correctly signed by the trusted CA`, 0.8 s). A verified call costs ~1.6 s; the real filter call costs 2.4 s for 17.7 KB. Internal RAM never went below **114.8 KB**. Details below. | `findings/board-tls.json` |
 | **Q-11** | ticktick.com works as documented (authorize and token on `ticktick.com`, API on `api.ticktick.com`). | phases 2 and 3 |
 
 **Personal API token:** it reads exactly the same data as the OAuth token, and it **can write**: a test update to a spike task returned 200. So it has full access to the account.
 
 **Cleanup:** the `Calendar spike` list (with its tasks) and the Inbox test task were deleted through the API (HTTP 200). A fingerprint of every other list and task (ids, etags, status, modified time) taken before and after is identical. **One trace remains:** the deleted Inbox task, `S13 in Inbox`, is still readable by its id, so it's probably in TickTick's Trash. Josh can empty the Trash, or leave it.
+
+## Phase 4: the badge (2026-12-13, 10:10 to 10:12 UTC)
+
+Run with `badge_tls.py board` under the board lock, on the calendar branch's firmware (MicroPython 1.24.1, lv_micropython `44aa2b1`), with the **badge's own `tasks:read` token**. The script joined the saved Wi-Fi (`cal.wifi.join()`, 3.2 s), set the clock with plain `ntptime` (0.1 s), then made each call on a fresh socket: `ssl.SSLContext(PROTOCOL_TLS_CLIENT)`, `verify_mode = CERT_REQUIRED`, `load_verify_locations(cadata=<root DER>)`, `wrap_socket(sock, server_hostname="api.ticktick.com")`, then a plain HTTP/1.0 request.
+
+| Call | Root | TLS handshake | First byte | Total | Bytes | Result |
+|---|---|---|---|---|---|---|
+| GET `/open/v1/project` | none (no checks) | 1.02 s | 1.39 s | 1.39 s | 353 | 200, 3 lists |
+| GET `/open/v1/project` | **USERTrust RSA** | 1.22 s | 1.58 s | 1.58 s | 353 | 200 |
+| GET `/open/v1/project` | Sectigo R46 | 1.33 s | 1.69 s | 1.69 s | 353 | 200 |
+| GET `/open/v1/project` | **ISRG X1 (wrong)** | — | — | 0.81 s | — | **refused**: `The certificate is not correctly signed by the trusted CA` |
+| **POST `/open/v1/task/filter {"status":[0]}`** | USERTrust RSA | 1.24 s | 1.98 s | **2.39 s** | **17 675** | 200, 34 tasks |
+| GET `/open/v1/project` (again) | USERTrust RSA | 1.23 s | 1.62 s | 1.62 s | 353 | 200 |
+
+| Memory | Value |
+|---|---|
+| Internal RAM free (`esp32.idf_heap_info(HEAP_DATA)`, regions < 1 MB): at start / with Wi-Fi up | 275.8 KB / ~148.5 KB |
+| Internal RAM right after a verified handshake | ~126 KB |
+| **Internal RAM lowest ever** (the regions' `min_free`) | **114 839 B** (verification costs ~6 KB more than no checks: 120 487 B) |
+| Heap (`gc.mem_free()`, PSRAM) for the filter call: before / after reading / after `json.loads` | 8 215 936 / 8 153 152 / 8 153 904 B: ~62 KB at the peak for a 17.7 KB response |
+
+**TickTick's part of a wake:** about **4.0 s** (two verified calls) after Wi-Fi (3.2 s) and NTP. Checking the certificate adds ~0.2 s per handshake. The badge's log and the run's output don't contain the token. The temporary files (`/data/tt_*`) were removed; the only change to `/data` is the log's normal boot lines. The badge was reset into its own cycle (stay-awake still on) and the lock released.
+
+**Root to pin:** **USERTrust RSA Certification Authority** (DER, 1 506 bytes, valid to 2038; SHA-256 `E793C9B0…CBD2`), loaded with `load_verify_locations(cadata=…)`. TickTick's server currently sends Sectigo R46 cross-signed by USERTrust. **Sectigo R46** (1 422 bytes, to 2046) also verifies today: keep it as the fallback T1 retries with if USERTrust is ever refused. Both files are in `tools/ticktick_spike/certs/`.
 
 ## Phase 5: scoring and recommendation
 
@@ -95,7 +119,7 @@ Option D is new: the **personal API token**, typed into the setup page. It's the
 | Re-auth (Q-1) | Every **180 days**: run `oauth_local.py authorize`, tap Allow on the phone, token goes to the badge (USB or setup page) | Every 180 days: scan a QR on the badge, tap Allow | Every 180 days on a web page (no refresh token there either) | **None stated.** A new token if it's ever revoked |
 | What could block it (Q-2) | Nothing | A home-network redirect works ✓, but the console takes **one** URL, so the badge needs a fixed address (`calendar.local` or a DHCP reservation; untested). The phone can't use the badge's own AP (no internet there) | Nothing | Nothing |
 | T1's build | Small: a token field on the setup page + this spike's Mac script | Largest on the badge: a portal route, code exchange, TLS to `ticktick.com` too, QR | Largest overall: a service, hosting, its own auth | Smallest: a token field on the setup page |
-| Battery and wake (Q-5, Q-10) | 2 calls, ~25 KB | Same | One call to our service, small JSON (TLS cost similar) | Same as A |
+| Battery and wake (Q-5, Q-10) | 2 verified calls, ~4 s on the badge, 18 KB | Same, plus the code exchange on re-auth | One call to our service: ~1.6 s, but TLS costs the same | Same as A |
 | Plan §8 "scope `tasks:read` only" | ✓ | ✓ | ✓ | ✗ |
 | Josh's time now | One more Allow tap (for a `tasks:read` token) | Same, after T1 builds it | Hosting decisions | None (but a fresh token for the badge would be cleaner) |
 
