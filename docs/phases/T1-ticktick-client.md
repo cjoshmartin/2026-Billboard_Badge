@@ -22,14 +22,14 @@ When fetching happens (I1 built it). Writing to TickTick.
 
 ## Acceptance checks
 **Agent verifies:**
-- [ ] `tasks.py` tests against every T0 fixture produce T0's `expected.json` exactly
-- [ ] Date tests: an all-day task in Asia/Tokyo seen from New York lands on the right date; a task due 23:30 on the last day of the month is included; one due 00:30 on the 1st of next month isn't
-- [ ] On the board: a real fetch writes a valid `tasks.json`; time and heap minimum recorded
-- [ ] A revoked or garbage token raises `AuthError`; Wi-Fi up but DNS failing raises `FetchError`
-- [ ] TLS verification is on (a wrong root CA fails)
-- [ ] No token appears in logs (`tools/badge.py run` the fetch with logging on, grep the output)
-- [ ] `task_source` switched to `ticktick` (and the default in `cal/config.py`); the demo source stays for tests
-- [ ] End to end on the badge, with the spike's API access to make test changes: a task added in TickTick appears after the update button; a renamed one gets a partial update; a revoked token shows the Connect-TickTick screen and signing in again recovers
+- [x] `tasks.py` tests against every T0 fixture produce T0's `expected.json` exactly (`project-data` and `filter-all` match it whole; `filter`, `undone` and `search` match it for every task they return, missing only what T0 measured they miss)
+- [x] Date tests: an all-day task in Asia/Tokyo seen from New York lands on the right date; a task due 23:30 on the last day of the month is included; one due 00:30 on the 1st of next month isn't
+- [x] On the board: a real fetch writes a valid `tasks.json`; time and heap minimum recorded
+- [x] A revoked or garbage token raises `AuthError`; Wi-Fi up but DNS failing raises `FetchError`
+- [x] TLS verification is on (a wrong root CA fails)
+- [x] No token appears in logs (`tools/badge.py run` the fetch with logging on, grep the output)
+- [x] `task_source` switched to `ticktick` (and the default in `cal/config.py`); the demo source stays for tests
+- [x] End to end on the badge, with the spike's API access to make test changes: a task added in TickTick appears after the update button; a renamed one gets a ~~partial~~ full update (D-40: partial updates are off); a revoked token shows the Connect-TickTick screen and signing in again recovers
 
 **Owner checklist (Josh):**
 1. Sign in once through the new route.

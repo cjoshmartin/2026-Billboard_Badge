@@ -204,7 +204,7 @@ def test_golden_red_only_in_allowed_regions(name, call, args):
         "screen-02-calendar-offline": {"today", "overdue", "priority", "offline"},
         "screen-03-wifi-setup": set(),
         "screen-04-wifi-setup-fallback": {"notice"},
-        "screen-05-connect-ticktick-draft": {"draft"},
+        "screen-05-connect-ticktick": set(),
         "screen-06-low-battery": {"battery_low"},
         "screen-07-calendar-light-month": {"today", "overdue", "priority"},
     }.get(name)

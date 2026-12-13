@@ -1,8 +1,8 @@
 """The full-screen status screens: Wi-Fi setup, connect TickTick, charge me (R1). Pure.
 
 Layouts from docs/design/tools/make_mockups.py (screen_setup, screen_ticktick,
-screen_low_battery). Red only for the automatic-setup notice (screen-04), the
-draft bar (screen-05) and the battery level (screen-06), plan section 5.
+screen_low_battery). Red only for the automatic-setup notice (screen-04) and
+the battery level (screen-06), plan section 5. screen-05 is T1's (option A).
 """
 
 from cal.screens import fonts as F
@@ -13,9 +13,13 @@ from cal.screens import qr as Q
 
 W, H = 960, 672
 
-# screen-05 is a draft until spike T0 picks the sign-in route; T1 replaces
-# this bar (and the steps' text) once the route is known.
-DRAFT_NOTE = "DRAFT: the sign-in route depends on the TickTick spike (docs/spikes)"
+# screen-05 (T1): option A, D-45. No red on it (the draft bar is gone).
+DRAFT_NOTE = None
+CONNECT_STEPS = (
+    ("On your Mac, run tools/ticktick_login.py.", "Scan its code with your phone, tap Allow."),
+    ("Plug the calendar into the Mac.", "Then press its update button (Menu -)."),
+    ("Your month appears here.", "Sign-ins last 6 months, then it asks again."),
+)
 
 
 def _step(out, n, y, a, b):
@@ -69,20 +73,21 @@ def wifi_setup_ops(ssid, password, notice=None):
 
 
 def connect_ticktick_ops(url, alt_url=None):
+    """Option A (D-45): the token comes from the Mac (USB), or is pasted on the
+    setup page at `url` (http://192.168.4.1/ticktick on the setup Wi-Fi)."""
     out = [O.text(48, 44, "Connect TickTick", F.H1),
-           O.text(48, 120, "Wi-Fi is set up. Now let the calendar read your tasks.", F.BODY)]
+           O.text(48, 120, "Sign in so the calendar can read your tasks. It never changes them.", F.BODY)]
     y = 190
-    for i, (a, b) in enumerate((
-            ("Scan the code, or open the address below.", "Your phone must be on the same Wi-Fi."),
-            ("Sign in to TickTick and tap Allow.", "The calendar only asks to read tasks."),
-            ("Your month appears here.", "")), 1):
+    for i, (a, b) in enumerate(CONNECT_STEPS, 1):
         _step(out, i, y, a, b)
         y += 84
-    out.append(O.text(48, y + 10, F.cut(F.clean(url), F.URL, 540), F.URL))
+    out.append(O.text(48, y + 6, "No cable? Hold User A and press RESET,", F.STEP_SUB))
+    out.append(O.text(48, y + 38, "join the setup Wi-Fi, paste the code at", F.STEP_SUB))
+    out.append(O.text(48, y + 74, F.cut(F.clean(url), F.URL, 540), F.URL))
     if alt_url:
-        out.append(O.text(48, y + 46, F.cut("or " + F.clean(alt_url), F.STEP_SUB, 540), F.STEP_SUB))
-    # The QR uses the IP address when there is one: phones don't all resolve .local
+        out.append(O.text(48, y + 112, F.cut("or " + F.clean(alt_url), F.STEP_SUB, 540), F.STEP_SUB))
     _qr_box(out, 180, alt_url or url)
+    out.append(O.text(QR_X + 12, 180 + QR_BOX + 14, "Paste page (setup Wi-Fi)", (20, 0, "m")))
     if DRAFT_NOTE:
         out.append(O.box(48, H - 82, W - 96 + 1, 37, O.RED, "draft"))
         out.append(O.text(60, H - 75, F.cut(DRAFT_NOTE, F.NOTE, W - 120), F.NOTE, O.WHITE, "draft"))

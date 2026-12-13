@@ -81,7 +81,7 @@ def test_decodes(text):
 @pytest.mark.parametrize("name,want", [
     ("screen-03-wifi-setup", "WIFI:T:WPA;S:Calendar-3F2;P:48213907;;"),
     ("screen-04-wifi-setup-fallback", "WIFI:T:WPA;S:Calendar-3F2;P:48213907;;"),
-    ("screen-05-connect-ticktick-draft", "http://192.168.1.57/ticktick"),
+    ("screen-05-connect-ticktick", "http://192.168.4.1/ticktick"),
 ])
 def test_golden_screen_qr_decodes(name, want):
     """The QR as drawn in the frame (simulator golden image) decodes to the exact string."""
