@@ -3,7 +3,8 @@
 Fixed regions, so R2 can partial-update a small box (D-37):
 
     TITLE_BOX   x 0..383,  y 0..65     TO DO and the count
-    LIST_BOX    x 0..383,  y 66..614   the offline bar and the rows
+    LIST_BOX    x 0..383,  y 66..614   the offline bar and the rows (a long title
+                                       may take a second line, R4/D-48)
     FOOTER_BOX  x 24..359, y 622..651  Updated 12:00 PM · Next 6:00 PM, battery
                 (the rule above it, y 620, never changes)
 
@@ -107,19 +108,23 @@ def list_ops(today, now_min, tasks, status, footer="updated", clock_24h=False):
             out.append(O.text(L.X0, y + L.GROUP_GAP + 4, row[2], F.GROUP, col, why))
             out.append(O.box(L.X0, y + L.GROUP_GAP + L.ROW_H - 4, L.X1 - L.X0 + 1, 1, col, why))
         elif kind == "task":
-            _, _, title, meta, bang, overdue, mw = row
+            _, _, title, meta, bang, overdue, mw, line2 = row
             col, why = (O.RED, "overdue") if overdue else (O.BLACK, "")
             out.append(O.frame(L.X0, y + 7, 16, 16, 2, col, why))
             out.append(O.text(L.TEXT_X, y + 4, title, F.TASK, col, why))
+            if line2:  # R4: hangs under the title's first line
+                out.append(O.text(L.TEXT_X, y + 4 + L.WRAP_H, line2, F.TASK, col, why))
             if meta:  # on the title's baseline
                 out.append(O.text(L.X1, y + 4, meta, F.META, col, why, align="r"))
             if bang:
                 out.append(O.text(L.X1 - mw - 14, y - 2, "!", F.BANG, O.RED, "priority"))
         elif kind == "item":
-            _, _, s, overdue = row
+            _, _, s, overdue, line2 = row
             col, why = (O.RED, "overdue") if overdue else (O.BLACK, "")
             out.append(O.frame(L.ITEM_X, y + 6, 12, 12, 2, col, why))
             out.append(O.text(L.ITEM_TEXT_X, y + 2, s, F.ITEM, col, why))
+            if line2:
+                out.append(O.text(L.ITEM_TEXT_X, y + 2 + L.WRAP_H, line2, F.ITEM, col, why))
         elif kind == "more":
             out.append(O.text(L.X0, y + 4, "+ %d more in TickTick" % row[2], F.MORE))
         elif kind == "empty":

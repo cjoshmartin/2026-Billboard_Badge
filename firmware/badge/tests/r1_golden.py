@@ -57,7 +57,58 @@ def cases():
         ("extra-empty", "calendar", [DEC12, NOON, [], dict(st, battery_pct=None)]),
         ("extra-footer-changed", "calendar_changed", [DEC12, NOON, dec, st]),
         ("extra-busy-days", "calendar", [DEC12, NOON, busy_tasks(), dict(st, battery_pct=5)]),
-    ] + x1_cases(st, dec, aug_status)
+    ] + x1_cases(st, dec, aug_status) + r4_cases(st, dec)
+
+
+# R4 (D-48): the main screen's sample with one long title, as in
+# docs/design/screen-01-calendar.png (the frozen fixture keeps the short one).
+MAIN_LONG_TITLE = "Renew car registration and book the emissions test"
+
+
+def r4_main_tasks(dec):
+    return [dict(t, title=MAIN_LONG_TITLE) if t["title"] == "Renew car registration" else t for t in dec]
+
+
+def r4_wrap_tasks():
+    """Long titles that all fit when wrapped: a word break, a title with no
+    spaces, accents and an emoji, a long checklist item, an undated task."""
+    def t(tid, title, due, time=None, priority=0, items=()):
+        return {"id": tid, "title": title, "due": due, "time": time, "priority": priority,
+                "list": "Inbox", "items": list(items)}
+    return [
+        t("w1", "Renew the car registration at the DMV before the sticker runs out and bring the insurance card",
+          "2026-11-30", priority=5),
+        t("w2", "Supercalifragilisticexpialidociousantidisestablishmentarianism", "2026-12-12", "08:15"),
+        t("w3", "Pack for the trip", "2026-12-12", items=[
+            "Passport, boarding passes, and the printed hotel confirmation", "Chargers"]),
+        t("w4", "Caf\u00e9 \u2615 with Zo\u00eb and Jos\u00e9 \U0001f389 \u2014 bring the cr\u00e8me br\u00fbl\u00e9e",
+          "2026-12-13", "10:00"),
+        t("w5", "Call the bank about the duplicate charge on the card statement", "2026-12-18", "23:59", 5),
+        t("w6", "An undated task with a title long enough to need a second line", None),
+    ]
+
+
+def r4_some_tasks():
+    """More long titles than the spare height can wrap: the top ones wrap, the
+    rest stay cut, and `+ N more` is what it was with one-line titles."""
+    out = []
+    for i in range(16):
+        title = ("Long task number %d with a title that needs a second line" if i % 2 == 0
+                 else "Short task %d") % (i + 1)
+        out.append({"id": "s%d" % i, "title": title, "due": "2026-12-%02d" % (12 + i // 4), "time": None,
+                    "priority": 0, "list": "Inbox", "items": []})
+    return out
+
+
+def r4_cases(st, dec):
+    with open(os.path.join(FIXTURES, "ticktick", "expected.json")) as f:
+        tt = json.load(f)["tasks"]
+    return [
+        ("r4-main-wrapped", "calendar", [DEC12, NOON, r4_main_tasks(dec), st]),
+        ("r4-wrap-all", "calendar", [DEC12, NOON, r4_wrap_tasks(), st]),
+        ("r4-wrap-some", "calendar", [DEC12, NOON, r4_some_tasks(), st]),
+        ("r4-ticktick", "calendar", [[2026, 12, 13], NOON, tt, st]),
+    ]
 
 
 def x1_cases(st, dec, aug_status):
