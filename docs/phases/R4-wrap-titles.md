@@ -19,8 +19,8 @@ Fonts and sizes (R3), the order of tasks (T1), anything outside the to-do list.
 **Agent verifies:**
 - [x] Host tests cover every fixture (long titles, busy/overflow, 6-row month), T1's real-shaped TickTick fixtures, a title with no spaces (breaks mid-word, no overflow), `+ N more` never growing, and no clipping or overlap with the calendar, the weather box or the footer (`tests/test_r4_wrap.py`)
 - [x] Golden images (`r4-*`) and the `docs/design/` mockups updated; the main screen shows a wrapped title; `pytest firmware/badge/tests` passes
-- [ ] On the board, Josh's real tasks: an `fbdump` with wrapped titles; drawing under 3 s; the wake's awake time recorded
-- [ ] The badge left as found: stay-awake off, real schedule, TickTick, city automatic, °F, the merged branch deployed, back to sleep on its own
+- [x] On the board, Josh's real tasks: an `fbdump` with wrapped titles; drawing under 3 s; the wake's awake time recorded
+- [x] The badge left as found: stay-awake off, real schedule, TickTick, city automatic, °F, the merged branch deployed, back to sleep on its own
 
 **Owner checklist (Josh):** a glance at the panel (or the fbdump) with his own tasks.
 
