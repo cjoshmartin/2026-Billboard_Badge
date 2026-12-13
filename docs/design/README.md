@@ -27,7 +27,7 @@ R1 builds these screens in LVGL. They should **match in layout, sizes and colour
 | Month title | `DECEMBER` ExtraBold 40 + `2026` Medium 40 |
 | Weekdays | `MON … SUN` Bold 18 (week starts Monday, D-6), 3 px rule under them |
 | Day cells | 7 columns × 4, 5 or 6 rows: 96, 92 or 77 px high, so the grid always ends above the weather space. Day number SemiBold 22 (the badge: 24), top left. 1 px rule between weeks. |
-| Weather space | x 416 to 934, y 584 to 647 (64 px), kept empty under the grid in every month for the weather box (D-43, phase X1). |
+| Weather box (X1, D-43/D-44) | x 416 to 934, y 584 to 647 (64 px), under the grid in every month. A 44 px black condition icon (sun, cloud, rain, storm, fog, snow; from Open-Meteo's daily WMO code), the temperature at the last update (48 px, faux bold 2 on the badge), the city (Bold 18) over `at 6:00 PM` (Medium 18), and `H 93°` over `L 79°` right-aligned (24 px, faux bold 1). Black only. A value it doesn't have is a drawn dash; data from another day shows `at Sat 6:00 PM` with dashes for H and L; a typed city that wasn't found reads `Can't find <city>` / `Check the city on the setup page.`; with no location yet the box isn't drawn. `cal/screens/wbox.py`. |
 | Today | The cell filled **red**, number and squares in white |
 | Task squares | One 10 px square per open task due that day, up to 4, then `+`. **Red** if the task is overdue or priority 5, black otherwise. |
 
@@ -80,3 +80,5 @@ To scale, from the badge's real coordinates, by `tools/make_case_sketch.py`. The
 ![Setup page flow](setup-page-flow.png)
 
 Served by the badge from `cal/portal/www/`. Five states: pick a network, password + time zone (filled in from `Intl.DateTimeFormat().resolvedOptions().timeZone`), connecting (the page polls `/status`), connected, and failed (nothing saved). The page must work in iOS's and Android's captive mini-browsers, and without JavaScript (the time zone becomes a text box). The badge itself can't show these colours; the page uses the same black, white and red so it feels like the same product.
+
+**X1 (D-43, D-44):** step 2 also has **City for the weather** (the saved city, or blank with "Leave blank to find it automatically"; a typed city overrides the badge's guess from its public IP and is looked up on the next wake, since there's no internet while the setup network is up) and **Temperature °F / °C** (°F by default). The connected page says what happens to the weather ("Will look up Paris after setup, in °C."). Once Connect has worked, the badge answers the phone's captive probe as "online" (Apple's `Success` page, Android's 204), so the iOS sheet's top-right **Cancel** turns into **Done**; the page's own Done button stays, and the setup network closes by itself 60 s after connecting.
