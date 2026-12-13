@@ -313,19 +313,26 @@ def cmd_authorize(args):
           % (r.status, record["keys"], (j or {}).get("expires_in"), record.get("expires_in_days")))
     if r.status != 200 or not isinstance(j, dict) or not j.get("access_token"):
         sys.exit("no access token; see findings/token-response.json")
-    c.save_env({"TICKTICK_ACCESS_TOKEN": j["access_token"],
-                "TICKTICK_REFRESH_TOKEN": j.get("refresh_token"),
-                "TICKTICK_TOKEN_SAVED_AT": NOW()})
-    print("saved token %s (refresh token: %s)" % (c.mask(j["access_token"]), c.mask(j.get("refresh_token"))))
-    prove_token(j["access_token"], "oauth")
+    if args.badge:  # option A: the badge's own read-only token, kept apart from the spike's
+        exp = int(time.time()) + int(j.get("expires_in") or 0) if j.get("expires_in") else None
+        c.save_env({"TICKTICK_BADGE_ACCESS_TOKEN": j["access_token"],
+                    "TICKTICK_BADGE_TOKEN_SAVED_AT": NOW(), "TICKTICK_BADGE_EXPIRES_AT": exp})
+        label = "badge"
+    else:
+        c.save_env({"TICKTICK_ACCESS_TOKEN": j["access_token"],
+                    "TICKTICK_REFRESH_TOKEN": j.get("refresh_token"),
+                    "TICKTICK_TOKEN_SAVED_AT": NOW()})
+        label = "oauth"
+    print("saved %s token %s (refresh token: %s)" % (label, c.mask(j["access_token"]), c.mask(j.get("refresh_token"))))
+    prove_token(j["access_token"], label)
 
 
 # ---------------------------------------------------------------- check / refresh / revoke / status
 
 def cmd_check(args):
     env = c.load_env()
-    ok = prove_token(c.token(env, "personal" if args.personal else "oauth"),
-                     "personal" if args.personal else "oauth")
+    which = "personal" if args.personal else "badge" if args.badge else "oauth"
+    ok = prove_token(c.token(env, which), which)
     sys.exit(0 if ok else 1)
 
 
@@ -392,9 +399,12 @@ def main():
     p.add_argument("--minutes", type=int, default=30)
     p.add_argument("--open", action="store_true", help="open the link in this Mac's browser")
     p.add_argument("--no-exchange", action="store_true", help="Q-2 probe: record the redirect only")
+    p.add_argument("--badge", action="store_true",
+                   help="save as TICKTICK_BADGE_ACCESS_TOKEN (use with --scope tasks:read)")
     p.set_defaults(fn=cmd_authorize)
     p = sub.add_parser("check")
     p.add_argument("--personal", action="store_true")
+    p.add_argument("--badge", action="store_true")
     p.set_defaults(fn=cmd_check)
     p = sub.add_parser("refresh")
     p.add_argument("--scope", default=c.SPIKE_SCOPE)

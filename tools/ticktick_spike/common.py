@@ -43,9 +43,12 @@ ENV_KEYS = (
     "TICKTICK_REFRESH_TOKEN",
     "TICKTICK_TOKEN_SAVED_AT",
     "TICKTICK_PERSONAL_TOKEN",
+    "TICKTICK_BADGE_ACCESS_TOKEN",  # the badge's own tasks:read token (option A)
+    "TICKTICK_BADGE_TOKEN_SAVED_AT",
+    "TICKTICK_BADGE_EXPIRES_AT",
 )
-SECRET_KEYS = ("TICKTICK_CLIENT_SECRET", "TICKTICK_ACCESS_TOKEN",
-               "TICKTICK_REFRESH_TOKEN", "TICKTICK_PERSONAL_TOKEN")
+SECRET_KEYS = ("TICKTICK_CLIENT_SECRET", "TICKTICK_ACCESS_TOKEN", "TICKTICK_REFRESH_TOKEN",
+               "TICKTICK_PERSONAL_TOKEN", "TICKTICK_BADGE_ACCESS_TOKEN")
 
 
 # ---------------------------------------------------------------- env file
@@ -124,6 +127,9 @@ def require(env, *keys):
 
 
 def token(env, which="oauth"):
+    if which == "badge":
+        require(env, "TICKTICK_BADGE_ACCESS_TOKEN")
+        return env["TICKTICK_BADGE_ACCESS_TOKEN"]
     if which == "personal":
         require(env, "TICKTICK_PERSONAL_TOKEN")
         return env["TICKTICK_PERSONAL_TOKEN"]

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Spike phase 4 (Q-10): can the badge call api.ticktick.com with a VERIFIED certificate?
 
-STATUS: stub. Only ``extract-ca`` works yet. The board part is written and run
-in phase 4, under the board lock (phases README, rule 5), on the calendar branch's
+STATUS: ``extract-ca`` and ``board`` (runs board_tls_check.py on the badge). Run
+``board`` in phase 4, under the board lock (phases README, rule 5), on the calendar branch's
 firmware (MicroPython 1.24.1, lv_micropython 44aa2b1).
 
   badge_tls.py extract-ca     copy the candidate root CAs from macOS's system
@@ -30,6 +30,7 @@ Sectigo R46 (expires 2046).
 
 import argparse
 import hashlib
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -66,15 +67,73 @@ def cmd_extract_ca(_args):
         print("%-20s %5d bytes  %s  sha256 ok" % (name, len(der), label))
 
 
-def cmd_board(_args):
-    sys.exit("phase 4: not written yet (needs the board lock; see the docstring)")
+def badge(*argv, capture=False, timeout=None):
+    cmd = [sys.executable, str(HERE.parents[1] / "tools" / "badge.py"), *argv]
+    env = dict(os.environ, BADGE_WHO=os.environ.get("BADGE_WHO", "t0"))
+    r = subprocess.run(cmd, capture_output=capture, text=True, env=env, timeout=timeout)
+    if r.returncode != 0:
+        raise SystemExit("badge.py %s failed (%s)%s" % (argv[0], r.returncode,
+                                                       (": " + r.stderr[-300:]) if capture else ""))
+    return r.stdout if capture else ""
+
+
+def cmd_board(args):
+    """Phase 4. Needs our board lock first: tools/badge.py --who t0 lock --minutes 20."""
+    sys.path.insert(0, str(HERE))
+    import json
+    import tempfile
+    import common as c
+    env = c.load_env()
+    which = "badge" if env.get("TICKTICK_BADGE_ACCESS_TOKEN") and not args.spike_token else "oauth"
+    tok = c.token(env, which)
+    before = badge("ls", "/data", capture=True)
+    remote = {"usertrust_rsa.der": "/data/tt_usertrust_rsa.der", "sectigo_r46.der": "/data/tt_sectigo_r46.der",
+              "wrong_isrg_x1.der": "/data/tt_wrong_isrg_x1.der"}
+    for name, dest in remote.items():
+        badge("put", str(CERTS / name), dest, capture=True)
+    fd, tmp = tempfile.mkstemp(prefix="tt_", suffix=".txt")
+    try:
+        os.write(fd, tok.encode())
+        os.close(fd)
+        badge("put", tmp, "/data/tt_spike_token.txt", capture=True)
+    finally:
+        os.remove(tmp)
+    try:
+        out = subprocess.run([sys.executable, str(HERE.parents[1] / "tools" / "badge.py"), "run",
+                              str(HERE / "board_tls_check.py"), "--timeout", "90"],
+                             capture_output=True, text=True, env=dict(os.environ, BADGE_WHO="t0"))
+        text = out.stdout + out.stderr
+        if tok in text:
+            raise SystemExit("token appeared in the board output: not saving it")
+        (c.RAW / "board-run.txt").write_text(text)
+        rows = []
+        for line in text.splitlines():
+            line = line.strip()
+            if line.startswith("{"):
+                try:
+                    rows.append(json.loads(line))
+                except ValueError:
+                    pass
+        c.write_json(c.FINDINGS / "board-tls.json", {"token": which, "rows": rows})
+        for r in rows:
+            print(json.dumps(r))
+        if out.returncode:
+            print("board run exit %s; tail:\n%s" % (out.returncode, text[-800:]))
+    finally:
+        badge("rm", "/data/tt_spike_token.txt", *remote.values(), capture=True)
+        after = badge("ls", "/data", capture=True)
+        print("/data listing unchanged:", before == after)
+        if before != after:
+            print("before:\n" + before + "\nafter:\n" + after)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("extract-ca").set_defaults(fn=cmd_extract_ca)
-    sub.add_parser("board").set_defaults(fn=cmd_board)
+    p = sub.add_parser("board")
+    p.add_argument("--spike-token", action="store_true", help="use the spike's token, not the badge's")
+    p.set_defaults(fn=cmd_board)
     a = ap.parse_args()
     a.fn(a)
 

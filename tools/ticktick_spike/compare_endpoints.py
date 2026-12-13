@@ -3,6 +3,7 @@
 
   compare_endpoints.py [--tz ZONE] [--no-fixtures]   run every method, print the table
   compare_endpoints.py errors                          Q-9: error shapes and headers
+  compare_endpoints.py expected                        rebuild expected.json from the fixtures (D-46)
 
 Methods (all read-only; the POST ones are reads by TickTick's design):
 
@@ -181,6 +182,68 @@ def to_c1(task, tz, list_name):
             "items": [i["title"] for i in task.get("items") or [] if i.get("status", 0) == 0]}
 
 
+def expected_c1(raw_tasks, tz, today, list_names):
+    """Plan §4.3 + D-25 + D-46 -> C-1 tasks (unsorted).
+
+    Open subtasks (``parentId``) go into their shown parent's ``items`` after the
+    open checklist items, one indent level whatever the depth (D-46); a subtask
+    whose parent isn't shown is an ordinary task.
+    """
+    by_id = {t["id"]: t for t in raw_tasks}
+    shown = {t["id"] for t in raw_tasks if td.shows(t, today, tz)}
+
+    def top_shown_ancestor(t):
+        anc, cur = None, t
+        while cur.get("parentId") and cur["parentId"] in by_id:
+            cur = by_id[cur["parentId"]]
+            if cur["id"] in shown:
+                anc = cur["id"]
+        return anc
+
+    out, children = {}, {}
+    for t in raw_tasks:
+        if t["id"] not in shown and t.get("status", 0) != 0:
+            continue
+        anc = top_shown_ancestor(t) if t.get("parentId") else None
+        if anc and t.get("status", 0) == 0:
+            children.setdefault(anc, []).append(t)
+            continue
+        if t["id"] in shown:
+            pid = t.get("projectId") or ""
+            out[t["id"]] = to_c1(t, tz, "Inbox" if pid.startswith("inbox") else list_names.get(pid, "?"))
+    for anc, kids in children.items():
+        if anc in out:
+            kids.sort(key=lambda k: k.get("sortOrder", 0))
+            out[anc]["items"] += [k["title"] for k in kids]
+    return list(out.values())
+
+
+def make_tasks_doc(tasks, fetched_at):
+    try:
+        sys.path.insert(0, str(c.REPO / "firmware" / "badge"))
+        from cal import contracts
+        return contracts.make_tasks_doc(contracts.sort_tasks(tasks), fetched_at)
+    except Exception as e:  # keep going on the host if contracts can't be imported
+        print("note: contracts not used (%s)" % e, file=sys.stderr)
+        return {"v": 1, "fetched_at": fetched_at, "tasks": tasks}
+
+
+def cmd_expected(_args):
+    """Rebuild expected.json from the recorded project-data fixture (no network)."""
+    doc = c.read_json(c.FIXTURES / "project-data.json")
+    tz, today = doc["tz"], td.parse_date(doc["today"])
+    raw, names = [], {}
+    for req in doc["requests"]:
+        r = req["response"]
+        if req["path"] == "/open/v1/project" and isinstance(r, list):
+            names.update({p["id"]: p["name"] for p in r})
+        elif isinstance(r, dict) and isinstance(r.get("tasks"), list):
+            raw += r["tasks"]
+    fetched = int(datetime.fromisoformat(doc["recorded"]).timestamp())
+    out = make_tasks_doc(expected_c1(raw, tz, today, names), fetched)
+    print("expected:", c.write_json(c.FIXTURES / "expected.json", out), len(out["tasks"]), "tasks")
+
+
 def write_fixtures(runs, record, tz, today):
     keep_ids = {t["id"] for t in record["tasks"]}
     pid = record["project_id"]
@@ -207,21 +270,8 @@ def write_fixtures(runs, record, tz, today):
         if s.leaks(doc):
             sys.exit("fixture %s: scrub check failed, not written" % run.name)
         written.append(c.write_json(c.FIXTURES / ("%s.json" % run.name), doc))
-    # expected.json: what the calendar should show for the spike tasks (C-1 shape)
-    best = runs[0].tasks
-    exp = []
-    for t in record["tasks"]:
-        if t["expect"] and t["id"] in best:
-            exp.append(to_c1(best[t["id"]], tz, "Inbox" if t.get("inbox") else c.SPIKE_LIST_NAME))
-    try:
-        sys.path.insert(0, str(c.REPO / "firmware" / "badge"))
-        from cal import contracts
-        exp = contracts.sort_tasks(exp)
-        doc = contracts.make_tasks_doc(exp, int(datetime.now(timezone.utc).timestamp()))
-    except Exception as e:  # keep going on the host if contracts can't be imported
-        print("note: contracts not used (%s)" % e, file=sys.stderr)
-        doc = {"v": 1, "fetched_at": int(datetime.now(timezone.utc).timestamp()), "tasks": exp}
-    written.append(c.write_json(c.FIXTURES / "expected.json", doc))
+    cmd_expected(None)
+    written.append(c.FIXTURES / "expected.json")
     return written
 
 
@@ -333,13 +383,13 @@ def cmd_errors(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", nargs="?", default="compare", choices=("compare", "errors"))
+    ap.add_argument("cmd", nargs="?", default="compare", choices=("compare", "errors", "expected"))
     ap.add_argument("--tz")
     ap.add_argument("--personal", action="store_true", help="use the personal API token instead")
     ap.add_argument("--no-fixtures", action="store_true")
     ap.add_argument("--burst", type=int, default=0, help="errors: N quick reads to look for a 429")
     args = ap.parse_args()
-    (cmd_errors if args.cmd == "errors" else cmd_compare)(args)
+    {"errors": cmd_errors, "expected": cmd_expected}.get(args.cmd, cmd_compare)(args)
 
 
 if __name__ == "__main__":

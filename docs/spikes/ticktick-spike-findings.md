@@ -1,6 +1,6 @@
 # Spike T0 findings: getting my to-dos out of TickTick
 
-*Started 2026-12-13 by Claude (T0 agent). Status: **phases 0 to 3 done, phase 5 drafted; phase 4 (the badge) waits for the board lock; the recommendation waits for Josh.** Plan: [`ticktick-spike-plan.md`](ticktick-spike-plan.md). Brief: [`../phases/T0-ticktick-spike.md`](../phases/T0-ticktick-spike.md).*
+*Started 2026-12-13 by Claude (T0 agent). Status: **Josh chose option A (2026-12-13). The badge's read-only token is made and checked. Phase 4: see below.** Plan: [`ticktick-spike-plan.md`](ticktick-spike-plan.md). Brief: [`../phases/T0-ticktick-spike.md`](../phases/T0-ticktick-spike.md).*
 
 ## Progress
 
@@ -11,7 +11,7 @@
 | 2 · OAuth from the Mac | **Done, 09:47 UTC.** Josh tapped Allow on his phone |
 | 3 · Data experiments | **Done, 09:48 to 10:00 UTC.** The list was created, compared and deleted; the rest of the account is unchanged |
 | 4 · The badge (TLS) | **Waiting:** the I1 agent holds the board lock and the badge is unplugged. Root CAs are extracted |
-| 5 · Write-up and recommendation | **Drafted below.** Provisional until phase 4; Josh chooses |
+| 5 · Write-up and recommendation | **Done.** Josh chose **A** and "subtasks indented under the parent" (plan D-45, D-46, §11 rows 21 and 22, C-3) |
 
 ## Phase 0: what the docs say
 
@@ -85,7 +85,7 @@ Full tables: `tools/ticktick_spike/findings/compare.md` (OAuth token) and `compa
 
 **Cleanup:** the `Calendar spike` list (with its tasks) and the Inbox test task were deleted through the API (HTTP 200). A fingerprint of every other list and task (ids, etags, status, modified time) taken before and after is identical. **One trace remains:** the deleted Inbox task, `S13 in Inbox`, is still readable by its id, so it's probably in TickTick's Trash. Josh can empty the Trash, or leave it.
 
-## Phase 5: scoring and recommendation (provisional until phase 4)
+## Phase 5: scoring and recommendation
 
 Option D is new: the **personal API token**, typed into the setup page. It's the same as A, minus the app and OAuth.
 
@@ -107,14 +107,22 @@ Option D is new: the **personal API token**, typed into the setup page. It's the
 2. `POST https://api.ticktick.com/open/v1/task/filter`, `Content-Type: application/json`, body `{"status":[0]}` → every open task.
 3. If step 2 returns **200 tasks** (the documented cap), fall back to `GET /open/v1/project/{id}/data` for each open `TASK` list plus `inbox`. Treat a response without a `tasks` key as an error: an unknown list returns 200 `{}`.
 4. On the badge (plan §4.3): keep `status == 0` and `kind != "NOTE"`. Due = `dueDate`, falling back to `startDate`. Parse with or without `.000`. All-day → the date in the **task's** `timeZone`; timed → the badge's zone. Show if due ≤ the last day of this month; undated → ANYTIME. Checklist items: only `status == 0`. Child tasks: see Josh's answer below.
-5. Errors: 401 → `AuthError` (**never log the body: it contains the token**); 400 / 404 / 5xx / timeouts → `FetchError` with a short retry. No rate limits were seen.
+5. Errors: 401 → `AuthError` (**never log the body: it contains the token**); 403 (scope) → `AuthError`; 400 / 404 / 5xx / timeouts → `FetchError` with a short retry. No rate limits were seen.
+6. Subtasks (D-46): the open subtasks of a shown parent go into the parent's `items` after its open checklist items, one level deep. A subtask whose parent isn't shown is an ordinary task (`compare_endpoints.expected_c1()` is a reference implementation).
 
-### Token shape for C-3 (proposed, needs Josh's OK)
+### Token shape for C-3 (final, D-45)
 
-`"ticktick": {"access_token": "<36-char token>", "expires_at": <UTC epoch>, "scope": "tasks:read", "source": "oauth"}` (`"source": "personal"` and no `expires_at` for D). The badge shows the Connect-TickTick screen on 401, or when `expires_at` is less than 7 days away.
+`"ticktick": {"access_token": "<opaque token>", "scope": "tasks:read", "obtained_at": <UTC epoch>, "expires_at": <UTC epoch>}`. `{}` means not connected. `contracts.ticktick_errors()` checks the types, leniently (other fields are kept, so W1's tests still pass), and `contracts.ticktick_connected()` says whether a token is there. The badge shows the Connect-TickTick screen on 401/403, or when `expires_at` is less than 7 days away.
 
-### Questions for Josh
+### Josh's answers (2026-12-13)
 
-1. **Option:** A (recommended), D, B or C?
-2. **Child tasks:** 13 of his open tasks are subtasks (TickTick's "add subtask"), and he uses no checklist items. Should they show **indented under their parent**, like checklist items (D-25), or **as their own rows**? Today's fixtures (`expected.json`) show task 15 as its own row until he decides.
-3. **At the end of the spike:** keep or revoke the dev app's token and the personal token? Empty TickTick's Trash of `S13 in Inbox`?
+1. **Option:** *"A: read-only, renew yearly-ish (Recommended)"*. Recorded as plan D-45 and §11 row 21. The token actually lasts 180 days, so "yearly-ish" means about two Allow taps a year.
+2. **Subtasks:** *"Indented under parent (Recommended)"*. Recorded as plan D-46 and §11 row 22. `expected.json` now puts S15 under S09 (`items: ["open item", "S15 child task of 9"]`). Rebuild it with `compare_endpoints.py expected`.
+3. **Cleanup:** he did **not** ask to revoke anything. **All three tokens are still live** and stored only in `ticktick_spike.env` in the main checkout (mode 600, git-ignored): the dev app's read-write spike token (`TICKTICK_ACCESS_TOKEN`), the personal API token (`TICKTICK_PERSONAL_TOKEN`), and the badge's read-only token (`TICKTICK_BADGE_ACCESS_TOKEN`). He'll empty TickTick's Trash (`S13 in Inbox`) himself in the app. To revoke one later, use `oauth_local.py revoke [--personal]`, or TickTick's settings.
+
+### The badge's read-only token (option A), 2026-12-13 10:05 UTC
+
+* Made with `oauth_local.py authorize --scope tasks:read --badge` (Josh tapped Allow on his phone). TickTick answered `scope: "tasks:read"`, `expires_in: 15551999` (180 days), no refresh token. It's saved apart from the spike's token, as `TICKTICK_BADGE_ACCESS_TOKEN`, `TICKTICK_BADGE_TOKEN_SAVED_AT` and `TICKTICK_BADGE_EXPIRES_AT`.
+* **It really is read-only:** it reads (`filter` → 200, 34 tasks). Creating a task in a temporary `Calendar spike` list, creating a list, and deleting a list all return **403** `{"errorCode":"forbidden","errorMessage":"Access denied."}`. The temporary list was deleted with the spike token afterwards (`findings/badge-token-readonly.json`).
+* A second authorisation of the same app **doesn't revoke the first token**: the spike token and the personal token both still work.
+* **Where it goes on the badge (for T1):** `/data/secrets.json` → `"ticktick": {"access_token": …, "scope": "tasks:read", "obtained_at": …, "expires_at": …}` (C-3, `contracts.ticktick_errors()` / `ticktick_connected()`). T1 adds a way to get it there: a paste field on the setup page (`/ticktick`) and/or a Mac helper that writes it over USB with `tools/badge.py put`. The client secret stays on the Mac.

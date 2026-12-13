@@ -252,8 +252,35 @@ SECRETS_DEFAULTS = {
     "v": 1,
     "wifi": [],  # [{"ssid": "...", "psk": "..."}], newest first (W1)
     "ap_password": None,  # 8 random digits, made on first boot (config.ensure_ap_password)
-    "ticktick": {},  # T0 decides the fields
+    "ticktick": {},  # {} = not connected; else TICKTICK_FIELDS (T0, D-45)
 }
+
+# C-3's "ticktick" object (T0, D-45: option A, a read-only OAuth token made on the Mac).
+# access_token: opaque string; scope: what TickTick granted ("tasks:read");
+# obtained_at / expires_at: UTC epoch seconds (expires_in was 180 days; no refresh token).
+TICKTICK_FIELDS = ("access_token", "scope", "obtained_at", "expires_at")
+TICKTICK_SCOPE = "tasks:read"
+
+
+def ticktick_errors(tt):
+    """Type checks for the fields that are present (lenient: other fields are kept,
+    and a missing access_token just means "not connected": see ticktick_connected)."""
+    if not isinstance(tt, dict):
+        return ["secrets.json: ticktick must be an object"]
+    errs = []
+    if "access_token" in tt and not _is_str(tt["access_token"]):
+        errs.append("secrets.json: ticktick.access_token must be a string")
+    if not _is_str(tt.get("scope", "")):
+        errs.append("secrets.json: ticktick.scope must be a string")
+    for k in ("obtained_at", "expires_at"):
+        if tt.get(k) is not None and not _is_int(tt.get(k)):
+            errs.append("secrets.json: ticktick.%s must be an int (UTC epoch) or null" % k)
+    return errs
+
+
+def ticktick_connected(tt):
+    """True when C-3 holds a token (it may still be expired or revoked: a 401 says so)."""
+    return isinstance(tt, dict) and _is_str(tt.get("access_token")) and bool(tt["access_token"])
 
 
 def secrets_errors(sec):
@@ -275,8 +302,7 @@ def secrets_errors(sec):
     ap = sec.get("ap_password")
     if ap is not None and (not _is_str(ap) or len(ap) != AP_PASSWORD_DIGITS or not ap.isdigit()):
         errs.append("secrets.json: ap_password must be %d digits" % AP_PASSWORD_DIGITS)
-    if not isinstance(sec.get("ticktick", {}), dict):
-        errs.append("secrets.json: ticktick must be an object")
+    errs.extend(ticktick_errors(sec.get("ticktick", {})))
     return errs
 
 

@@ -64,7 +64,8 @@
    "priority": 0,
    "list": "Calendar spike",
    "items": [
-    "open item"
+    "open item",
+    "S15 child task of 9"
    ]
   },
   {
@@ -83,15 +84,6 @@
    "time": null,
    "priority": 0,
    "list": "Inbox",
-   "items": []
-  },
-  {
-   "id": "6b1e69f88f08c8ec3e021999",
-   "title": "S15 child task of 9",
-   "due": "2026-12-14",
-   "time": null,
-   "priority": 0,
-   "list": "Calendar spike",
    "items": []
   },
   {
