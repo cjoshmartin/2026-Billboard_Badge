@@ -27,14 +27,14 @@ If nobody sets it up within 10 minutes, the setup network closes. The setup scre
 
 ## Setting it up again
 
-* **Hold User A (SW4) while you press and release RESET**, then let go of User A. The setup screen comes up even with Wi-Fi saved. The old network is kept until a new one joins.
+* **Hold User A (SW4), press and release RESET, and keep holding User A until the blue LEDs start** (about 2 s). The setup screen comes up even with Wi-Fi saved. The old network is kept until a new one joins.
 * **On its own**, after the saved Wi-Fi fails on **3 wakes in a row**. Until then the calendar shows a red `OFFLINE · list from …` bar over the last list. The setup screen then says in red which network it couldn't reach. It tries the saved network first on every later wake, so fixing the router is enough.
 
 ## The update button
 
 **SW6** (silkscreen "Menu −") wakes the badge at once: it fetches, and redraws if anything changed.
 
-* The LED bar shows a **dim blue chase** within about 1.5 s of the press, while it works.
+* The LED bar shows a **dim blue chase** within about 1.5 s of the press, while it works, and until the panel has finished redrawing (when something changed).
 * Then a **short green flash** means it worked (whether or not anything changed), and a **red flash** means Wi-Fi or the fetch failed.
 * If nothing changed, **the panel isn't touched**. The flash is the only sign it worked.
 
@@ -42,7 +42,7 @@ RESET and power-on give the same LED feedback. Scheduled wakes keep the LEDs dar
 
 ## When the battery is low
 
-Below 10 % (on battery) it draws **Charge me** once and stops updating. It checks for USB every hour. Plug in USB-C and press the update button to get the calendar back at once.
+Below 10 % (on battery) it draws **Charge me** once and stops updating. It checks for USB every hour, so after you plug in USB-C it comes back within the hour, or at once if you press the update button.
 
 ## What it does on each wake
 

@@ -98,8 +98,11 @@ def low_battery_ops(last, pct=None, clock_24h=False):
            O.box(bx + 18, by + 18, 33, 95, O.RED, "battery_low"),
            O.text(W // 2, 350, "Charge me", F.H1, align="c")]
     first = ("Battery is at %d %%." % pct) if pct is not None else "The battery is low."
+    # I1: it checks for USB once an hour (main.LOW_BATT_RETRY_S); SW6 wakes it at once.
+    # The 24 px body font has no arrow glyph, so the button is named by its silkscreen.
     for i, s in enumerate((first + " The calendar has stopped updating.",
-                           "Plug in USB-C. It updates again within a minute.")):
+                           "Plug in USB-C. It updates within an hour,",
+                           "or press the update button (Menu -) to update now.")):
         out.append(O.text(W // 2, 440 + i * 34, s, F.BODY, align="c"))
     if last is not None:
         y, m, d, hh, mm = last[:5]
