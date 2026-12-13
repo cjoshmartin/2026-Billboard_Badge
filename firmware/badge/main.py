@@ -72,6 +72,16 @@ def leds_for(wake, reset_cause):
     return wake in ("button", "reset", "power_on") and reset_cause != WDT_RESET
 
 
+def user_a_held():
+    """User A (GPIO39) held now. boot.py reads it ~1 to 1.7 s after RESET; this
+    second look, ~2 s later, catches a finger that came off RESET first and
+    User A a moment later, or that pressed User A as the LEDs started."""
+    try:
+        return machine.Pin(39, machine.Pin.IN, machine.Pin.PULL_UP).value() == 0
+    except Exception:
+        return False
+
+
 def setup_needed(setup_requested, wifi_saved):
     """Open the portal before joining: User A held at reset, or no Wi-Fi saved.
     (3 failed wakes opens it after the saved Wi-Fi fails again, in run().)"""
@@ -404,7 +414,13 @@ def next_wake(dev, now_real, offset, clock_ok):
 
 
 def portal(w, notice=None, dev=None):
-    """The captive portal (W1), LEDs paused, watchdog held for its length.
+    """The captive portal (W1), watchdog held for its length.
+
+    LEDs (D-41 as amended 2026-12-13: "keep doing something until the screen
+    has finished updating"): on a person's wake the chase keeps running while
+    the setup screen is drawn and refreshed, then a green (or red) flash, then
+    dark while the portal waits for the phone. W1's screen.refresh() is wrapped
+    for that (no W1 file is changed).
 
     The setup screen stays on the panel after a timeout (its footer says how to
     open setup again), so a later portal with the same notice doesn't redraw it
@@ -416,7 +432,10 @@ def portal(w, notice=None, dev=None):
     key = notice or ""
     draw = power.rtc_get("setup_shown") != key
     if w.leds:
-        power.leds_busy(False)  # the panel says what to do; no chase for 10 min
+        if draw:
+            chase_through_setup_refresh()
+        else:
+            power.leds_busy(False)  # nothing to draw: dark while it waits
     w.wdt.hold(timeout + PORTAL_SLACK_S)
     try:
         result = P.run(timeout_s=timeout, notice=notice, draw=draw)
@@ -426,10 +445,41 @@ def portal(w, notice=None, dev=None):
         power.rtc_set("setup_shown", key)
     w.s["portal"] = result
     log.info("portal", "result", result=result, notice=bool(notice), drawn=draw)
-    if result == "joined" and w.leds:
-        power.leds_busy(True)
     w.sample()
     return result
+
+
+def chase_again(w):
+    """The wake carries on after a portal: the chase again while it fetches and
+    draws the calendar."""
+    from cal import power
+
+    if w.leds:
+        power.leds_busy(True)
+
+
+def chase_through_setup_refresh():
+    """Wrap W1's async screen.refresh() so the LED chase ends with a flash once
+    the setup screen's panel refresh has finished (green), or failed (red)."""
+    from cal import log, power
+    from cal.portal import screen
+
+    stock = getattr(screen, "_i1_stock_refresh", None) or screen.refresh
+    screen._i1_stock_refresh = stock
+
+    async def refresh():
+        ok = False
+        try:
+            await stock()
+            ok = True
+        finally:
+            try:
+                power.leds_flash(ok)
+                log.info("leds", "setup screen drawn: flash", ok=ok)
+            except Exception:
+                pass
+
+    screen.refresh = refresh
 
 
 def panel(w, r):
@@ -493,7 +543,10 @@ def run():
         power.rtc_set("low_batt_shown", None)
 
     # ---- setup: User A held at reset, or no Wi-Fi saved (D-11)
-    if setup_needed(boot.get("setup_requested"), config.has_wifi(config.load_secrets())):
+    asked = bool(boot.get("setup_requested")) or (why in ("reset", "power_on") and user_a_held())
+    if asked and not boot.get("setup_requested"):
+        log.info("setup", "User A held after boot.py's read: setup requested")
+    if setup_needed(asked, config.has_wifi(config.load_secrets())):
         result = portal(w, dev=dev)
         if result != "joined" and not config.has_wifi(config.load_secrets()):
             # D-28: nobody set it up and there's nothing to join: the setup screen
@@ -503,6 +556,7 @@ def run():
             t, _ = next_wake(dev, clock.now(), offset, clock.is_set())
             return w.finish(False, t)
         cfg = config.load_config()  # the portal may have saved a new time zone
+        chase_again(w)
     w.step()
 
     # ---- Wi-Fi
@@ -517,6 +571,7 @@ def run():
             name = nets[0][0] if nets else "the saved Wi-Fi"
             notice = "Couldn't reach %s on the last %d wakes." % (name, C.FAILED_WAKES_FOR_SETUP)
             if portal(w, notice=notice, dev=dev) == "joined":
+                chase_again(w)
                 ok, reason = wifi.join()  # the portal leaves the station connected
             else:
                 gave_up = True  # the setup screen stays up (its footer says what to do)

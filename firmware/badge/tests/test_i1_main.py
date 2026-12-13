@@ -86,6 +86,10 @@ class FakePortal(types.ModuleType):
 
     def run(self, timeout_s=600, notice=None, draw=True):
         self.calls.append({"timeout_s": timeout_s, "notice": notice, "draw": draw})
+        if draw:  # like W1's _run: the setup screen's refresh as an asyncio task
+            import asyncio
+
+            asyncio.run(sys.modules["cal.portal.screen"].refresh())
         if self.result == "joined" and self.on_join:
             self.on_join()
         return self.result
@@ -138,6 +142,14 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "cal.power", power)
     monkeypatch.setitem(sys.modules, "cal.wifi", wifi)
     monkeypatch.setitem(sys.modules, "cal.portal", portal)
+    pscreen = types.ModuleType("cal.portal.screen")
+
+    async def stock_refresh():
+        power.busy.append("panel refreshed")
+
+    pscreen.refresh = stock_refresh
+    portal.screen = pscreen
+    monkeypatch.setitem(sys.modules, "cal.portal.screen", pscreen)
     monkeypatch.setitem(sys.modules, "cal.screens.refresh", refresh)
     monkeypatch.setattr(cal, "power", power, raising=False)
     monkeypatch.setattr(cal, "wifi", wifi, raising=False)
@@ -351,7 +363,7 @@ def test_no_wifi_saved_portal_timeout_sleeps_to_next_wake(env):
     env.wake("power_on")
     assert len(env.portal.calls) == 1 and env.portal.calls[0]["notice"] is None
     assert env.wifi.joins == 0 and env.refresh.updates == []
-    assert env.power.flashes == [False] and len(env.power.slept) == 1
+    assert env.power.flashes == [True, False] and len(env.power.slept) == 1  # drawn; timed out
     assert env.wakes()[-1].split(",")[8] == "no_saved_network"
 
 
@@ -359,6 +371,8 @@ def test_user_a_opens_setup_even_with_wifi_saved_and_continues_after_timeout(env
     env.wake("power_on", setup_requested=True)
     assert len(env.portal.calls) == 1
     assert env.wifi.joins == 1 and env.refresh.updates[-1][2] == "full"
+    # LEDs: chase through the setup screen, green, chase again for the calendar, green
+    assert env.power.busy == ["panel refreshed", True] and env.power.flashes == [True, True]
 
 
 def test_low_battery_charge_me_once_then_back_on_usb(env):
@@ -485,3 +499,34 @@ def test_readlog_log_events():
             "2026-12-13 07:00:01 +1200ms I wake: early: sleeping again early_s=200 target=1\n")
     ev = readlog.log_events(text)
     assert ev["watchdog"] == 1 and ev["errors"] == 1 and ev["resleep"] == 1
+
+
+def test_leds_chase_until_the_setup_screen_is_drawn(env):
+    env.fs[C.SECRETS_PATH] = json.dumps({"v": 1, "wifi": [], "ap_password": "12345678", "ticktick": {}})
+    env.wake("power_on")
+    # the chase isn't stopped before the portal; the flash comes after the panel refresh
+    assert env.power.busy == ["panel refreshed"]
+    assert env.power.flashes == [True, False]  # setup screen drawn; then the wake failed (timeout)
+
+
+def test_leds_dark_while_a_portal_waits_without_drawing(env):
+    env.power.rtc["setup_shown"] = ""
+    env.fs[C.SECRETS_PATH] = json.dumps({"v": 1, "wifi": [], "ap_password": "12345678", "ticktick": {}})
+    env.wake("button")
+    assert env.portal.calls[-1]["draw"] is False
+    assert env.power.busy == [False] and env.power.flashes == [False]
+
+
+def test_setup_joined_chase_again_for_the_calendar(env):
+    env.fs[C.SECRETS_PATH] = json.dumps({"v": 1, "wifi": [], "ap_password": "12345678", "ticktick": {}})
+    env.portal.result = "joined"
+
+    def saved():
+        env.fs[C.SECRETS_PATH] = json.dumps({"v": 1, "wifi": [{"ssid": "Home", "psk": "pw123456"}],
+                                             "ap_password": "12345678", "ticktick": {}})
+
+    env.portal.on_join = saved
+    (u,) = env.wake("power_on")
+    assert u[2] == "full"
+    assert env.power.busy == ["panel refreshed", True]
+    assert env.power.flashes == [True, True]
