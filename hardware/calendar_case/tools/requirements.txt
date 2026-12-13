@@ -1,0 +1,11 @@
+# The case tools' Python packages, installed in the repo's .venv (Python 3.14):
+#   ../../.venv/bin/python -m pip install -r hardware/calendar_case/tools/requirements.txt
+build123d==0.14.0     # step_to_stl.py: STEP import (same library as hardware/back_cover/)
+trimesh==5.2.5        # mesh loading, sampling, ray casts
+manifold3d==4.0.0     # booleans, overlap volumes, cross-sections
+shapely==2.2.0        # check_dock.py: 2-D gaps
+numpy==2.5.5
+scipy==1.18.1         # trimesh's surface sampling
+rtree==1.4.1          # trimesh's proximity queries (check_hinge.py)
+networkx==3.7          # trimesh: winding and graph checks on open meshes
+embreex==4.4.0.post1  # fast ray casts for check_print.py (trimesh falls back without it)

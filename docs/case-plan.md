@@ -25,7 +25,7 @@ Two parts, modelled in **OpenSCAD**, plus small TPU feet:
 | E-D4 | Stand | **Print-in-place hinge**, folds flat |
 | E-D5 | Lean on a desk | **20° back from vertical** |
 | E-D6 | Wall | ~~Command Picture Hanging Strips on the case~~ → superseded by the wall dock (E-D17, E-D19) |
-| E-D7 | Printer | **Bambu (X1 / P1 / A1)**: 256 × 256 × 256 mm |
+| E-D7 | Printer | **Bambu (X1 / P1 / A1)**: 256 × 256 × 256 mm. Josh's is an **A1** (2026-12-14); the exports target it. |
 | E-D8 | Reachable when mounted | ~~RESET, setup button, USB-C by lifting it off~~ → superseded by E-D20, E-D21 |
 | E-D9 | Setup button | **User A**: User B is broken (calendar plan D-19) |
 | E-D10 | BOOT | **Add a BOOT paper-clip hole** (needed to reflash the firmware) |
@@ -37,7 +37,7 @@ Two parts, modelled in **OpenSCAD**, plus small TPU feet:
 | E-D16 | Orientation | **Landscape only**, on the wall and on the stand |
 | E-D17 | Wall mounting | **Two parts: a wall dock that stays on the wall, and the case that slides out of it** ("like an iPad wall mount"). Taking it down never means removing the strips. |
 | E-D18 | Joint | **Sliding dovetails, as on Sleeper Agent**: the case slides down onto the dock into a stop, snug over the last few mm, and lifts up to come off |
-| E-D19 | Dock to wall | **Command adhesive strips** (the plain stretch-release ones); the size is picked from the weight (E0) |
+| E-D19 | Dock to wall | ~~Command adhesive strips (the plain stretch-release ones)~~ → **Command Large Picture Hanging Strips**, the interlocking pairs (Josh, 2026-12-14: "17206-12ES"). Four pairs hold 15 lb (3M). The dock sits a mated pair's thickness off the wall, and it can come off the wall and go back on without new strips. |
 | E-D20 | Reachable while docked | **User A** and **USB-C charging** |
 | E-D21 | Wi-Fi setup while docked | **Slide it out for setup**: RESET (and BOOT) are only reachable out of the dock. The automatic fallback after 3 failed wakes still works docked. |
 | E-D22 | Desk stand | **Keep the folding leg** on the case; the dock leaves room for it folded |
@@ -61,7 +61,7 @@ From `hardware/back_cover/billboard_back_cover.py`, its README and `keepouts.jso
 | USB-C (USB1) | x -8.92…0.92, y 55.0…62.93, **opens downward (-Y)**; the old cover's plug window is x -13…5, y 12…57 |
 | Battery connector J1 | x -78.9…-70.6, y 58.25…67.45, vertical, 5.6 mm tall |
 | Power slide (SW3) | x -94…-86.3, y 67.4…76.6 |
-| Josh's battery | **Novacell 505060P LiPo, 1800 mAh**: 5.0 × 50 × 60 mm, with a **protection board along one 50 mm edge** and a red/black lead to J1. Today it sits loose on the back of the panel (Josh's photo, 2026-12-12). E0 asks Josh to measure the cell with its protection board, and the lead length, before E1 places the bay. |
+| Josh's battery | **Novacell 505060P LiPo, 1800 mAh**, with a **protection board along one 50 mm edge** and a red/black lead to J1. ~~Sits loose~~ → it is **stuck flat on the display's metal back** (Josh, 2026-12-14). His calipers: 59.32 × 49.64 mm with the board, **5.32 mm proud** of the display back. Placed from his photo (E0): centre (−47.6, −18.6), long side along X, board toward J1, ±0.7 mm. So the case needs a **clearance pocket**, not a bay. See `hardware/calendar_case/README.md`. |
 | Old cover tested on | Prusa XL, PLA, 0.20 mm layers, no supports |
 | Sleeper Agent's dock | `cjoshmartin/sleeper-agent`, `3d-model/docs/case-plan.md` §3.13: the dovetail profile, clearances and checks this dock reuses (see §2.3) |
 
@@ -90,7 +90,7 @@ From `hardware/back_cover/billboard_back_cover.py`, its README and `keepouts.jso
 | Size | About **192 × 134 mm, ~6 mm thick**, behind the case and **below the PCB band**, so it's hidden when docked. Prints flat, wall side down. |
 | Tongues | Two dovetail tongues matching the case's grooves (§2.3), running almost the dock's full height |
 | USB-C channel | A channel in the case side of the dock, from its **bottom edge** to its top, in line with the case's USB-C window. Deep enough for a typical straight USB-C plug's overmold (the old cover's check used 12.4 × 25 × 6 mm), with a **floor of at least 1.2 mm on the wall side** so the dock stays one piece. Plug in before sliding the case down, or push the plug up the channel into the docked case; the cable leaves at the bottom. |
-| Wall side | **4 pads for plain Command strips** (E-D19), size from E0, 0.5 mm recessed outlines so the strips go on straight; clear of the channel |
+| Wall side | **4 pads for Command Large Picture Hanging Strips** (E-D19; about 19 × 93 mm each), 0.5 mm recessed outlines so the strips go on straight; clear of the channel |
 | Levelling | An engraved **level line** and a centre notch on the top edge, so it goes on straight (E-D25) |
 | Taking the case off | **Lift straight up.** The dovetails stop it being pulled outward, so outward force would go into the strips; the README says to lift, never pull. |
 
@@ -181,7 +181,7 @@ All answered on 2026-12-12 (E-D10 to E-D25).
 | E-OQ7 | Orientation | Landscape only (E-D16) |
 | E-OQ8 | Wall mounting | A wall dock that stays up; the case slides out (E-D17) |
 | E-OQ9 | Joint | Sliding dovetails (E-D18) |
-| E-OQ10 | Dock to wall | Plain Command adhesive strips (E-D19) |
+| E-OQ10 | Dock to wall | ~~Plain Command adhesive strips~~ → Large Picture Hanging Strips, 17206 (E-D19) |
 | E-OQ11 | Reachable while docked | User A and USB-C (E-D20); setup means sliding it out (E-D21) |
 | E-OQ12 | Desk stand | Keep the folding leg (E-D22) |
 | E-OQ13 | User A while docked | Top-edge pad (E-D23) |
