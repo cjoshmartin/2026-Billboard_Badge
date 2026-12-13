@@ -1,0 +1,117 @@
+{
+ "v": 1,
+ "fetched_at": 1797155465,
+ "tasks": [
+  {
+   "id": "6b1e69ef8f08e60fe1326194",
+   "title": "S03 overdue last month",
+   "due": "2026-11-10",
+   "time": null,
+   "priority": 5,
+   "list": "Calendar spike",
+   "items": []
+  },
+  {
+   "id": "6b1e69f08f08e60fe13261a1",
+   "title": "S04 overdue this month",
+   "due": "2026-12-10",
+   "time": null,
+   "priority": 0,
+   "list": "Calendar spike",
+   "items": []
+  },
+  {
+   "id": "6b1e69ef8f081deabd139631",
+   "title": "S02 timed today",
+   "due": "2026-12-13",
+   "time": "15:30",
+   "priority": 0,
+   "list": "Calendar spike",
+   "items": []
+  },
+  {
+   "id": "6b1e69f78f08b5fc76867bd8",
+   "title": "S14 other zone timed 9:00 (Asia/Tokyo)",
+   "due": "2026-12-13",
+   "time": "18:00",
+   "priority": 0,
+   "list": "Calendar spike",
+   "items": []
+  },
+  {
+   "id": "6b1e69ee8f08c8ec3e02185f",
+   "title": "S01 all-day today",
+   "due": "2026-12-13",
+   "time": null,
+   "priority": 0,
+   "list": "Calendar spike",
+   "items": []
+  },
+  {
+   "id": "6b1e69f28f08049275001bd8",
+   "title": "S08 weekly recurring",
+   "due": "2026-12-14",
+   "time": null,
+   "priority": 0,
+   "list": "Calendar spike",
+   "items": []
+  },
+  {
+   "id": "6b1e69f38f081deabd1396a1",
+   "title": "S09 with subtasks",
+   "due": "2026-12-14",
+   "time": null,
+   "priority": 0,
+   "list": "Calendar spike",
+   "items": [
+    "open item",
+    "S15 child task of 9"
+   ]
+  },
+  {
+   "id": "6b1e69f48f081deabd1396b0",
+   "title": "S10 other zone all-day (Asia/Tokyo)",
+   "due": "2026-12-14",
+   "time": null,
+   "priority": 0,
+   "list": "Calendar spike",
+   "items": []
+  },
+  {
+   "id": "6b1e69f68f081deabd1396e5",
+   "title": "S13 in Inbox",
+   "due": "2026-12-14",
+   "time": null,
+   "priority": 0,
+   "list": "Inbox",
+   "items": []
+  },
+  {
+   "id": "6b1e69f48f08b5fc76867ba2",
+   "title": "S11 start last month, due this month",
+   "due": "2026-12-15",
+   "time": null,
+   "priority": 0,
+   "list": "Calendar spike",
+   "items": []
+  },
+  {
+   "id": "6b1e69f18f08049275001bb4",
+   "title": "S05 later this month",
+   "due": "2026-12-28",
+   "time": null,
+   "priority": 3,
+   "list": "Calendar spike",
+   "items": []
+  },
+  {
+   "id": "6b1e69f28f08b5fc76867b63",
+   "title": "S07 no date (edited by personal token)",
+   "due": null,
+   "time": null,
+   "priority": 0,
+   "list": "Calendar spike",
+   "items": []
+  }
+ ]
+}

@@ -1,0 +1,109 @@
+{
+ "search kw='S0'": {
+  "status": 200,
+  "n": 0,
+  "spike_ns": []
+ },
+ "search kw='S1'": {
+  "status": 200,
+  "n": 0,
+  "spike_ns": []
+ },
+ "search kw=' '": {
+  "status": 200,
+  "n": 0,
+  "spike_ns": []
+ },
+ "search kw=S0 no dueTo": {
+  "status": 200,
+  "spike_ns": []
+ },
+ "filter endDate=Dec31 returns 16 (start Dec 20, due Jan 3)": false,
+ "filter Dec range: returns 11 (start Nov 25, due Dec 15)": true,
+ "filter Dec range: returns 16": false,
+ "undone Dec15-28: has 16 (start Dec20/due Jan3)": false,
+ "undone Dec15-28: has 11 (start Nov25/due Dec15)": true,
+ "undone Dec15-28: has 5 (Dec28)": true,
+ "task15 parentId==task9": true,
+ "task9 extra keys": [
+  "childIds",
+  "createdTime",
+  "etimestamp",
+  "isFloating",
+  "modifiedTime"
+ ],
+ "task9 childIds has 15": true,
+ "task keys (task 1)": [
+  "createdTime",
+  "dueDate",
+  "etag",
+  "etimestamp",
+  "id",
+  "isAllDay",
+  "isFloating",
+  "kind",
+  "modifiedTime",
+  "priority",
+  "projectId",
+  "sortOrder",
+  "startDate",
+  "status",
+  "tags",
+  "timeZone",
+  "title"
+ ],
+ "task 8 keys extra": [
+  "repeatFlag"
+ ],
+ "real tasks: n": 34,
+ "real all-day local times in task zone": {
+  "00:00": 9
+ },
+ "real zones": {
+  "Asia/Manila": 16,
+  "America/Chicago": 18
+ },
+ "real kinds": {
+  "TEXT": 34
+ },
+ "real dated/recurring/with items/children": [
+  11,
+  2,
+  0,
+  13
+ ],
+ "personal filter-all same ids as oauth": true,
+ "personal token write to spike task": 200,
+ "children: dated": 1,
+ "children: parent also open+returned": 13,
+ "children: parent dated": 2,
+ "children: same project as parent": 13,
+ "parents (with childIds)": 7,
+ "nesting depth>1": 5,
+ "isFloating true": 0,
+ "would show (dated / anytime) w/ Chicago": {
+  "dated": 11,
+  "anytime": 23
+ },
+ "would show w/ Manila": {
+  "dated": 11,
+  "anytime": 23
+ },
+ "timed tasks": 2,
+ "priorities": {
+  "0": 33,
+  "3": 1
+ },
+ "search 'overdue' (no other filters)": [
+  200,
+  0
+ ],
+ "search 'subtasks' (no other filters)": [
+  200,
+  0
+ ],
+ "search 'month' (no other filters)": [
+  200,
+  1
+ ]
+}
