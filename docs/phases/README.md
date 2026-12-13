@@ -99,4 +99,5 @@ Agents may do these without asking (D-39):
 | R3 | `cal/screens/fonts.py` and the screens' text styles, `cal/screens/metrics.py`, `data/fonts/`, golden images, `docs/design/tools/make_mockups.py` and the size table in `docs/design/README.md` |
 | X1 | `cal/weather.py`, C-8 in `cal/contracts.py` (approved, D-43), the weather box in `cal/screens/`, the City and units fields in `cal/portal/`, `tests/test_x1_*.py`, `tests/fixtures/weather/` |
 | T1 | `cal/ticktick.py`, `cal/tasks.py`, `tests/test_t1_*.py`, the TickTick sign-in page and route added to `cal/portal/` (W1 is merged by then), the `task_source` default in `cal/config.py` |
+| R4 | The title/item wrap in `cal/screens/layout.py` and `todo.py` (D-48), `tests/test_r4_*.py`, the `r4-*` golden cases in `tests/r1_golden.py`, `draw_list` in `docs/design/tools/make_mockups.py` |
 | E0–E2 | `hardware/calendar_case/` (all of it), `docs/case-plan.md` §2 final numbers (E2), `docs/design/tools/make_case_sketch.py`. Never `hardware/back_cover/` (the reference) or anything under `firmware/`. The case track has no `pytest` tests; its check is `make check` in `hardware/calendar_case/`. |
