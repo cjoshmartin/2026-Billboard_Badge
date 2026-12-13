@@ -104,7 +104,7 @@ def norm_wake_times(v):
 
 def valid_ref(v):
     """A tag or sha: letters, digits, . _ - /, no '..', <= 64 chars."""
-    if not isinstance(v, str) or not 1 <= len(v) <= REF_MAX or ".." in v or v.startswith(("/", "-")):
+    if not isinstance(v, str) or not 1 <= len(v) <= REF_MAX or ".." in v or v[0] in "/-":
         return False
     for ch in v:
         if not (ch.isalpha() or ch.isdigit() or ch in "._-/"):

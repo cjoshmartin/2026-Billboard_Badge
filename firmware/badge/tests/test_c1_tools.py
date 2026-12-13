@@ -53,3 +53,15 @@ def test_readlog_reads_v1_v2_v3():
     a, b, c = readlog.parse_wakes("\n".join([v1, v2, v3]))
     assert a["remote"] == "" and b["weather"] == "ok" and b["rm_ms"] is None
     assert (c["remote"], c["rm_ms"], c["fw"]) == ("same", 1400, "badge-1")
+
+
+def test_no_tuple_startswith_in_badge_code():
+    """MicroPython's str.startswith/endswith take one string, not a tuple (a
+    board run of C1 caught one). The modules C1 adds must not use the tuple form."""
+    import re
+
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for name in ("cal/remote.py", "fwguard.py"):
+        with open(os.path.join(here, name)) as f:
+            src = f.read()
+        assert not re.search(r"(startswith|endswith)\(\(", src), name
