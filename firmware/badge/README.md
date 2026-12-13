@@ -2,7 +2,7 @@
 
 This firmware turns the 2026 Supercon Billboard Badge into a battery wall calendar. The month is on the right. On the left is every open task due this month, plus anything overdue in red. It wakes four times a day (00:05, 07:00, 12:00 and 18:00 local time), fetches the list, and redraws the e-paper panel only when the picture would change. Then it goes back to deep sleep.
 
-Until TickTick is connected (phases T0 and T1), the tasks are **demo tasks** (`cal/source_demo.py`): P0's fixture list, moved so it lands around today.
+The tasks come from **TickTick** (`cal/ticktick.py`), read with a read-only token that lasts 180 days (phase T1; renewal steps in [`docs/handoffs/T1.md`](../../docs/handoffs/T1.md)). The demo source (`cal/source_demo.py`) is kept for tests.
 
 The full design is in [`docs/calendar-plan.md`](../../docs/calendar-plan.md), and the screens are in [`docs/design/`](../../docs/design/).
 
