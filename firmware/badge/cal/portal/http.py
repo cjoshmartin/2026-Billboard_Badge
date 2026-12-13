@@ -6,7 +6,8 @@ Routes (plan 3.2):
   POST /connect       ssid, psk, tz, hidden (form or JSON) -> join in the background
   GET  /status        JSON: {"state", "ssid", "reason", "message"}
   POST /done          close the portal
-  captive probes      302 to http://<ap ip>/ (Apple, Android, Windows, Firefox)
+  captive probes      302 to http://<ap ip>/ (Apple, Android, Windows, Firefox);
+                      once connected, each OS's own "online" answer (ONLINE, X1)
   anything else GET   302 to the page too (any host: the DNS sends everything here)
 
 Limits: the request head is at most 2 KB and the body 1 KB (else 431/413),
@@ -30,7 +31,22 @@ PROBES = (
     "/canonical.html", "/success.txt",  # Firefox
 )
 
-REASONS = {200: "OK", 302: "Found", 303: "See Other", 400: "Bad Request", 404: "Not Found",
+# X1 (D-44): once the join worked, answer the probes the way the real servers
+# do, so the phone sees "online": iOS then turns the sign-in sheet's Cancel
+# into Done, Android gets its 204. Exact bodies from captive.apple.com,
+# connectivitycheck.gstatic.com, msftconnecttest.com and detectportal.firefox.com.
+APPLE_SUCCESS = "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>\n"
+ONLINE = {
+    "/hotspot-detect.html": (200, APPLE_SUCCESS, "text/html"),
+    "/library/test/success.html": (200, APPLE_SUCCESS, "text/html"),
+    "/generate_204": (204, "", "text/plain"),
+    "/gen_204": (204, "", "text/plain"),
+    "/connecttest.txt": (200, "Microsoft Connect Test", "text/plain"),
+    "/ncsi.txt": (200, "Microsoft NCSI", "text/plain"),
+    "/success.txt": (200, "success\n", "text/plain"),
+}
+
+REASONS = {200: "OK", 204: "No Content", 302: "Found", 303: "See Other", 400: "Bad Request", 404: "Not Found",
            405: "Method Not Allowed", 409: "Conflict", 413: "Payload Too Large",
            431: "Request Header Fields Too Large"}
 
@@ -195,7 +211,7 @@ async def route(sess, method, path, query, headers, body):
             return redirect(home)
         form = parse_body(body, headers)
         code, doc = sess.connect(form.get("ssid", ""), form.get("psk", ""), form.get("tz", "").strip(),
-                                 hidden=bool(form.get("hidden")))
+                                 hidden=bool(form.get("hidden")), city=form.get("city"), unit=form.get("unit"))
         if wants_json(headers):
             return json_response(code, doc)
         return redirect("/", 303)
@@ -206,6 +222,11 @@ async def route(sess, method, path, query, headers, body):
         if wants_json(headers):
             return json_response(200 if ok else 409, sess.status())
         return redirect("/", 303)
+    if method == "GET" and path in ONLINE and sess.state in ("connected", "done"):
+        sess.probes_ok += 1
+        log.info("portal", "probe online", path=path[:40], ua=headers.get("user-agent", "")[:48])
+        c, text, ctype = ONLINE[path]
+        return response(c, text, ctype)
     if method == "GET":
         # Log who probes what: the per-OS captive behaviour goes in the handoff
         log.info("portal", "probe" if path in PROBES else "redirect", path=path[:40],

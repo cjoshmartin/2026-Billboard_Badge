@@ -1,0 +1,21 @@
+HTTP/1.1 200 OK
+Date: Sun, 13 Dec 2026 09:56:47 GMT
+Content-Type: application/json; charset=utf-8
+Content-Length: 199
+Connection: close
+cf-cache-status: HIT
+X-IPW-Self: 1
+Access-Control-Allow-Origin: *
+Accept-Ranges: bytes
+Server: cloudflare
+alt-svc: h3=":443"; ma=86400
+
+{
+    "success": true,
+    "country": "Philippines",
+    "country_code": "PH",
+    "region": "National Capital Region",
+    "city": "Manila",
+    "latitude": 14.6042343,
+    "longitude": 120.982194
+}

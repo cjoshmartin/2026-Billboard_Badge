@@ -10,6 +10,9 @@ Runs on MicroPython and CPython: no typing, no dataclasses, no datetime.
   C-5  Wi-Fi API (W1)         join() reasons           WIFI_REASONS, PORTAL_RESULTS
   C-6  clock and power (S1)   wake reasons, RTC keys   WAKE_REASONS, RTC_KEYS, wake_name()
   C-7  TickTick API (T1)      errors                   AuthError, FetchError
+  C-8  /data/weather.json     cal/weather.py (X1)      WEATHER_VERSION, validate_weather(),
+                              + config keys city, lat, lon, city_source, temp_unit
+                              (added by X1 with Josh's approval, D-43/D-44)
 """
 
 # ---------------------------------------------------------------- files on the badge
@@ -23,6 +26,7 @@ DEV_WIFI_PATH = "/data/dev_wifi.json"  # P0 Wi-Fi stub's network, never in git
 DEV_SKIP_MAIN_PATH = "/data/dev_skip_main"  # tools/badge.py: skip main.py once after its reset
 LOG_PATH = "/data/log.txt"  # cal/log.py ring file
 LAST_FRAME_PATH = "/data/last_frame.bin"  # R2: the frame on the panel, black then red plane
+WEATHER_PATH = "/data/weather.json"  # C-8 (X1)
 
 SCREEN_W = 960
 SCREEN_H = 672
@@ -40,6 +44,10 @@ def _is_int(x):
 
 def _is_str(x):
     return isinstance(x, str)
+
+
+def _is_num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
 
 
 def is_leap(y):
@@ -204,7 +212,16 @@ CONFIG_DEFAULTS = {
     "clock_24h": False,  # D-6: 12-hour
     "low_battery_pct": 10,  # D-31
     "task_source": "demo",  # "ticktick" once T1 lands (D-38)
+    # C-8 (X1, D-43/D-44): where the weather is for, and its unit
+    "city": None,  # "Manila": the IP guess or what Josh typed; None = not known yet
+    "lat": None,  # degrees, None until the city is looked up
+    "lon": None,
+    "city_source": None,  # "ip" (guessed from the public IP) or "typed" (setup page; never overwritten)
+    "temp_unit": "F",  # "F" (default) or "C"
 }
+TEMP_UNITS = ("F", "C")
+CITY_SOURCES = ("ip", "typed")
+CITY_MAX = 64
 
 
 def config_errors(cfg):
@@ -234,6 +251,17 @@ def config_errors(cfg):
         errs.append("config.json: low_battery_pct must be 0..100")
     if cfg["task_source"] not in TASK_SOURCES:
         errs.append("config.json: task_source must be one of %r" % (TASK_SOURCES,))
+    city = cfg["city"]
+    if city is not None and (not _is_str(city) or not city.strip() or len(city) > CITY_MAX):
+        errs.append("config.json: city must be a name (1..%d characters) or null" % CITY_MAX)
+    for k, lim in (("lat", 90), ("lon", 180)):
+        x = cfg[k]
+        if x is not None and (not _is_num(x) or not -lim <= x <= lim):
+            errs.append("config.json: %s must be -%d..%d or null" % (k, lim, lim))
+    if cfg["city_source"] is not None and cfg["city_source"] not in CITY_SOURCES:
+        errs.append("config.json: city_source must be one of %r or null" % (CITY_SOURCES,))
+    if cfg["temp_unit"] not in TEMP_UNITS:
+        errs.append("config.json: temp_unit must be one of %r" % (TEMP_UNITS,))
     return errs
 
 
@@ -388,6 +416,51 @@ def wake_name(reset_cause, wake_reason):
     if reset_cause == _PWRON_RESET:
         return "power_on"
     return "reset"
+
+
+# ---------------------------------------------------------------- C-8 /data/weather.json (X1)
+
+WEATHER_VERSION = 1
+WEATHER_FIELDS = ("v", "fetched_at", "city", "unit", "now", "code", "high", "low")
+TEMP_RANGE = (-150, 150)  # whole degrees, either unit
+
+
+def weather_errors(doc):
+    """Every way `doc` breaks C-8: {"v":1, "fetched_at": epoch, "city": "Manila",
+    "unit": "F", "now": 88, "code": 2, "high": 91, "low": 79}. Temperatures are
+    whole degrees in `unit`; code is the WMO weather code (Open-Meteo)."""
+    if not isinstance(doc, dict):
+        return ["weather.json: not an object"]
+    errs = []
+    for k in WEATHER_FIELDS:
+        if k not in doc:
+            errs.append("weather.json: missing %r" % k)
+    for k in doc:
+        if k not in WEATHER_FIELDS:
+            errs.append("weather.json: unknown field %r" % k)
+    if errs:
+        return errs
+    if doc["v"] != WEATHER_VERSION:
+        errs.append("weather.json: v must be %d" % WEATHER_VERSION)
+    if not _is_int(doc["fetched_at"]) or doc["fetched_at"] < 0:
+        errs.append("weather.json: fetched_at must be UTC epoch seconds (int)")
+    if not _is_str(doc["city"]) or not doc["city"].strip() or len(doc["city"]) > CITY_MAX:
+        errs.append("weather.json: city must be a non-empty name")
+    if doc["unit"] not in TEMP_UNITS:
+        errs.append("weather.json: unit must be one of %r" % (TEMP_UNITS,))
+    for k in ("now", "high", "low"):
+        if not _is_int(doc[k]) or not TEMP_RANGE[0] <= doc[k] <= TEMP_RANGE[1]:
+            errs.append("weather.json: %s must be whole degrees" % k)
+    if not _is_int(doc["code"]) or not 0 <= doc["code"] <= 99:
+        errs.append("weather.json: code must be a WMO weather code (0..99)")
+    return errs
+
+
+def validate_weather(doc):
+    errs = weather_errors(doc)
+    if errs:
+        raise ContractError("; ".join(errs))
+    return doc
 
 
 # ---------------------------------------------------------------- C-7 TickTick (T1)

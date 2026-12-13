@@ -11,7 +11,11 @@
    time zone are saved only once it has an IP. Nothing is saved on failure,
    so in the automatic fallback (notice=...) the old networks stay.
 5. "joined" after POST /done, or 60 s after it connected; the AP goes off and
-   the station stays connected for the rest of the wake.
+   the station stays connected for the rest of the wake. Once connected, the
+   phones' captive probes get their "online" answers (X1, D-44): Apple's
+   Success page turns the iPhone sheet's Cancel into Done.
+X1: the page also has a City field and a °F / °C choice (cal/weather.py),
+saved with the Wi-Fi after the join.
    "timeout" after timeout_s with nobody setting it up (a request in the last
    minute, or a join in progress, holds it open).
 """
@@ -72,7 +76,7 @@ class Session:
     """The portal's state, shared by the HTTP routes and run()."""
 
     def __init__(self, ip, networks, notice=None, scan_fn=None, join_fn=None, save_fn=None,
-                 tz_fn=None, clock=None, join_delay=JOIN_DELAY_S):
+                 tz_fn=None, clock=None, join_delay=JOIN_DELAY_S, prefs=None, wx_save_fn=None):
         from cal import wifi
 
         self.ip = ip
@@ -96,6 +100,14 @@ class Session:
         self.attempts = 0
         self.heap_min = None
         self.internal_min = None
+        # X1: the weather fields. prefs: weather.setup_prefs() (what the page
+        # shows); wx: what the phone sent (city, unit); wx_saved: save_setup()'s result
+        self.prefs = prefs or {"city": "", "unit": "F", "hint": "Leave blank to find it automatically.",
+                               "bad": False}
+        self.wx_save_fn = wx_save_fn
+        self.wx = (None, None)
+        self.wx_saved = None
+        self.probes_ok = 0  # captive probes answered "online" after connecting
 
     def touch(self):
         self.last_activity = self.clock()
@@ -138,13 +150,17 @@ class Session:
         log.info("portal", "refused", ssid=ssid, reason=reason)
         return 400, self.status()
 
-    def connect(self, ssid, psk, tz, hidden=False):
-        """Validate and start a join in the background. -> (http code, status doc)."""
+    def connect(self, ssid, psk, tz, hidden=False, city=None, unit=None):
+        """Validate and start a join in the background. -> (http code, status doc).
+        city/unit (X1): None when the form didn't send them (left as saved)."""
         from cal.portal import netlist
 
         if self.state in ("connecting", "connected", "done"):
             return 409, self.status()
         self.tz = tz or self.tz
+        if city is not None:
+            city = " ".join(city.split())[:64]
+        self.wx = (city, unit if unit in C.TEMP_UNITS else None)
         net = netlist.find(self.networks, ssid)
         hidden = hidden or net is None
         if not ssid or not ssid.strip() or len(ssid.encode()) > 32:
@@ -200,6 +216,11 @@ class Session:
             log.exception("portal", e)
             self.state, self.reason, self.message = "failed", "save_failed", "Couldn't save the settings."
             return
+        if self.wx_save_fn:  # X1: the weather fields; a problem here never undoes the Wi-Fi
+            try:
+                self.wx_saved = self.wx_save_fn(*self.wx)
+            except Exception as e:
+                log.exception("portal", e)
         self.state, self.reason = "connected", "ok"
         self.connected_at = self.clock()
 
@@ -270,8 +291,11 @@ async def _run(timeout_s, notice, draw):
     log.info("portal", "ap up", ssid=ssid, channel=channel, ip=ip, networks=len(scan),
              s=round(_now() - t0, 1))
 
+    from cal import weather
+
     sess = Session(ip, netlist.build(scan), notice=notice, scan_fn=lambda: wifi.scan(sta),
-                   tz_fn=_tz_posix_fn())
+                   tz_fn=_tz_posix_fn(), prefs=weather.setup_prefs(config.load_config(), weather.load_loc()),
+                   wx_save_fn=weather.save_setup)
     sess.sample_heap()
     server = http.Server(sess)
     dns_srv = dns.CaptiveDNS(ip)
@@ -319,6 +343,7 @@ async def _run(timeout_s, notice, draw):
             except Exception:
                 pass
     log.info("portal", "end", result=result, s=round(_now() - t0, 1), requests=server.requests,
+             probes_ok=sess.probes_ok,
              dns=dns_srv.count, attempts=sess.attempts, heap_min=sess.heap_min,
              internal_min=sess.internal_min)
     log.flush()

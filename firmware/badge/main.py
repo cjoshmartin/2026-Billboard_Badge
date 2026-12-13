@@ -8,7 +8,8 @@ runs this once, top to bottom, then deep-sleeps until the next wake time:
   join Wi-Fi -> fails: failed_wakes += 1, offline bar over the saved list,
                        3rd failure in a row: the portal with a red notice (D-11)
   NTP -> fetch from the task source (config task_source: demo now, T1's
-  ticktick later) -> save tasks.json -> draw only if the screen would change
+  ticktick later) -> save tasks.json -> the weather (X1: cal/weather.py,
+  weather.json; a failure keeps the last one) -> draw only if the screen would change
   (D-40: full refresh, else nothing) -> next wake time -> deep sleep
 
 LEDs (D-41): boot.py starts S1's dim blue chase on a button/RESET/power-on
@@ -60,7 +61,8 @@ STATE_PATH = "/data/wake.json"  # list hash, changed_at, last day drawn, battery
 WAKES_PATH = "/data/wakes.txt"  # one CSV line per wake (tools/readlog.py)
 WAKES_MAX = 32 * 1024
 WAKES_FIELDS = ("v", "t", "wake", "ms", "did", "mv", "pct", "usb", "wifi", "fetch",
-                "fails", "heap_min", "int_min", "late_s", "rc", "next")
+                "fails", "heap_min", "int_min", "late_s", "rc", "next",
+                "weather", "wx_ms")  # v2 (X1): the weather step and its time
 
 # ---------------------------------------------------------------- pure helpers (host-tested)
 
@@ -326,7 +328,7 @@ class Wake:
     """What this wake did, for the summary line."""
 
     def __init__(self, wake, reset_cause, leds, wdt):
-        self.s = {"v": 1, "wake": wake, "rc": reset_cause, "did": "none", "wifi": "-",
+        self.s = {"v": 2, "wake": wake, "rc": reset_cause, "did": "none", "wifi": "-",
                   "fetch": "-", "fails": 0}
         self.leds = leds
         self.wdt = wdt
@@ -482,6 +484,44 @@ def chase_through_setup_refresh():
     screen.refresh = refresh
 
 
+def weather_step(w, cfg, now_real):
+    """X1: the weather (Wi-Fi up, clock set), after the tasks. Never fails the
+    wake and never touches w.s["fetch"] (the LEDs' green/red) or failed_wakes:
+    a failure keeps the last /data/weather.json."""
+    try:
+        from cal import weather
+
+        r = weather.update(cfg, now_real)
+        w.s["weather"] = r["did"]
+        w.s["wx_ms"] = r["ms"]
+    except Exception as e:  # update() doesn't raise; an import or memory error might
+        from cal import log
+
+        w.s["weather"] = "error"
+        log.exception("weather", e)
+    w.step()
+
+
+def weather_box(cfg, now_real, offset):
+    """What the weather box shows (cal.weather.box()), or None to leave the
+    space empty. The data comes from /data/weather.json (this wake's fetch or
+    the last one)."""
+    try:
+        from cal import clock, weather
+
+        b = weather.box(weather.load_weather(), cfg, now_real, lambda e: clock.local_now(e + offset),
+                        cfg.get("clock_24h", False))
+        from cal import log
+
+        log.info("weather", "box", line=weather.box_line(b))
+        return b
+    except Exception as e:
+        from cal import log
+
+        log.exception("weather", e)
+        return None
+
+
 def panel(w, r):
     """refresh.update()'s result: note it; the setup screen is gone."""
     from cal import power
@@ -624,6 +664,8 @@ def run():
         except Exception as e:  # FetchError, network, parse
             w.s["fetch"] = "failed"
             log.exception("fetch", e)
+        w.step()
+        weather_step(w, cfg, now_real)
     elif ok:
         w.s["fetch"] = "no_clock"
         log.warn("fetch", "skipped: the clock isn't set (NTP failed after a power loss or RESET)")
@@ -665,12 +707,13 @@ def run():
     from cal import screens
     from cal.screens import ops, refresh
 
-    h = ops.render_hash(screens.calendar_ops(today, now_min, doc, status))
+    wx = weather_box(cfg, now_real, offset)
+    h = ops.render_hash(screens.calendar_ops(today, now_min, doc, status, weather=wx))
     if h == refresh.load_state().get("hash") and not full:
         log.info("render", "same screen: panel not touched", hash=h)
     else:
         gc.collect()
-        h = screens.calendar(today, now_min, doc, status)
+        h = screens.calendar(today, now_min, doc, status, weather=wx)
         w.step()
         panel(w, refresh.update(h, full=full))
     st.update(day=day, bat_pct=pct, v=1)

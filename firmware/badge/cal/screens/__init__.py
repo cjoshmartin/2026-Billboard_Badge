@@ -2,6 +2,7 @@
 
     from cal import screens
     h = screens.calendar(today, now_min, tasks, status)   # -> render hash
+    h = screens.calendar(..., weather=box)                # X1: the weather box
     h = screens.wifi_setup(ssid, password, notice=None)
     h = screens.connect_ticktick(url, alt_url)
     h = screens.low_battery(last_update, pct=None)
@@ -57,7 +58,9 @@ def footer_mode():
     return "updated" if refresh.partial_on() else "changed"
 
 
-def calendar_ops(today, now_min, tasks, status, footer=None):
+def calendar_ops(today, now_min, tasks, status, footer=None, weather=None):
+    """`weather` (X1, optional): cal.weather.box()'s dict for the box under the
+    grid; None leaves the space empty (and the hash as before X1)."""
     from cal.screens import month as M
     from cal.screens import ops as O
     from cal.screens import todo
@@ -67,6 +70,10 @@ def calendar_ops(today, now_min, tasks, status, footer=None):
     out = todo.list_ops(today, now_min, tasks, status, footer or footer_mode(), CLOCK_24H)
     out.append(O.box(384, 24, 2, 625))  # the 2 px divider at x = 384
     out += M.grid_ops(today[0], today[1], today, tasks, WEEK_START)
+    if weather:
+        from cal.screens import wbox
+
+        out += wbox.ops(weather)
     return out
 
 
@@ -99,8 +106,8 @@ def _show(ops):
     return h
 
 
-def calendar(today, now_min, tasks, status, footer=None):
-    return _show(calendar_ops(today, now_min, tasks, status, footer))
+def calendar(today, now_min, tasks, status, footer=None, weather=None):
+    return _show(calendar_ops(today, now_min, tasks, status, footer, weather))
 
 
 def wifi_setup(ssid, password, notice=None):

@@ -30,10 +30,11 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-# main.py WAKES_FIELDS (v1)
-FIELDS = ("v", "t", "wake", "ms", "did", "mv", "pct", "usb", "wifi", "fetch",
-          "fails", "heap_min", "int_min", "late_s", "rc", "next")
-INTS = ("t", "ms", "mv", "pct", "usb", "fails", "heap_min", "int_min", "late_s", "rc", "next")
+# main.py WAKES_FIELDS: v1 (I1), v2 adds the weather step (X1)
+FIELDS_V1 = ("v", "t", "wake", "ms", "did", "mv", "pct", "usb", "wifi", "fetch",
+             "fails", "heap_min", "int_min", "late_s", "rc", "next")
+FIELDS = FIELDS_V1 + ("weather", "wx_ms")
+INTS = ("t", "ms", "mv", "pct", "usb", "fails", "heap_min", "int_min", "late_s", "rc", "next", "wx_ms")
 WDT_RESET = 3
 FULL_CELL_PCT = 100
 
@@ -43,7 +44,9 @@ def parse_wakes(text):
     out = []
     for line in text.splitlines():
         parts = line.strip().split(",")
-        if len(parts) != len(FIELDS) or parts[0] != "1":
+        if parts[0] == "1" and len(parts) == len(FIELDS_V1):
+            parts += ["", ""]  # before X1: no weather step
+        elif parts[0] != "2" or len(parts) != len(FIELDS):
             continue
         d = dict(zip(FIELDS, parts))
         for k in INTS:
@@ -76,7 +79,7 @@ def summaries_from_log(text):
         p = parse_log_line(line)
         if not p or p[2] != "wake" or not p[3].startswith("summary"):
             continue
-        d = {"v": "1"}
+        d = {"v": "2"}
         for k in FIELDS[1:]:
             v = p[4].get(k)
             if v in (None, "None"):

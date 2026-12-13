@@ -28,3 +28,7 @@ input{width:100%;font:inherit;padding:12px;border:1px solid #ccc;border-radius:1
 .sn{width:64px;height:64px;margin:0 auto 18px;border:6px solid #ddd;border-top-color:#111;border-radius:50%;animation:r 1s linear infinite}
 @keyframes r{to{transform:rotate(360deg)}}
 .ok{width:72px;height:72px;margin:0 auto 18px;border-radius:50%;background:#111;color:#fff;font-size:44px;line-height:72px}
+.h.bad{color:#d62020;font-weight:600}
+.rs{display:flex;gap:10px}
+.r{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;margin:0;padding:12px;border:1px solid #ccc;border-radius:10px;background:#fff;font-size:16px;color:#111;text-transform:none;letter-spacing:0}
+.r input{width:auto;margin:0}

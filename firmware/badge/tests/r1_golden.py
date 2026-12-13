@@ -57,7 +57,38 @@ def cases():
         ("extra-empty", "calendar", [DEC12, NOON, [], dict(st, battery_pct=None)]),
         ("extra-footer-changed", "calendar_changed", [DEC12, NOON, dec, st]),
         ("extra-busy-days", "calendar", [DEC12, NOON, busy_tasks(), dict(st, battery_pct=5)]),
+    ] + x1_cases(st, dec, aug_status)
+
+
+def x1_cases(st, dec, aug_status):
+    """X1: the weather box (cal/screens/wbox.py) in a 5-row and a 6-row month,
+    each icon, stale data and a city that wasn't found."""
+    def box(**kw):
+        b = {"city": "Manila", "now": "86\u00b0", "at": "12:00 PM", "high": "93\u00b0", "low": "79\u00b0",
+             "icon": "sun", "unit": "F", "note": None}
+        b.update(kw)
+        return b
+
+    aug = _fx("tasks_month_6_rows")["tasks"]
+    out = [
+        ("x1-weather", "calendar_weather", [DEC12, NOON, dec, st, box()]),
+        ("x1-weather-6-rows", "calendar_weather", [[2027, 8, 14], NOON, aug, aug_status,
+                                                   box(city="Chicago", now="-12\u00b0", high="102\u00b0",
+                                                       low="-5\u00b0", icon="snow")]),
+        ("x1-weather-stale", "calendar_weather", [DEC12, NOON, dec, st,
+                                                  box(now=None, at=None, high=None, low=None, icon=None)]),
+        ("x1-weather-yesterday", "calendar_weather", [DEC12, NOON, dec, st,
+                                                      box(at="Fri 6:00 PM", high=None, low=None, icon=None)]),
+        ("x1-weather-not-found", "calendar_weather", [DEC12, NOON, dec, st,
+                                                      box(city="Xyzzyqqville", note="not_found")]),
+        ("x1-weather-long-city", "calendar_weather", [DEC12, NOON, dec, st,
+                                                      box(city="Llanfairpwllgwyngyll and Bogota", now="30\u00b0",
+                                                          high="34\u00b0", low="26\u00b0", unit="C",
+                                                          icon="storm")]),
     ]
+    for kind in ("cloud", "rain", "fog"):
+        out.append(("x1-icon-" + kind, "calendar_weather", [DEC12, NOON, dec, st, box(icon=kind)]))
+    return out
 
 
 def busy_tasks():
@@ -76,6 +107,8 @@ def ops_for(call, args):
 
     if call == "calendar_changed":
         return screens.calendar_ops(*args, footer="changed")
+    if call == "calendar_weather":  # X1
+        return screens.calendar_ops(*args[:4], footer="updated", weather=args[4])
     if call == "calendar":  # explicit, so the images don't follow R2's switch
         return screens.calendar_ops(*args, footer="updated")
     return getattr(screens, call + "_ops")(*args)
