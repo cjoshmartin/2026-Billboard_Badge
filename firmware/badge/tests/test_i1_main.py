@@ -183,7 +183,7 @@ def env(monkeypatch, tmp_path):
     cal.BOOT.update(wake="timer", reset_cause=4, setup_requested=False, leds=False)
 
     cfg = config.default_config()
-    cfg.update(tz_name="Asia/Manila", tz_posix="PST-8")
+    cfg.update(tz_name="Asia/Manila", tz_posix="PST-8", task_source="demo")  # T1: the default is ticktick now
     fs[C.CONFIG_PATH] = json.dumps(cfg)
     fs[C.SECRETS_PATH] = json.dumps({"v": 1, "wifi": [{"ssid": "Home", "psk": "pw123456"}],
                                      "ap_password": "12345678", "ticktick": {}})
@@ -433,7 +433,10 @@ def test_tz_posix_rewritten_from_tz_name(env):
     assert json.loads(env.fs[C.CONFIG_PATH])["tz_posix"] == "PST-8"
 
 
-def test_corrupt_files_fall_back(env):
+def test_corrupt_files_fall_back(env, monkeypatch):
+    from cal import config
+
+    monkeypatch.setattr(config, "TASK_SOURCE_DEFAULT", "demo")  # T1: the default is ticktick now
     env.fs[C.CONFIG_PATH] = "{not json"
     env.fs[C.TASKS_PATH] = json.dumps({"v": 1, "fetched_at": "x", "tasks": 3})
     env.fs[env.main.STATE_PATH] = "[]"

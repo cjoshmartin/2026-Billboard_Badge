@@ -43,8 +43,13 @@ def _copy(d):
 # ---------------------------------------------------------------- C-2
 
 
+TASK_SOURCE_DEFAULT = "ticktick"  # T1: C-2's default was "demo" until TickTick landed (D-38)
+
+
 def default_config():
-    return _copy(C.CONFIG_DEFAULTS)
+    cfg = _copy(C.CONFIG_DEFAULTS)
+    cfg["task_source"] = TASK_SOURCE_DEFAULT
+    return cfg
 
 
 def load_config(path=C.CONFIG_PATH):

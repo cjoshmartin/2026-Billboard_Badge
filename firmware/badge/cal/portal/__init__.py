@@ -225,7 +225,8 @@ class Session:
         self.connected_at = self.clock()
 
     def done(self):
-        if self.state != "connected":
+        # T1: a TickTick token pasted with Wi-Fi already saved can close it too (tt.py)
+        if self.state != "connected" and not (getattr(self, "token_done", False) and self.state != "connecting"):
             return False
         self.state = "done"
         return True

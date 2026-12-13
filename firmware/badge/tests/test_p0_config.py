@@ -7,7 +7,7 @@ from cal import contracts as C
 
 
 def test_missing_files_give_defaults(data_dir):
-    assert config.load_config(str(data_dir / "config.json")) == C.CONFIG_DEFAULTS
+    assert config.load_config(str(data_dir / "config.json")) == config.default_config()
     sec = config.load_secrets(str(data_dir / "secrets.json"))
     assert sec == C.SECRETS_DEFAULTS and not config.has_wifi(sec)
     assert config.load_dev(str(data_dir / "dev.json")) == {"stay_awake": False}
@@ -22,8 +22,10 @@ def test_config_roundtrip(data_dir):
     assert not (data_dir / "config.json.tmp").exists()
 
 
-def test_default_task_source_is_demo():
-    assert config.default_config()["task_source"] == "demo"
+def test_default_task_source_is_ticktick():
+    # T1 switched the default (C-2: "demo" until T1); the demo source stays for tests
+    assert config.default_config()["task_source"] == "ticktick"
+    assert dict(config.default_config(), task_source="demo") == C.CONFIG_DEFAULTS
 
 
 def test_bad_field_falls_back_to_default(data_dir):
@@ -38,7 +40,7 @@ def test_bad_field_falls_back_to_default(data_dir):
 def test_broken_json_gives_defaults(data_dir):
     p = data_dir / "config.json"
     p.write_text("{not json")
-    assert config.load_config(str(p)) == C.CONFIG_DEFAULTS
+    assert config.load_config(str(p)) == config.default_config()
     s = data_dir / "secrets.json"
     s.write_text('{"v": 1, "wifi": "oops"}')
     assert config.load_secrets(str(s)) == C.SECRETS_DEFAULTS
