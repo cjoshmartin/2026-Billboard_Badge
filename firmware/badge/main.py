@@ -14,15 +14,15 @@ runs this once, top to bottom, then deep-sleeps until the next wake time:
 
 LEDs (D-41): boot.py starts S1's dim blue chase on a button/RESET/power-on
 wake; this file ends it with a green (worked) or red (Wi-Fi or fetch failed)
-flash. Timer wakes stay dark. A demo-mode toggle ends with two green blinks
-(on) or the usual one (off).
+flash. Timer wakes stay dark. lib/epd.py's own debug LEDs (red blink during a
+refresh) are muted (mute_driver_leds). A demo-mode toggle ends with two green
+blinks (on) or the usual one (off).
 
 Demo mode (D1, D-49; cal/demo_mode.py): User A held on an SW6 wake flips it
 (User A on a RESET wake is still Wi-Fi setup). While it's on, the list is the
 sample tasks (cal/source_demo.py) and TickTick isn't fetched, the weather box
 hides the city, and the footer has a DEMO tag. /data/tasks.json keeps the real
-list, so turning it off goes straight back to it (fetched in that same wake). lib/epd.py's own debug LEDs (red blink during a
-refresh) are muted (mute_driver_leds).
+list, so turning it off goes straight back to it (fetched in that same wake).
 
 Dev switches in /data/dev.json (all off by default):
   stay_awake        true: run once, then back to the REPL instead of sleeping
