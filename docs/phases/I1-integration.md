@@ -28,15 +28,15 @@ TickTick (T0, T1). The case (E0–E2). A multi-day soak (D-17).
 ## Acceptance checks
 **Agent verifies (stay-awake flag off for the timed tests):**
 - [x] Fresh board (`tools/deploy.py --full`, no `secrets.json`) → setup screen → setup from the Mac's Wi-Fi (pre-approved) → calendar drawn with demo tasks → sleeps until the right wake time
-- [ ] Update button (SW6) during sleep → wake → nothing changed → **the panel isn't touched** (D-40); the LEDs show the blue chase within ~1 s of the press, then a green flash, then dark; back to sleep
-- [ ] Same with Wi-Fi off (router off or a bad saved password): blue chase, then a **red** flash
+- [x] Update button (SW6) during sleep → wake → nothing changed → **the panel isn't touched** (D-40); the LEDs show the blue chase within ~1 s of the press, then a green flash, then dark; back to sleep
+- [ ] Same with Wi-Fi off (router off or a bad saved password): blue chase, then a **red** flash *(software path verified on the badge; the red flash wasn't watched by eye)*
 - [x] A scheduled (timer) wake leaves the LEDs dark the whole time
 - [x] A demo task renamed in `tasks_*.json` on the board → update button → **full refresh** with the new title and the footer's `Changed` time (D-40)
 - [x] A demo task made overdue (red) → full refresh
 - [x] Router off (or a wrong saved password) for 3 wakes (test schedule) → the setup screen with the red notice appears on the 3rd; fixing it keeps working
 - [x] User A held at reset → setup screen
 - [x] The 00:05 wake (demo clock) moves "today", re-buckets overdue and does a full refresh
-- [ ] **1-hour run on battery** with the test schedule (a wake every 10 min): all 6 wakes in `tools/readlog.py`, none more than 1 min late, no watchdog resets; `battery_pct()` on battery recorded
+- [x] **1-hour run on battery** with the test schedule (a wake every 10 min): all 6 wakes in `tools/readlog.py`, none more than 1 min late, no watchdog resets; `battery_pct()` on battery recorded
 - [x] Awake time recorded for each wake type: nothing changed, full, offline
 - [x] Battery-life estimate written down
 - [x] Hardening checks in step 11 each pass
