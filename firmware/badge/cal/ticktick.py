@@ -24,7 +24,7 @@ Errors (C-7):
               for a new sign-in a week early), or HTTP 401/403 (refused,
               revoked, expired, or a token without tasks:read)
   FetchError  anything else: DNS, connect, TLS, timeouts, HTTP 4xx/5xx, bad JSON
-A FetchError is retried with a short backoff (TRIES, BACKOFF_S) inside the
+A FetchError (except a certificate that doesn't verify) is retried with a short backoff (TRIES, BACKOFF_S) inside the
 wake, within FETCH_BUDGET_S. An AuthError isn't retried.
 
 Never logs the token or a response body: a 401 body repeats the token (T0).
@@ -165,10 +165,8 @@ def _load_cas():
     return _cas
 
 
-class HttpError(Exception):
-    def __init__(self, status):
-        super().__init__("HTTP %d" % status)
-        self.status = status
+class TlsError(C.FetchError):
+    """The certificate chain didn't verify with any pinned root: not retried."""
 
 
 def _is_cert_error(e):
@@ -285,7 +283,8 @@ def https(method, path, token, body=None):
     """A request to api.ticktick.com -> (status, body bytes). Tries the pinned
     roots in order; a chain that doesn't verify with any -> FetchError."""
     err = None
-    for ca in _load_cas():
+    cas = _load_cas()
+    for i, ca in enumerate(cas):
         try:
             st, _, payload = parse_response(_exchange(method, path, token, body, ca))
             return st, payload
@@ -295,8 +294,9 @@ def https(method, path, token, body=None):
             if not _is_cert_error(e):
                 raise
             err = e
-            log.warn("ticktick", "root refused, trying the next", err=repr(e)[:80])
-    raise C.FetchError("TLS: the certificate didn't verify (%s)" % (repr(err)[:80],))
+            if i + 1 < len(cas):
+                log.warn("ticktick", "root refused, trying the next", err=repr(e)[:80])
+    raise TlsError("TLS: the certificate didn't verify (%s)" % (repr(err)[:80],))
 
 
 # ---------------------------------------------------------------- calls
@@ -344,7 +344,7 @@ class Client:
                 err = C.FetchError("HTTP %d from %s" % (status, path))
                 if not (status >= 500 or status == 429):
                     raise err  # 400, 404: asking again won't help
-            if isinstance(err, C.AuthError):
+            if isinstance(err, (C.AuthError, TlsError)):
                 raise err
             left = self.budget_ms - (_ticks() - self.t0)
             if tries >= TRIES or left < 1000 * (BACKOFF_S[min(tries - 1, len(BACKOFF_S) - 1)] + TIMEOUT_S):

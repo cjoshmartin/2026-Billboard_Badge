@@ -219,3 +219,10 @@ def test_connect_urls_and_the_main_hook(monkeypatch):
     monkeypatch.setattr(ticktick, "connected", lambda: False)
     with pytest.raises(C.AuthError):
         main.fetch_tasks(ticktick, config.default_config(), {}, TODAY)
+
+
+def test_a_certificate_that_does_not_verify_is_not_retried():
+    api = Api({"/open/v1/project": [ticktick.TlsError("TLS: the certificate didn't verify")]})
+    with pytest.raises(C.FetchError):
+        fetch(api)
+    assert len(api.calls) == 1

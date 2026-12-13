@@ -53,7 +53,7 @@ import common as c  # noqa: E402  (tools/ticktick_spike/common.py: env file, mas
 
 SCOPE = "tasks:read"
 PORT = 8765
-WHO = "ticktick-login"
+WHO = os.environ.get("BADGE_WHO") or "ticktick-login"  # an agent already holding the lock keeps it
 LIFETIME_S = 15551999  # T0: expires_in of a tasks:read token (180 days)
 SECRETS = "/data/secrets.json"
 CONFIG = "/data/config.json"
@@ -125,12 +125,14 @@ def merge_secrets(raw, tt):
 # ---------------------------------------------------------------- the badge (USB)
 
 
-def install_usb(tt, wait_min=10):
+def install_usb(tt, wait_min=10, switch=True):
     """Write tt into the badge's secrets.json over USB, make TickTick the task
     source, and restart it. Returns True when it's on the badge."""
     import badge
 
-    ok, msg = badge.take_lock(WHO, 15, "ticktick_login install", wait_s=120)
+    lk = badge.read_lock()
+    had = bool(lk and lk.get("who") == WHO and lk.get("until", 0) > time.time() + 300)
+    ok, msg = (True, "") if had else badge.take_lock(WHO, 15, "ticktick_login install", wait_s=120)
     if not ok:
         print("The badge is in use by another tool (%s). Try again later." % msg)
         return False
@@ -155,7 +157,7 @@ def install_usb(tt, wait_min=10):
                 cfg = json.loads(b.fs_read(CONFIG).decode())
             except (badge.BadgeError, ValueError):
                 cfg = None
-            if isinstance(cfg, dict) and cfg.get("task_source") != "ticktick":
+            if switch and isinstance(cfg, dict) and cfg.get("task_source") != "ticktick":
                 cfg["task_source"] = "ticktick"
                 b.fs_write(CONFIG, json.dumps(cfg).encode())
                 print("The badge's task source is now TickTick.")
@@ -166,10 +168,11 @@ def install_usb(tt, wait_min=10):
         print("USB copy failed: %s" % e)
         return False
     finally:
-        try:
-            badge.release_lock(WHO)
-        except Exception:
-            pass
+        if not had:
+            try:
+                badge.release_lock(WHO)
+            except Exception:
+                pass
 
 
 # ---------------------------------------------------------------- sign in (OAuth)
@@ -332,7 +335,8 @@ def cmd_install(args):
         sys.exit("No badge token saved on this Mac: run tools/ticktick_login.py first.")
     if exp and exp < time.time():
         sys.exit("The saved token expired on %s: run tools/ticktick_login.py to sign in again." % time.ctime(exp))
-    sys.exit(0 if install_usb(ticktick_object(tok, obtained, exp), args.wait) else 1)
+    ok = install_usb(ticktick_object(tok, obtained, exp), args.wait, switch=not args.keep_source)
+    sys.exit(0 if ok else 1)
 
 
 def cmd_check(args):
@@ -370,6 +374,7 @@ def main():
         p.set_defaults(fn=fn)
         if name == "install":
             p.add_argument("--wait", type=int, default=10, help="minutes to wait for the badge on USB")
+            p.add_argument("--keep-source", action="store_true", help="don't switch config task_source to ticktick")
     args = ap.parse_args()
     (getattr(args, "fn", None) or cmd_login)(args)
 
