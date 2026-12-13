@@ -267,7 +267,7 @@ def parse_geocode(doc):
 
 
 def label(p):
-    """'Manila, Philippines'; with the region when it isn't the city's own name."""
+    """'Perth, Australia'; with the region when it isn't the city's own name."""
     parts = [p["city"]]
     if p.get("region") and p["region"] != p["city"] and p.get("country") in ("United States", "US"):
         parts.append(p["region"])

@@ -340,8 +340,8 @@ def test_64_hex_psk_is_allowed():
 
 def test_without_s1_tz_is_stored_without_posix():
     sess = make("ok", tz_fn=None)
-    req(sess, "POST", "/connect", b"ssid=Martin-Home&psk=right-password&tz=Asia%2FManila")
-    assert sess.calls[1] == ("save", "Martin-Home", "right-password", "Asia/Manila", None)
+    req(sess, "POST", "/connect", b"ssid=Martin-Home&psk=right-password&tz=Australia%2FPerth")
+    assert sess.calls[1] == ("save", "Martin-Home", "right-password", "Australia/Perth", None)
 
 
 def test_second_connect_while_connecting_is_409():
@@ -388,13 +388,13 @@ def test_save_writes_secrets_and_config(data_dir, monkeypatch):
     monkeypatch.setattr(config.save_config, "__defaults__", (cfg,))
     config.save_secrets({"v": 1, "wifi": [{"ssid": "Old", "psk": "old-password"}], "ap_password": "11112222",
                          "ticktick": {}}, sec)
-    portal.save("New", "new-password", "Asia/Manila", "PHT-8")
+    portal.save("New", "new-password", "Australia/Perth", "AWST-8")
     assert [n["ssid"] for n in config.load_secrets(sec)["wifi"]] == ["New", "Old"]
     c = config.load_config(cfg)
-    assert (c["tz_name"], c["tz_posix"]) == ("Asia/Manila", "PHT-8")
+    assert (c["tz_name"], c["tz_posix"]) == ("Australia/Perth", "AWST-8")
     portal.save("New", "new-password", "Europe/Paris", None)  # no S1: posix stays valid (C-2)
     c = config.load_config(cfg)
-    assert c["tz_name"] == "Europe/Paris" and c["tz_posix"] == "PHT-8"
+    assert c["tz_name"] == "Europe/Paris" and c["tz_posix"] == "AWST-8"
     C.validate_config(c)
 
 

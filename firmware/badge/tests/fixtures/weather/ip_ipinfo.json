@@ -1,9 +1,9 @@
 {
   "ip": "203.0.113.7",
-  "city": "Quezon City",
-  "region": "National Capital Region",
-  "country": "PH",
-  "loc": "14.6488,121.0509",
-  "timezone": "Asia/Manila",
+  "city": "South Perth",
+  "region": "Western Australia",
+  "country": "AU",
+  "loc": "-31.9747,115.8634",
+  "timezone": "Australia/Perth",
   "readme": "https://ipinfo.io/missingauth"
 }

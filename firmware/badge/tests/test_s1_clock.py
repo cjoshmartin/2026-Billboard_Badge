@@ -141,8 +141,8 @@ def test_next_wake_reads_config(data_dir, monkeypatch):
 
 
 def test_rule_prefers_the_name_over_a_stale_posix():
-    # what the badge had: a setup saved Chicago before S1, tz_posix still New York's default
-    cfg = {"tz_name": "America/Chicago", "tz_posix": "EST5EDT,M3.2.0,M11.1.0"}
+    # a setup saved before S1: tz_name set, tz_posix still New York's default
+    cfg = {"tz_name": "America/Matamoros", "tz_posix": "EST5EDT,M3.2.0,M11.1.0"}
     assert clock.rule(cfg) == "CST6CDT,M3.2.0,M11.1.0"
 
 

@@ -1,6 +1,7 @@
 """X1: cal/weather.py and contract C-8, from real responses recorded from the
-Mac on 2026-12-13 (tests/fixtures/weather/; approximate location only, the IP
-address replaced with a documentation one)."""
+Mac on 2026-12-13 (tests/fixtures/weather/). The place in them is rewritten to
+Perth, Australia (P1): Open-Meteo's real answers for Perth, with the recorded
+times and temperatures kept; the IP address is a documentation one."""
 
 import json
 import os
@@ -12,7 +13,7 @@ from cal import contracts as C
 from cal import weather as W
 
 WX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "weather")
-T = 1797156004  # 2026-12-13 18:00 Manila, when the fixtures were recorded
+T = 1797156004  # 2026-12-13 18:00 in Perth (UTC+8), the fixtures' time
 
 
 def raw(name):
@@ -24,7 +25,7 @@ def fx(name):
     return json.loads(raw(name + ".json"))
 
 
-def local_manila(epoch):
+def local_perth(epoch):
     import time
 
     t = time.gmtime(epoch + 8 * 3600)
@@ -38,8 +39,8 @@ class Net:
         self.routes = {
             W.IPWHO_HOST: (200, raw("ip_ipwho.json")),
             W.IPINFO_HOST: (200, raw("ip_ipinfo.json")),
-            W.GEOCODE_HOST: (200, raw("geocode_manila.json")),
-            W.FORECAST_HOST: (200, raw("forecast_manila_f.json")),
+            W.GEOCODE_HOST: (200, raw("geocode_perth.json")),
+            W.FORECAST_HOST: (200, raw("forecast_perth_f.json")),
         }
         names = {"ipwho_is": W.IPWHO_HOST, "ipinfo_io": W.IPINFO_HOST, "api_open_meteo_com": W.FORECAST_HOST,
                  "geocoding_api_open_meteo_com": W.GEOCODE_HOST}
@@ -73,7 +74,7 @@ def cfg_with(**kw):
 # ---------------------------------------------------------------- C-8
 
 
-@pytest.mark.parametrize("name", ["weather_manila_f", "weather_manila_c"])
+@pytest.mark.parametrize("name", ["weather_perth_f", "weather_perth_c"])
 def test_c8_fixtures_validate(name):
     assert C.validate_weather(fx(name)) == fx(name)
 
@@ -83,14 +84,14 @@ def test_c8_fixtures_validate(name):
     {"high": 200}, {"code": 100}, {"code": True}, {"extra": 1},
 ])
 def test_c8_rejects(change):
-    d = dict(fx("weather_manila_f"), **change)
+    d = dict(fx("weather_perth_f"), **change)
     assert C.weather_errors(d)
     with pytest.raises(C.ContractError):
         C.validate_weather(d)
 
 
 def test_c8_missing_field():
-    d = fx("weather_manila_f")
+    d = fx("weather_perth_f")
     del d["low"]
     assert C.weather_errors(d) == ["weather.json: missing 'low'"]
 
@@ -99,7 +100,7 @@ def test_config_defaults_have_c8_keys(fixture):
     d = C.CONFIG_DEFAULTS
     assert (d["city"], d["lat"], d["lon"], d["city_source"], d["temp_unit"]) == (None, None, None, None, "F")
     assert fixture("config_default") == d
-    assert not C.config_errors(cfg_with(city="Manila", lat=14.6, lon=121.0, city_source="ip", temp_unit="C"))
+    assert not C.config_errors(cfg_with(city="Perth", lat=-32.0, lon=115.9, city_source="ip", temp_unit="C"))
 
 
 @pytest.mark.parametrize("k,v", [("city", ""), ("city", "x" * 65), ("city", 3), ("lat", 91), ("lon", -181),
@@ -124,7 +125,7 @@ def test_old_config_without_c8_keys_loads_with_defaults(tmp_path, fixture):
 
 def test_parse_http_forecast_read_to_close():
     status, body = W.parse_http(raw("http_api.open-meteo.com.txt"))
-    assert status == 200 and json.loads(body)["timezone"] == "Asia/Manila"
+    assert status == 200 and json.loads(body)["timezone"] == "Australia/Perth"
 
 
 @pytest.mark.parametrize("name", ["http_geocoding-api.open-meteo.com.txt", "http_ipwho.is.txt"])
@@ -162,8 +163,8 @@ def test_get_json_error_reason():
 
 
 def test_paths():
-    assert W.forecast_path(14.6042, 120.9822, "F") == (
-        "/v1/forecast?latitude=14.6042&longitude=120.9822&current=temperature_2m,weather_code"
+    assert W.forecast_path(-31.9523, 115.8613, "F") == (
+        "/v1/forecast?latitude=-31.9523&longitude=115.8613&current=temperature_2m,weather_code"
         "&daily=temperature_2m_max,temperature_2m_min,weather_code&temperature_unit=fahrenheit"
         "&timezone=auto&forecast_days=1")
     assert "temperature_unit=celsius" in W.forecast_path(0, 0, "C")
@@ -176,12 +177,12 @@ def test_paths():
 
 def test_ip_lookup_ipwho():
     p = W.parse_ipwho(fx("ip_ipwho"))
-    assert (p["city"], p["lat"], p["lon"], p["country"]) == ("Manila", 14.6042, 120.9822, "Philippines")
+    assert (p["city"], p["lat"], p["lon"], p["country"]) == ("Perth", -31.9523, 115.8613, "Australia")
 
 
 def test_ip_lookup_ipinfo():
     p = W.parse_ipinfo(fx("ip_ipinfo"))
-    assert (p["city"], p["lat"], p["lon"]) == ("Quezon City", 14.6488, 121.0509)
+    assert (p["city"], p["lat"], p["lon"]) == ("South Perth", -31.9747, 115.8634)
 
 
 def test_ip_lookup_failure_answers():
@@ -200,7 +201,7 @@ def test_ip_lookup_failure_answers():
 def test_locate_falls_back_to_ipinfo():
     g = Net(ipwho_is=(200, raw("ip_ipwho_fail.json")))
     p = W.locate(g)
-    assert p["city"] == "Quezon City" and p["service"] == "ipinfo.io"
+    assert p["city"] == "South Perth" and p["service"] == "ipinfo.io"
     assert [c[0] for c in g.calls] == ["ipwho.is", "ipinfo.io"]
 
 
@@ -211,7 +212,7 @@ def test_locate_all_fail():
 
 
 @pytest.mark.parametrize("name,city,label", [
-    ("geocode_manila", "Manila", "Manila, Philippines"),
+    ("geocode_perth", "Perth", "Perth, Australia"),
     ("geocode_chicago", "Chicago", "Chicago, Illinois, United States"),
     ("geocode_qualified", "Paris", "Paris, Texas, United States"),
     ("geocode_accent", "Bogotá", "Bogotá, Colombia"),
@@ -235,27 +236,27 @@ def test_geocode_too_short_isnt_asked():
 
 
 def test_forecast_fahrenheit_and_celsius():
-    f = W.parse_forecast(fx("forecast_manila_f"), "F", "Manila", T)
-    c = W.parse_forecast(fx("forecast_manila_c"), "C", "Manila", T)
-    assert f == fx("weather_manila_f")  # 86.4 -> 86, 92.8 -> 93, 78.9 -> 79; daily code 1
-    assert c == fx("weather_manila_c")  # 30.2, 33.8, 26.1
+    f = W.parse_forecast(fx("forecast_perth_f"), "F", "Perth", T)
+    c = W.parse_forecast(fx("forecast_perth_c"), "C", "Perth", T)
+    assert f == fx("weather_perth_f")  # 86.4 -> 86, 92.8 -> 93, 78.9 -> 79; daily code 1
+    assert c == fx("weather_perth_c")  # 30.2, 33.8, 26.1
     chi = W.parse_forecast(fx("forecast_chicago_f"), "F", "Chicago", T)
     assert (chi["now"], chi["high"], chi["low"], chi["code"]) == (37, 43, 31, 3)
 
 
 def test_forecast_unit_mismatch_and_garbage():
     with pytest.raises(W.WeatherError):
-        W.parse_forecast(fx("forecast_manila_c"), "F", "Manila", T)
+        W.parse_forecast(fx("forecast_perth_c"), "F", "Perth", T)
     with pytest.raises(W.WeatherError):
-        W.parse_forecast({"current": {}}, "F", "Manila", T)
+        W.parse_forecast({"current": {}}, "F", "Perth", T)
     with pytest.raises(W.WeatherError):
-        W.parse_forecast(dict(fx("forecast_manila_f"), daily={"temperature_2m_max": [None]}), "F", "Manila", T)
+        W.parse_forecast(dict(fx("forecast_perth_f"), daily={"temperature_2m_max": [None]}), "F", "Perth", T)
 
 
 def test_forecast_code_falls_back_to_current():
-    d = fx("forecast_manila_f")
+    d = fx("forecast_perth_f")
     del d["daily"]["weather_code"]
-    assert W.parse_forecast(d, "F", "Manila", T)["code"] == 0
+    assert W.parse_forecast(d, "F", "Perth", T)["code"] == 0
 
 
 def test_rounding_and_conversion():
@@ -282,7 +283,7 @@ def run_resolve(cfg, g, data_dir, now=T):
 def test_no_city_guesses_from_the_ip(data_dir):
     cfg = cfg_with()
     assert run_resolve(cfg, Net(), data_dir) == (True, "located")
-    assert (cfg["city"], cfg["lat"], cfg["lon"], cfg["city_source"]) == ("Manila", 14.6042, 120.9822, "ip")
+    assert (cfg["city"], cfg["lat"], cfg["lon"], cfg["city_source"]) == ("Perth", -31.9523, 115.8613, "ip")
     # once it's known, no more lookups
     g = Net()
     assert run_resolve(cfg, g, data_dir) == (False, "known") and g.calls == []
@@ -308,10 +309,10 @@ def test_typed_city_is_geocoded_once_and_never_overwritten(data_dir):
 
 
 def test_typed_city_waiting_never_uses_the_ip(data_dir):
-    cfg = cfg_with(city="Manila", city_source="typed")
+    cfg = cfg_with(city="Perth", city_source="typed")
     g = Net(geocoding_api_open_meteo_com=W.WeatherError("down"))
     assert run_resolve(cfg, g, data_dir) == (False, "geocode_failed")
-    assert cfg["city"] == "Manila" and cfg["lat"] is None and cfg["city_source"] == "typed"
+    assert cfg["city"] == "Perth" and cfg["lat"] is None and cfg["city_source"] == "typed"
     assert W.IPWHO_HOST not in [c[0] for c in g.calls]
 
 
@@ -341,25 +342,25 @@ def test_update_first_wake_locates_fetches_and_saves(files):
     cfg = cfg_with()
     path = str(d / "weather.json")
     r = W.update(cfg, T, Net(), path=path, save_cfg=saved.append)
-    assert r["did"] == "located+ok" and r["fresh"] and r["doc"] == fx("weather_manila_f")
-    assert json.loads((d / "weather.json").read_text()) == fx("weather_manila_f")
+    assert r["did"] == "located+ok" and r["fresh"] and r["doc"] == fx("weather_perth_f")
+    assert json.loads((d / "weather.json").read_text()) == fx("weather_perth_f")
     assert saved and saved[0]["city_source"] == "ip"
 
 
 def test_update_celsius(files):
     d, saved = files
-    cfg = cfg_with(city="Manila", lat=14.6042, lon=120.9822, city_source="typed", temp_unit="C")
-    g = Net(api_open_meteo_com=lambda p: (200, raw("forecast_manila_c.json")) if "celsius" in p else (500, b"{}"))
+    cfg = cfg_with(city="Perth", lat=-31.9523, lon=115.8613, city_source="typed", temp_unit="C")
+    g = Net(api_open_meteo_com=lambda p: (200, raw("forecast_perth_c.json")) if "celsius" in p else (500, b"{}"))
     r = W.update(cfg, T, g, path=str(d / "weather.json"), save_cfg=saved.append)
-    assert r["did"] == "ok" and r["doc"] == fx("weather_manila_c") and not saved
+    assert r["did"] == "ok" and r["doc"] == fx("weather_perth_c") and not saved
 
 
 def test_update_failure_keeps_the_last_one(files):
     d, saved = files
-    (d / "weather.json").write_text(json.dumps(fx("weather_manila_f")))
-    cfg = cfg_with(city="Manila", lat=14.6042, lon=120.9822, city_source="ip")
+    (d / "weather.json").write_text(json.dumps(fx("weather_perth_f")))
+    cfg = cfg_with(city="Perth", lat=-31.9523, lon=115.8613, city_source="ip")
     r = W.update(cfg, T + 3600, Net(api_open_meteo_com=W.WeatherError("blocked")), path=str(d / "weather.json"))
-    assert r["did"] == "stale" and not r["fresh"] and r["doc"] == fx("weather_manila_f")
+    assert r["did"] == "stale" and not r["fresh"] and r["doc"] == fx("weather_perth_f")
 
 
 def test_update_never_raises(files, monkeypatch):
@@ -380,56 +381,56 @@ def test_update_no_location_yet(files):
 
 
 def placed(**kw):
-    return cfg_with(**dict(dict(city="Manila", lat=14.6042, lon=120.9822, city_source="ip"), **kw))
+    return cfg_with(**dict(dict(city="Perth", lat=-31.9523, lon=115.8613, city_source="ip"), **kw))
 
 
 def test_box_hidden_without_a_location():
-    assert W.box(fx("weather_manila_f"), cfg_with(), T, local_manila) is None
+    assert W.box(fx("weather_perth_f"), cfg_with(), T, local_perth) is None
     # a typed city still waiting for its lookup: hidden too
-    assert W.box(None, cfg_with(city="Manila", city_source="typed"), T, local_manila) is None
+    assert W.box(None, cfg_with(city="Perth", city_source="typed"), T, local_perth) is None
 
 
 def test_box_fresh():
-    b = W.box(fx("weather_manila_f"), placed(), T + 600, local_manila)
-    assert b == {"city": "Manila", "now": "86°", "at": "6:00 PM", "high": "93°", "low": "79°", "icon": "sun",
+    b = W.box(fx("weather_perth_f"), placed(), T + 600, local_perth)
+    assert b == {"city": "Perth", "now": "86°", "at": "6:00 PM", "high": "93°", "low": "79°", "icon": "sun",
                  "unit": "F", "note": None}
-    assert W.box_line(b) == "Manila 86° at 6:00 PM · H 93° L 79° (sun)"
+    assert W.box_line(b) == "Perth 86° at 6:00 PM · H 93° L 79° (sun)"
 
 
 def test_box_converts_when_the_unit_changed_before_a_fetch():
-    b = W.box(fx("weather_manila_f"), placed(temp_unit="C"), T, local_manila)
+    b = W.box(fx("weather_perth_f"), placed(temp_unit="C"), T, local_perth)
     assert (b["now"], b["high"], b["low"], b["unit"]) == ("30°", "34°", "26°", "C")
 
 
 def test_box_stale_more_than_a_day():
-    b = W.box(fx("weather_manila_f"), placed(), T + W.DAY_S + 1, local_manila)
-    assert b["city"] == "Manila" and b["now"] is b["high"] is b["low"] is b["at"] is b["icon"] is None
-    assert W.box_line(b) == "Manila — at — · H — L — (no icon)"
+    b = W.box(fx("weather_perth_f"), placed(), T + W.DAY_S + 1, local_perth)
+    assert b["city"] == "Perth" and b["now"] is b["high"] is b["low"] is b["at"] is b["icon"] is None
+    assert W.box_line(b) == "Perth — at — · H — L — (no icon)"
 
 
 def test_box_yesterdays_data_says_which_day():
-    b = W.box(fx("weather_manila_f"), placed(), T + 13 * 3600, local_manila)  # 07:00 the next day
+    b = W.box(fx("weather_perth_f"), placed(), T + 13 * 3600, local_perth)  # 07:00 the next day
     assert b["now"] == "86°" and b["at"] == "Sun 6:00 PM" and b["high"] is None and b["icon"] is None
 
 
 def test_box_another_citys_data_isnt_shown():
-    b = W.box(fx("weather_manila_f"), placed(city="Paris"), T, local_manila)
+    b = W.box(fx("weather_perth_f"), placed(city="Paris"), T, local_perth)
     assert b["city"] == "Paris" and b["now"] is None
 
 
 def test_box_no_data_yet():
-    b = W.box(None, placed(), T, local_manila)
-    assert b["city"] == "Manila" and b["now"] is None
+    b = W.box(None, placed(), T, local_perth)
+    assert b["city"] == "Perth" and b["now"] is None
 
 
 def test_box_not_found(monkeypatch):
     monkeypatch.setattr(W, "load_loc", lambda path=None: {"query": "Xyzzy", "result": "not_found"})
-    b = W.box(None, cfg_with(city="Xyzzy", city_source="typed"), T, local_manila)
+    b = W.box(None, cfg_with(city="Xyzzy", city_source="typed"), T, local_perth)
     assert b["note"] == "not_found" and W.box_line(b) == "Xyzzy: not found"
 
 
 def test_box_24h_clock():
-    assert W.box(fx("weather_manila_f"), placed(), T, local_manila, clock_24h=True)["at"] == "18:00"
+    assert W.box(fx("weather_perth_f"), placed(), T, local_perth, clock_24h=True)["at"] == "18:00"
 
 
 # ---------------------------------------------------------------- the setup page's fields
@@ -437,8 +438,8 @@ def test_box_24h_clock():
 
 def test_apply_setup():
     c = placed()
-    assert W.apply_setup(c, None, "C") == "same" and c["temp_unit"] == "C" and c["city"] == "Manila"
-    assert W.apply_setup(c, " manila ", None) == "same" and c["lat"] == 14.6042 and c["city_source"] == "ip"
+    assert W.apply_setup(c, None, "C") == "same" and c["temp_unit"] == "C" and c["city"] == "Perth"
+    assert W.apply_setup(c, " perth ", None) == "same" and c["lat"] == -31.9523 and c["city_source"] == "ip"
     assert W.apply_setup(c, "  Paris,\n Texas ", "F") == "typed"
     assert (c["city"], c["lat"], c["lon"], c["city_source"], c["temp_unit"]) == ("Paris, Texas", None, None,
                                                                                     "typed", "F")
@@ -451,8 +452,8 @@ def test_setup_prefs_hints():
     p = W.setup_prefs(cfg_with())
     assert p == {"city": "", "unit": "F", "hint": "Leave blank to find it automatically.", "bad": False}
     assert "Found automatically" in W.setup_prefs(placed())["hint"]
-    assert W.setup_prefs(placed(city_source="typed"), {"result": "found", "label": "Manila, Philippines"})[
-        "hint"] == "Checked: Manila, Philippines."
+    assert W.setup_prefs(placed(city_source="typed"), {"result": "found", "label": "Perth, Australia"})[
+        "hint"] == "Checked: Perth, Australia."
     p = W.setup_prefs(cfg_with(city="Xyzzy", city_source="typed"), {"query": "Xyzzy", "result": "not_found"})
     assert p["bad"] and "Couldn't find Xyzzy" in p["hint"]
     p = W.setup_prefs(cfg_with(city="Paris", city_source="typed", temp_unit="C"))

@@ -60,8 +60,8 @@
   "00:00": 9
  },
  "real zones": {
-  "Asia/Manila": 16,
-  "America/Chicago": 18
+  "Australia/Perth": 16,
+  "America/Matamoros": 18
  },
  "real kinds": {
   "TEXT": 34
@@ -81,11 +81,11 @@
  "parents (with childIds)": 7,
  "nesting depth>1": 5,
  "isFloating true": 0,
- "would show (dated / anytime) w/ Chicago": {
+ "would show (dated / anytime) w/ Matamoros": {
   "dated": 11,
   "anytime": 23
  },
- "would show w/ Manila": {
+ "would show w/ Perth": {
   "dated": 11,
   "anytime": 23
  },

@@ -12,7 +12,7 @@ from cal import config, contracts as C, log, tasks, ticktick, tz
 FX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "ticktick")
 TODAY = (2026, 12, 13, 12, 0, 6)
 NOW = 1797155465  # T0's fetched_at, 2026-12-13 09:51 UTC
-CHICAGO = tz.posix_for("America/Chicago")
+MATAMOROS = tz.posix_for("America/Matamoros")
 TOKEN = "0a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d"
 
 
@@ -66,7 +66,7 @@ def sec(**tt):
 
 def fetch(api, s=None, sleeps=None):
     return ticktick.fetch(TODAY, http=api, sleep=(sleeps.append if sleeps is not None else lambda s: None),
-                          sec=s or sec(), epoch=NOW, badge_rule=CHICAGO)
+                          sec=s or sec(), epoch=NOW, badge_rule=MATAMOROS)
 
 
 def test_fetch_follows_t0s_call_sequence_and_gives_expected(logs):

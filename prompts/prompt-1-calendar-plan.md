@@ -127,8 +127,8 @@ Questions after the I1 session (2026-12-13):
 
 | Question | Answer |
 |---|---|
-| Did the setup page open by itself? | "Yes and it my iphone 16 plus. also could you make the done button apart on the iphone when I am done with the captive portal as a note" |
-| What did the Time zone field show? | Asia/Manila |
+| Did the setup page open by itself? | "Yes and it my [phone model]. also could you make the done button apart on the iphone when I am done with the captive portal as a note" |
+| What did the Time zone field show? | [his time zone] |
 | Which city for the weather? | "Can't use use the location api browsers have and let me change if it isn't correct?" |
 
 Result (D-44): the browser's location API only runs on HTTPS pages, so it can't run on the setup page. The badge instead guesses its location once from its public IP, shows the city in the weather box, and the setup page's City field overrides it. After Connect, the portal answers Apple's probe with "Success" so the iPhone sheet shows **Done**. Both are in X1.

@@ -19,7 +19,7 @@ X0, Y0, BW, BH = M.WEATHER_BOX
 
 
 def box(**kw):
-    b = {"city": "Manila", "now": "86°", "at": "12:00 PM", "high": "93°", "low": "79°", "icon": "sun",
+    b = {"city": "Perth", "now": "86°", "at": "12:00 PM", "high": "93°", "low": "79°", "icon": "sun",
          "unit": "F", "note": None}
     b.update(kw)
     return b
@@ -99,7 +99,7 @@ def fake_net(monkeypatch, fail=()):
         if host in fail:
             raise W.WeatherError(host + " blocked")
         name = {W.IPWHO_HOST: "ip_ipwho.json", W.GEOCODE_HOST: "geocode_qualified.json",
-                W.FORECAST_HOST: "forecast_manila_c.json" if "celsius" in path else "forecast_manila_f.json"}[host]
+                W.FORECAST_HOST: "forecast_perth_c.json" if "celsius" in path else "forecast_perth_f.json"}[host]
         with open(os.path.join(WX, name), "rb") as f:
             return 200, f.read()
 
@@ -116,10 +116,10 @@ def test_first_wake_guesses_the_city_and_draws_the_box(env, monkeypatch):
     env.wake("timer")
     assert calls == [W.IPWHO_HOST, W.FORECAST_HOST]
     cfg = json.loads(env.fs[C.CONFIG_PATH])
-    assert (cfg["city"], cfg["city_source"], cfg["temp_unit"]) == ("Manila", "ip", "F")
+    assert (cfg["city"], cfg["city_source"], cfg["temp_unit"]) == ("Perth", "ip", "F")
     assert json.loads(env.fs[C.WEATHER_PATH])["now"] == 86
     texts = [op[3] for op in weather_ops(env) if op[0] == "text"]
-    assert "Manila" in texts and "86°" in texts and "H 93°" in texts
+    assert "Perth" in texts and "86°" in texts and "H 93°" in texts
     line = env.wakes()[-1].split(",")
     assert line[0] == "2" and line[-2] == "located+ok"
 
@@ -146,7 +146,7 @@ def test_temperature_change_redraws(env, monkeypatch):
     env.now["t"] += 3600
 
     def warmer(host, path, *a, **k):
-        d = json.load(open(os.path.join(WX, "forecast_manila_f.json")))
+        d = json.load(open(os.path.join(WX, "forecast_perth_f.json")))
         d["current"]["temperature_2m"] = 88.0
         return 200, json.dumps(d).encode()
 

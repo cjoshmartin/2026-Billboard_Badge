@@ -115,7 +115,7 @@ def x1_cases(st, dec, aug_status):
     """X1: the weather box (cal/screens/wbox.py) in a 5-row and a 6-row month,
     each icon, stale data and a city that wasn't found."""
     def box(**kw):
-        b = {"city": "Manila", "now": "86\u00b0", "at": "12:00 PM", "high": "93\u00b0", "low": "79\u00b0",
+        b = {"city": "Perth", "now": "86\u00b0", "at": "12:00 PM", "high": "93\u00b0", "low": "79\u00b0",
              "icon": "sun", "unit": "F", "note": None}
         b.update(kw)
         return b

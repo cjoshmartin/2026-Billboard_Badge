@@ -329,7 +329,7 @@ def draw_month(d, year, month, today, x0, y0, x1, y1, tasks=TASKS):
 
 # X1 (D-43, D-44): the weather under the grid, in R3's space (x 416..934,
 # y 584..647). Black only. The badge draws it from cal/screens/wbox.py.
-WEATHER = {"city": "Manila", "now": "86°", "at": "at 12:00 PM", "high": "H 93°", "low": "L 79°"}
+WEATHER = {"city": "Perth", "now": "86°", "at": "at 12:00 PM", "high": "H 93°", "low": "L 79°"}
 
 
 def sun(d, x, y):
