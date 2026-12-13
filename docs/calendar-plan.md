@@ -329,6 +329,8 @@ These let R1, W1 and S1 be built at the same time against fixtures, I1 run end t
 
 **C-7 TickTick API** (T1): `ticktick.fetch(now) -> list[task dict as C-1]` (raises `AuthError` or `FetchError`), `ticktick.connected() -> bool`.
 
+**C-8 `/data/weather.json`** (X1, approved with D-43/D-44): `{"v":1, "fetched_at": epoch, "city": "Manila", "unit": "F", "now": 86, "code": 1, "high": 93, "low": 79}`, written by `cal/weather.py` (whole degrees in `unit`; `code` is today's WMO code from Open-Meteo). C-2 gains `city`, `lat`, `lon` (null until known), `city_source` (`"ip"`, `"typed"` or null) and `temp_unit` (`"F"` default, or `"C"`). `contracts.validate_weather()`; fixtures in `tests/fixtures/weather/`.
+
 ## 7. Power
 
 The awake times are **measured** (I1, 2026-12-13, on the badge with demo tasks). The currents are estimates, because there's no meter (D-22): about 110 mA awake (80 to 150), and P0's datasheet sleep figures.

@@ -11,5 +11,10 @@
  "week_start": 0,
  "clock_24h": false,
  "low_battery_pct": 10,
- "task_source": "demo"
+ "task_source": "demo",
+ "city": null,
+ "lat": null,
+ "lon": null,
+ "city_source": null,
+ "temp_unit": "F"
 }

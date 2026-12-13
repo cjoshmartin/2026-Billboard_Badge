@@ -109,13 +109,33 @@ def _tz_field(tz):
             '<p class="h">Used for \'today\' and the midnight update.</p>' % (esc(tz or ""), _zones()))
 
 
+def _wx_fields(wx):
+    """X1: City (optional; blank = find it from the internet address) and
+    °F / °C. wx: weather.setup_prefs()'s dict, with the phone's last entry."""
+    wx = wx or {"city": "", "unit": "F", "hint": "Leave blank to find it automatically.", "bad": False}
+    unit = wx.get("unit") or "F"
+    radio = "".join('<label class="r"><input type="radio" name="unit" value="%s"%s> &deg;%s</label>'
+                    % (u, " checked" if u == unit else "", u) for u in ("F", "C"))
+    return ('<label for="city">City for the weather</label><input id="city" name="city" value="%s" '
+            'maxlength="64" placeholder="Leave blank to find it automatically" autocorrect="off" '
+            'spellcheck="false"><p class="h%s">%s</p><label>Temperature</label><div class="rs">%s</div>'
+            % (esc(wx.get("city") or ""), " bad" if wx.get("bad") else "", esc(wx.get("hint") or ""), radio))
+
+
+def _wx_hidden(wx):
+    if not wx:
+        return ""
+    return ('<input type="hidden" name="city" value="%s"><input type="hidden" name="unit" value="%s">'
+            % (esc(wx.get("city") or ""), esc(wx.get("unit") or "F")))
+
+
 def _pw_field(label="Password"):
     return ('<label for="pw">%s</label><input id="pw" name="psk" type="password" maxlength="64" '
             'autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">'
             '<button type="button" id="sp" class="sp" hidden>Show password</button>' % label)
 
 
-def network(ssid, net, tz=None):
+def network(ssid, net, tz=None, wx=None):
     """Step 2. net is the netlist entry, or None for a typed (hidden) network."""
     other = net is None
     body = '<form id="cf" method="post" action="/connect">'
@@ -129,6 +149,7 @@ def network(ssid, net, tz=None):
     if other or net["lock"]:
         body += _pw_field()
     body += _tz_field(tz)
+    body += _wx_fields(wx)
     body += '<button id="go" class="btn" type="submit">Connect</button></form>'
     body += '<a class="btn o" href="/?pick=1">Pick another network</a>'
     return page("network", esc(ssid) if not other else "Other network", body)
@@ -141,15 +162,29 @@ def connecting(ssid):
     return page("connecting", "Connecting", body, refresh=True)
 
 
-def connected(ssid):
+def weather_line(saved):
+    """X1: what happens to the weather, from weather.save_setup()'s result."""
+    if not saved:
+        return ""
+    what, city, unit = saved
+    if what == "typed":
+        s = "Will look up %s after setup, in &deg;%s." % (esc(city), unit)
+    elif what == "auto" or not city:
+        s = "The weather finds your city by itself after setup, in &deg;%s." % unit
+    else:
+        s = "Weather for %s, in &deg;%s." % (esc(city), unit)
+    return "<br>" + s
+
+
+def connected(ssid, saved=None):
     body = ('<div class="c"><div class="ok">&#10003;</div><h2>Connected</h2>'
-            '<p>The calendar joined %s.<br>It loads on the badge in about a minute.</p></div>'
+            '<p>The calendar joined %s.<br>It loads on the badge in about a minute.%s</p></div>'
             '<form method="post" action="/done"><button class="btn" type="submit">Done</button></form>'
-            % esc(ssid))
+            % (esc(ssid), weather_line(saved)))
     return page("connected", "All set", body)
 
 
-def failed(ssid, reason, tz=None, hidden=False, msg=None):
+def failed(ssid, reason, tz=None, hidden=False, msg=None, wx=None):
     body = ('<div class="e"><b>Couldn\'t join %s</b>%s<br>Nothing was saved.</div>'
             % (esc(ssid or "the network"), esc(msg or message(reason))))
     body += '<form id="cf" method="post" action="/connect">'
@@ -160,6 +195,7 @@ def failed(ssid, reason, tz=None, hidden=False, msg=None):
         body += '<input type="hidden" name="ssid" value="%s">' % esc(ssid or "")
     body += _pw_field()
     body += '<input type="hidden" id="tz" name="tz" value="%s">' % esc(tz or "")
+    body += _wx_hidden(wx)
     body += '<button id="go" class="btn" type="submit">Try again</button></form>'
     body += '<a class="btn o" href="/?pick=1">Pick another network</a>'
     return page("failed", "Try again", body)
@@ -171,21 +207,37 @@ def done():
     return page("done", "All set", body)
 
 
+def _wx_state(sess):
+    """The weather fields: the saved values, or what the phone sent last."""
+    prefs = getattr(sess, "prefs", None)
+    if prefs is None:
+        return None
+    wx = dict(prefs)
+    city, unit = getattr(sess, "wx", (None, None))
+    if city is not None and city != prefs.get("city"):
+        wx.update(city=city, hint="Will look up %s after setup." % city if city else
+                  "Leave blank to find it automatically.", bad=False)
+    if unit:
+        wx["unit"] = unit
+    return wx
+
+
 def render(sess, query):
     """The page for GET / given the portal's state and the query string dict."""
     st = sess.state
     if st == "connecting":
         return connecting(sess.ssid)
     if st == "connected":
-        return connected(sess.ssid)
+        return connected(sess.ssid, getattr(sess, "wx_saved", None))
     if st == "done":
         return done()
+    wx = _wx_state(sess)
     if "s" in query:
         net = netlist.find(sess.networks, query["s"])
         if net and not net["refuse"]:
-            return network(net["ssid"], net, sess.tz)
+            return network(net["ssid"], net, sess.tz, wx)
     if "other" in query:
-        return network("", None, sess.tz)
+        return network("", None, sess.tz, wx)
     if st == "failed" and "pick" not in query and "scan" not in query:
-        return failed(sess.ssid, sess.reason, sess.tz, sess.hidden, sess.message)
+        return failed(sess.ssid, sess.reason, sess.tz, sess.hidden, sess.message, wx)
     return choose(sess.networks, sess.notice)

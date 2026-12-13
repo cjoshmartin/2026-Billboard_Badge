@@ -22,6 +22,8 @@ for name, call, args in spec:
     t0 = time.ticks_ms()
     if call == "calendar_changed":
         h = screens.calendar(*args, footer="changed")
+    elif call == "calendar_weather":  # X1
+        h = screens.calendar(*args[:4], footer="updated", weather=args[4])
     elif call == "calendar":
         h = screens.calendar(*args, footer="updated")
     else:

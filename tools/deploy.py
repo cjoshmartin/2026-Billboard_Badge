@@ -6,6 +6,7 @@
     tools/deploy.py --who p0 --dry-run     # say what would change
     tools/deploy.py --who p0 --no-reset    # leave the board at the REPL
     tools/deploy.py --who p0 --follow 40   # after the reset, print the boot log
+    tools/deploy.py --who p0 --no-mpy      # copy cal/*.py as source (no precompiling)
 
 Needs your board lock (tools/badge.py lock). Never copies tests/, except the
 demo-task fixtures, which go to /cal/demo/ for cal/source_demo.py. Never
@@ -13,13 +14,23 @@ touches runtime files in /data (config.json, secrets.json, dev.json,
 dev_wifi.json, tasks.json, log.txt, last_frame.bin, hwconf): they aren't in
 the repo. Files in /cal and /lib that the repo doesn't have are removed, so
 the board matches the branch you deploy from.
+
+Precompiled /cal (X1): every cal/**/*.py goes to the badge as a .mpy made by
+mpy-cross from the same lv_micropython tree as the firmware (bytecode only,
+mpy v6.3), so a wake doesn't spend ~2.5 s compiling. The .py files are then
+removed from /cal (MicroPython imports a .py before a .mpy). main.py, boot.py
+and lib/ (viper code) stay source. Without mpy-cross it falls back to .py and
+says so. Tracebacks keep file names and line numbers.
 """
 
 import argparse
 import fnmatch
 import hashlib
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -33,6 +44,8 @@ SKIP_FILES = ("*.pyc", ".DS_Store", "*.swp", "*~")
 EXTRA = [("tests/fixtures", "tasks_*.json", "/cal/demo")]
 PRUNE_DIRS = ("/cal", "/lib")  # the repo owns everything in these
 # Left on the board by the app switcher and its apps (removed in P0, D-21)
+MPY_DIRS = ("/cal/",)  # precompiled to .mpy (bytecode); lib/ has viper code, left alone
+MPY_VERSION = "mpy v6.3"  # the firmware's sys.implementation._mpy == 774
 OBSOLETE = ("/apps", "/data/gallery", "/data/graphics", "/data/schedule.csv",
             "/data/app_list", "/data/user_apps.py")
 
@@ -53,6 +66,39 @@ def local_files(src=SRC):
         for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
             if fnmatch.fnmatch(f, pat):
                 out[dest + "/" + f] = os.path.join(d, f)
+    return out
+
+
+def find_mpy_cross():
+    """mpy-cross built from the firmware's own lv_micropython tree, or None."""
+    cands = [os.environ.get("MPY_CROSS")]
+    for root in (REPO, os.path.dirname(os.path.dirname(REPO))):  # a worktree -> the calendar checkout
+        cands.append(os.path.join(root, "firmware/sim/lv_micropython/mpy-cross/build/mpy-cross"))
+    cands.append(shutil.which("mpy-cross"))
+    for c in cands:
+        if c and os.path.isfile(c) and os.access(c, os.X_OK):
+            try:
+                v = subprocess.run([c, "--version"], capture_output=True, text=True, timeout=10).stdout
+            except (OSError, subprocess.SubprocessError):
+                continue
+            if MPY_VERSION in v:
+                return c
+    return None
+
+
+def precompile(local, mpy_cross, out_dir):
+    """Replace /cal/**.py in `local` with .mpy files compiled into out_dir."""
+    out = {}
+    for remote, lp in local.items():
+        if remote.endswith(".py") and remote.startswith(MPY_DIRS):
+            rm = remote[:-3] + ".mpy"
+            dst = os.path.join(out_dir, rm.lstrip("/"))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            subprocess.run([mpy_cross, "-s", remote.lstrip("/"), "-o", dst, lp], check=True,
+                           capture_output=True, timeout=60)
+            out[rm] = dst
+        else:
+            out[remote] = lp
     return out
 
 
@@ -77,10 +123,18 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-reset", action="store_true")
     ap.add_argument("--follow", type=float, default=0, help="print the boot log for up to N s")
+    ap.add_argument("--no-mpy", action="store_true", help="copy cal/*.py as source, not precompiled")
     args = ap.parse_args(argv)
     try:
         badge.require_lock(args.who)
         local = local_files()
+        if not args.no_mpy:
+            mc = find_mpy_cross()
+            if mc:
+                local = precompile(local, mc, tempfile.mkdtemp(prefix="deploy-mpy-"))
+                print("precompiled /cal with", mc)
+            else:
+                print("no mpy-cross (%s): copying /cal as .py" % MPY_VERSION)
         t0 = time.time()
         with badge.Board(args.port) as b:
             b.enter_raw()

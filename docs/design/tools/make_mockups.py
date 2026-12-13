@@ -285,12 +285,39 @@ def draw_month(d, year, month, today, x0, y0, x1, y1, tasks=TASKS):
         d.line([x0, y + (r + 1) * ch, x0 + cw * 7, y + (r + 1) * ch], fill=BLACK, width=1)
 
 
-def screen_calendar(offline=None, tasks=TASKS, anytime=()):
+# X1 (D-43, D-44): the weather under the grid, in R3's space (x 416..934,
+# y 584..647). Black only. The badge draws it from cal/screens/wbox.py.
+WEATHER = {"city": "Manila", "now": "86°", "at": "at 12:00 PM", "high": "H 93°", "low": "L 79°"}
+
+
+def sun(d, x, y):
+    d.ellipse([x + 12, y + 12, x + 31, y + 31], fill=BLACK)
+    for bx, by, bw, bh in ((20, 0, 4, 8), (20, 36, 4, 8), (0, 20, 8, 4), (36, 20, 8, 4),
+                           (6, 6, 5, 5), (33, 6, 5, 5), (6, 33, 5, 5), (33, 33, 5, 5)):
+        d.rectangle([x + bx, y + by, x + bx + bw - 1, y + by + bh - 1], fill=BLACK)
+
+
+def draw_weather(d, w=WEATHER):
+    x0, y0, x1, h = LIST_W + PAD + 8, 584, 934, 64
+    sun(d, x0, y0 + (h - 44) // 2)
+    big = font("Bold", 48)
+    d.text((x0 + 58, y0 + h // 2), w["now"], font=big, fill=BLACK, anchor="lm")
+    mid = x0 + 58 + 112
+    d.text((mid, y0 + 8), w["city"], font=font("Bold", 18), fill=BLACK)
+    d.text((mid, y0 + 36), w["at"], font=font("Medium", 18), fill=BLACK)
+    f = font("Bold", 24)
+    d.text((x1, y0 + 4), w["high"], font=f, fill=BLACK, anchor="ra")
+    d.text((x1, y0 + h - 4), w["low"], font=f, fill=BLACK, anchor="rd")
+
+
+def screen_calendar(offline=None, tasks=TASKS, anytime=(), weather=WEATHER):
     img = Image.new("RGB", (W, H), WHITE)
     d = ImageDraw.Draw(img)
     draw_list(d, offline, tasks, anytime)
     d.line([LIST_W, PAD, LIST_W, H - PAD], fill=BLACK, width=2)
     draw_month(d, TODAY.year, TODAY.month, TODAY, LIST_W + PAD + 8, PAD, W - PAD, H - PAD, tasks)
+    if weather:
+        draw_weather(d, weather)
     return img
 
 
@@ -387,11 +414,15 @@ PW, PH = 390, 844
 INK, MUTED, LINE, ACCENT, BG, CARD = (17, 17, 17), (110, 110, 110), (225, 225, 225), (214, 40, 40), (247, 246, 243), (255, 255, 255)
 
 
-def phone(title, body):
+def phone(title, body, sheet="Cancel"):
     img = Image.new("RGB", (PW, PH), BG)
     d = ImageDraw.Draw(img)
     d.rounded_rectangle([0, 0, PW - 1, PH - 1], radius=44, outline=(40, 40, 40), width=6)
     d.text((28, 24), "9:41", font=font("SemiBold", 15), fill=INK)
+    # the iOS sign-in sheet's corner button: Cancel, then Done once the badge
+    # answers Apple's probe with Success after Connect (X1, D-44)
+    d.text((PW - 28, 46), sheet, font=font("SemiBold" if sheet == "Done" else "Medium", 15),
+           fill=(10, 100, 230), anchor="ra")
     d.text((28, 70), "CALENDAR SETUP", font=font("Bold", 12), fill=ACCENT)
     d.text((28, 90), title, font=font("ExtraBold", 28), fill=INK)
     body(d, 150)
@@ -448,7 +479,25 @@ def page_password(d, y):
     y += 26
     y = field(d, y, "TIME ZONE (from this phone)", "America/New_York")
     d.text((28, y - 10), "Used for 'today' and the midnight update.", font=font("Medium", 13), fill=MUTED)
-    y += 40
+    y += 26
+    # X1: the weather's city (blank: found from the internet address) and units
+    d.text((28, y), "CITY FOR THE WEATHER", font=font("SemiBold", 13), fill=MUTED)
+    d.rounded_rectangle([28, y + 20, PW - 28, y + 66], radius=10, fill=CARD, outline=LINE, width=2)
+    d.text((44, y + 33), "Leave blank to find it automatically", font=font("Medium", 15), fill=(160, 160, 160))
+    y += 84
+    d.text((28, y - 10), "Leave blank to find it automatically.", font=font("Medium", 13), fill=MUTED)
+    y += 22
+    d.text((28, y), "TEMPERATURE", font=font("SemiBold", 13), fill=MUTED)
+    half = (PW - 56 - 10) // 2
+    for i, u in enumerate(("°F", "°C")):
+        bx = 28 + i * (half + 10)
+        d.rounded_rectangle([bx, y + 20, bx + half, y + 66], radius=10, fill=CARD, outline=LINE, width=2)
+        cx = bx + half // 2 - 18
+        d.ellipse([cx, y + 35, cx + 15, y + 50], outline=INK, width=2)
+        if i == 0:
+            d.ellipse([cx + 4, y + 39, cx + 11, y + 46], fill=INK)
+        d.text((cx + 24, y + 33), u, font=font("Medium", 17), fill=INK)
+    y += 90
     button(d, y, "Connect")
 
 
@@ -471,10 +520,11 @@ def page_done(d, y):
     f = font("Bold", 22)
     s = "Connected"
     d.text(((PW - text_w(d, s, f)) / 2, cy + 70), s, font=f, fill=INK)
-    for i, s in enumerate(["The calendar joined Martin-Home.", "Next: connect TickTick on the badge."]):
+    for i, s in enumerate(["The calendar joined Martin-Home.", "It loads on the badge in about a minute.",
+                           "The weather finds your city by itself", "after setup, in °F."]):
         f2 = font("Medium", 15)
         d.text(((PW - text_w(d, s, f2)) / 2, cy + 110 + i * 24), s, font=f2, fill=MUTED)
-    button(d, cy + 190, "Done")
+    button(d, cy + 230, "Done")
 
 
 def page_failed(d, y):
@@ -497,7 +547,7 @@ def phones():
     d = ImageDraw.Draw(sheet)
     for i, (title, body) in enumerate(pages):
         x = gap + i * (PW + gap)
-        sheet.paste(phone(title, body), (x, gap))
+        sheet.paste(phone(title, body, "Done" if body is page_done else "Cancel"), (x, gap))
         d.text((x + 4, PH + gap + 8), f"{i + 1}. {title}", font=font("Bold", 18), fill=INK)
     return sheet
 
