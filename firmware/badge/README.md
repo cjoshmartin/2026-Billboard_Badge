@@ -40,6 +40,15 @@ If nobody sets it up within 10 minutes, the setup network closes. The setup scre
 
 RESET and power-on give the same LED feedback. Scheduled wakes keep the LEDs dark.
 
+## Remote control (from GitHub)
+
+Edit [`remote/badge.json`](../../remote/badge.json) on `main` from the GitHub app, and the badge picks it up at its next wake (or at once with a press of the update button). It can set the city, °F/°C, the wake times and the low-battery level, force one full refresh (`"refresh"`), and install a new firmware version (`"firmware": "badge-2"`). What each key does, with examples: [`remote/README.md`](../../remote/README.md). Releasing a version: [`remote/RELEASING.md`](../../remote/RELEASING.md).
+
+* **A key in the file wins over the badge's own setting; take it out and the badge's own setting is back.** The setup page still changes the badge's own settings.
+* A broken, missing or unreachable file changes nothing, and never makes a wake fail or flash red.
+* **The file is public:** never put a password or the TickTick code in it. **Anyone who can commit to the repository can install code on the badge** (only Josh today).
+* A firmware install downloads the build, checks every file's sha256, swaps it in and restarts. If the new version doesn't finish 2 wakes in a row, the next start puts the old one back by itself (`fwguard.py`, which only a USB deploy changes).
+
 ## When the battery is low
 
 Below 10 % (on battery) it draws **Charge me** once and stops updating. It checks for USB every hour, so after you plug in USB-C it comes back within the hour, or at once if you press the update button.
@@ -69,6 +78,9 @@ The footer reads `Changed 7:00 AM`: when the list last changed, not when it last
 | `/data/log.txt` | The last ~16 KB of log lines (secrets masked) |
 | `/data/wakes.txt` | One line per wake: why it woke, awake time, what the panel did, battery, Wi-Fi, fetch |
 | `/data/dev.json` | Developer switches (below). Normally `{"stay_awake": false}` |
+| `/data/remote.json`, `/data/remote_state.json` | The last good remote overrides; the refresh value seen, the remote city's coordinates, the last failed install |
+| `/cal/version.json` | Which firmware version this is (`ref`, `commit`): written by `tools/deploy.py` or a remote install |
+| `/fwguard.py`, `/upd/` | The update guard (swap, trial, rollback) and its working folder: `state.json` while an update is in progress, `last.json` (what happened last), `prev/` (the version before) |
 
 ## Reading the log
 
@@ -98,5 +110,7 @@ It prints one line per wake (reason, awake time, refresh path, battery voltage a
 | `"demo_tasks_day": "2026-12-12"` | Pin the demo tasks' dates to that day (by default they move with today) |
 | `"portal_timeout_s": 120` | A shorter setup portal |
 | `"partial_updates": true`, `"partial_cap": 8` | R2's partial updates (off: D-40) |
+| `"remote_branch": "c1-test-remote"` | Read the remote file from another branch (tests) |
+| `"remote_off": true` | Don't read the remote file at all |
 
 With `stay_awake` off the badge is asleep most of the time, and USB serial is gone while it sleeps. `tools/badge.py wait-port --timeout 700` catches the next wake. Any `tools/badge.py` command then stops the wake (Ctrl-C), and `run` restarts it cleanly with `main.py` skipped. After a Ctrl-C the watchdog still resets the board 3 minutes later, unless `stay_awake` was on.

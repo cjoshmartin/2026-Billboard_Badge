@@ -195,7 +195,7 @@ def test_check_logs_changes_and_caches(fs):
     g = getter(200, {"v": 1, "units": "C"})
     r = R.check(getter=g)
     assert r["did"] == "changed" and r["ov"] == {"temp_unit": "C"}
-    assert g.calls == ["/cjoshmartin/2026-Billboard_Badge/main/remote/badge.json"]
+    assert g.calls == ["/cjoshmartin/E-paper-TickTick-calendar/main/remote/badge.json"]
     assert R.check(getter=g)["did"] == "same"
     r = R.check(getter=getter(200, {"v": 1}))
     assert r["did"] == "changed" and r["ov"] == {}
@@ -215,7 +215,7 @@ def test_bad_or_unreachable_file_changes_nothing(fs, status, body, did):
 def test_branch_switch_and_off(fs):
     g = getter(200, {"v": 1})
     R.check({"remote_branch": "c1-test-remote"}, getter=g)
-    assert g.calls == ["/cjoshmartin/2026-Billboard_Badge/c1-test-remote/remote/badge.json"]
+    assert g.calls == ["/cjoshmartin/E-paper-TickTick-calendar/c1-test-remote/remote/badge.json"]
     assert R.check({"remote_off": True}, getter=g)["did"] == "off" and len(g.calls) == 1
 
 
@@ -309,7 +309,7 @@ def _stage(man_bytes, bundle, ref="c1-test-x", **kw):
 def test_stage_a_real_build(build, badge):
     man, mb, bundle = build
     assert R.build_path("c1-test-x", "manifest.json") == \
-        "/cjoshmartin/2026-Billboard_Badge/badge-builds/builds/c1-test-x/manifest.json"
+        "/cjoshmartin/E-paper-TickTick-calendar/badge-builds/builds/c1-test-x/manifest.json"
     feeds = _stage(mb, bundle)
     st = G.read_json(G.STATE)
     assert st["phase"] == "staged" and st["ref"] == "c1-test-x" and st["commit"] == "f" * 40

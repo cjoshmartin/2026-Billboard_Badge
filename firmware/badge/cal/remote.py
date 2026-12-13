@@ -35,7 +35,7 @@ import os
 
 from cal import contracts as C
 
-REPO = "cjoshmartin/2026-Billboard_Badge"
+REPO = "cjoshmartin/E-paper-TickTick-calendar"
 HOST = "raw.githubusercontent.com"
 BRANCH = "main"
 FILE = "remote/badge.json"
