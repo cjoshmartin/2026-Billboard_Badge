@@ -1,7 +1,8 @@
 # Calendar case: build and check (case plan §3). Run from hardware/calendar_case/.
 #   make stl        the case, wall dock and TPU feet (E1) and the coupons (E0), as printed (stl/)
-#   make 3mf        Bambu Studio projects for Josh's A1 (0.20 mm Standard, no supports): calendar_case,
-#                   wall_dock (Bambu PLA Basic), tpu_feet (Bambu TPU 95A HF), coupons
+#   make 3mf        Bambu Studio projects for Josh's A1 (0.20 mm Standard, no supports): calendar_case_all
+#                   (three plates: case, dock, feet), calendar_case, wall_dock (Bambu PLA Basic),
+#                   tpu_feet (Bambu TPU 95A HF), coupons
 #   make previews   PNGs (previews/)
 #   make check      every check; ends with CASE OK or a list of failures
 #   make all        all of the above
@@ -27,7 +28,7 @@ CLEAN        := $(PY) tools/clean_mesh.py
 render       = @mkdir -p $(dir $(1)) && $(SCAD) -o $(1:.stl=.off) $(2) && $(CLEAN) $(1:.stl=.off) $(1) && rm -f $(1:.stl=.off)
 
 E1_STLS      := stl/calendar_case.stl stl/wall_dock.stl stl/tpu_feet.stl
-E1_3MF       := 3mf/calendar_case.3mf 3mf/wall_dock.3mf 3mf/tpu_feet.3mf
+E1_3MF       := 3mf/calendar_case_all.3mf 3mf/calendar_case.3mf 3mf/wall_dock.3mf 3mf/tpu_feet.3mf
 CASE_PARTS   := case body fixed leg leg_open leg_play levers levers_pressed
 E1_CHECK     := $(foreach p,$(CASE_PARTS),build/case_$(p).stl) build/case_nolabels.stl \
                 build/dock_docked.stl build/dock_nolabels.stl build/feet_in_place.stl build/usb_cable.stl \
@@ -61,7 +62,7 @@ stl: openscad-version $(E1_STLS) $(COUPON_STLS)
 3mf: $(E1_3MF) 3mf/coupons.3mf
 previews: openscad-version $(PREVIEWS)
 
-check: openscad-version stl/coupons.stl $(CHECK_STLS) $(E1_STLS) $(E1_CHECK)
+check: openscad-version stl/coupons.stl $(CHECK_STLS) $(E1_STLS) $(E1_CHECK) 3mf/calendar_case_all.3mf
 	$(PY) tools/run_checks.py
 
 # ---- E1: the case, the wall dock and the TPU feet ----
@@ -71,6 +72,10 @@ stl/wall_dock.stl: $(DOCK_SRC) tools/clean_mesh.py
 	$(call render,$@,-D 'dock_part="print"' wall_dock.scad)
 stl/tpu_feet.stl: $(FEET_SRC) tools/clean_mesh.py
 	$(call render,$@,-D 'feet_part="print"' tpu_feet.scad)
+# everything in one project: plate 1 the case, 2 the dock (PLA), 3 the feet (TPU)
+3mf/calendar_case_all.3mf: $(E1_STLS) tools/project_all.py tools/slice_bambu.py
+	@mkdir -p $(@D)
+	$(PY) tools/project_all.py $@
 3mf/calendar_case.3mf: stl/calendar_case.stl tools/slice_bambu.py
 	@mkdir -p $(@D)
 	$(PY) tools/slice_bambu.py --printer $(PRINTER) --project $@ $<
