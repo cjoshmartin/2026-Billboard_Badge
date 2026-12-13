@@ -19,7 +19,10 @@ def kinds(rows):
 
 def row_bottom(row):
     k, y = row[0], row[1]
-    return y + {"group": L.GROUP_H, "task": L.ROW_H, "item": L.ITEM_H, "more": L.MORE_H, "empty": L.ROW_H}[k]
+    h = {"group": L.GROUP_H, "task": L.ROW_H, "item": L.ITEM_H, "more": L.MORE_H, "empty": L.ROW_H}[k]
+    if k in ("task", "item") and row[-1]:  # R4: a second line
+        h += L.WRAP_H
+    return y + h
 
 
 def check_invariants(rows, tasks, bottom=L.BOTTOM):
@@ -107,7 +110,7 @@ def test_long_titles_are_cut_with_dots(fixture):
     cut = [r for r in titles if r[2].endswith(F.ELLIPSIS)]
     assert len(cut) >= 4
     for r in titles:
-        _, _, title, meta, bang, overdue, mw = r
+        _, _, title, meta, bang, overdue, mw = r[:7]  # R4 added line2
         room = L.X1 - L.TEXT_X - mw - (L.BANG_W if bang else 0)
         assert F.text_width(title, F.TASK) <= room
     for r in rows:

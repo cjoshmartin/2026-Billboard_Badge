@@ -31,7 +31,10 @@ TODAY = dt.date(2026, 12, 12)
 
 # (due date, time or None, title, priority 0/1/3/5)
 TASKS = [
-    (dt.date(2026, 11, 28), None, "Renew car registration", 5),
+    # R4 (D-48): one long title, to show a title wrapping onto a second line.
+    # The frozen fixture (tasks_dec2026.json) keeps "Renew car registration";
+    # the golden image r4-main-wrapped draws this list on the badge's code.
+    (dt.date(2026, 11, 28), None, "Renew car registration and book the emissions test", 5),
     (dt.date(2026, 12, 9), None, "Return library books", 0),
     (dt.date(2026, 12, 10), None, "Email landlord about heater", 3),
     (dt.date(2026, 12, 12), "3:30 PM", "Pick up dry cleaning", 0),
@@ -101,6 +104,20 @@ def ellipsize(d, s, f, max_w):
     while s and text_w(d, s + "…", f) > max_w:
         s = s[:-1]
     return s.rstrip() + "…"
+
+
+def wrap2(d, s, f, w1, w2):
+    """R4 (D-48): (line 1, line 2) broken at a word (mid-word if the first word
+    is too wide), line 2 cut with "…"; line 2 is None when `s` fits `w1`."""
+    if text_w(d, s, f) <= w1:
+        return s, None
+    n = len(s)
+    while n and text_w(d, s[:n], f) > w1:
+        n -= 1
+    cut = s.rfind(" ", 0, n + 1)
+    if cut > 0:
+        return s[:cut].rstrip(), ellipsize(d, s[cut:].lstrip(), f, w2)
+    return s[:n], ellipsize(d, s[n:].lstrip(), f, w2)
 
 
 def qr(d, data, x, y, size, color=BLACK):
@@ -191,15 +208,25 @@ def draw_list(d, offline=None, tasks=TASKS, anytime=()):
         rows.append(("group", "ANYTIME", BLACK))
         rows += [("task", (None, None, a, 0), False) for a in anytime]
 
-    shown = 0
+    # Pass 1: which rows fit with one-line titles (as before R4).
+    fit, more, yy = [], 0, y
     for i, row in enumerate(rows):
         remaining = sum(1 for r in rows[i:] if r[0] == "task")
         # A task needs its own row plus room for the "+ N more" line after it;
         # a group header also needs room for its first task, so it's never orphaned.
         h_need = {"group": row_h * 3 + 6, "task": row_h * 2, "sub": sub_h + row_h}[row[0]]
-        if remaining > 0 and y + h_need > bottom:
-            d.text((x0, y + 4), f"+ {remaining} more in TickTick", font=f_meta, fill=BLACK)
+        if remaining > 0 and yy + h_need > bottom:
+            more = remaining
             break
+        fit.append(row)
+        yy += {"group": row_h + 6, "task": row_h, "sub": sub_h}[row[0]]
+    # R4 (D-48): the height left over is spare; cut titles and items wrap onto a
+    # second line (21 px), top first, while it lasts. Nothing else moves off.
+    spare = bottom - yy - (row_h if more else 0)
+    wrap_h = 21
+
+    shown = 0
+    for row in fit:
         if row[0] == "group":
             y += 6
             d.text((x0, y + 4), row[1], font=f_group, fill=row[2])
@@ -209,7 +236,13 @@ def draw_list(d, offline=None, tasks=TASKS, anytime=()):
             color = RED if row[2] else BLACK
             sx = x0 + 26
             d.rectangle([sx, y + 6, sx + 11, y + 17], outline=color, width=2)
-            d.text((sx + 20, y + 2), ellipsize(d, row[1], f_sub, x1 - sx - 20), font=f_sub, fill=color)
+            w = x1 - sx - 20
+            line1, line2 = wrap2(d, row[1], f_sub, w, w) if spare >= wrap_h else (ellipsize(d, row[1], f_sub, w), None)
+            d.text((sx + 20, y + 2), line1, font=f_sub, fill=color)
+            if line2:
+                d.text((sx + 20, y + 2 + wrap_h), line2, font=f_sub, fill=color)
+                spare -= wrap_h
+                y += wrap_h
             y += sub_h
         else:
             due, time_s, title, prio = row[1]
@@ -221,11 +254,20 @@ def draw_list(d, offline=None, tasks=TASKS, anytime=()):
             if prio == 5:
                 d.text((x1 - mw - 14, y + 2), "!", font=font("ExtraBold", 20), fill=RED)
                 mw += 18
-            d.text((tx, y + 4), ellipsize(d, title, f_task, x1 - tx - mw), font=f_task, fill=color)
+            w1 = x1 - tx - mw
+            line1, line2 = (wrap2(d, title, f_task, w1, x1 - tx) if spare >= wrap_h
+                            else (ellipsize(d, title, f_task, w1), None))
+            d.text((tx, y + 4), line1, font=f_task, fill=color)
             if meta:
                 d.text((x1 - text_w(d, meta, f_meta), y + 4), meta, font=f_meta, fill=color)
+            if line2:  # hangs under the title, runs to the right edge
+                d.text((tx, y + 4 + wrap_h), line2, font=f_task, fill=color)
+                spare -= wrap_h
+                y += wrap_h
             y += row_h
             shown += 1
+    if more:
+        d.text((x0, y + 4), f"+ {more} more in TickTick", font=f_meta, fill=BLACK)
 
     # footer
     fy = H - PAD - 18

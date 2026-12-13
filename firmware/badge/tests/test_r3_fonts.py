@@ -172,7 +172,7 @@ def test_titles_meta_and_bang_dont_touch(fixture, fx):
     for r in rows:
         if r[0] != "task":
             continue
-        _, y, title, meta, bang, overdue, mw = r
+        _, y, title, meta, bang, overdue, mw = r[:7]  # R4 added line2
         end = L.TEXT_X + F.text_width(title, F.TASK)
         meta_x = L.X1 - F.text_width(meta, F.META) if meta else L.X1
         assert end <= meta_x - 8 or not meta, r
