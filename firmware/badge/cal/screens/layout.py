@@ -174,14 +174,15 @@ def fit(today, tasks, top=TOP, bottom=BOTTOM, clock_24h=False, wrap_titles=True)
     """The rows that fit between `top` and `bottom`, as a list of
 
         ("group", y, label, kind)
-        ("task", y, title, meta, bang, overdue, mw)
-        ("item", y, text, overdue)
+        ("task", y, title, meta, bang, overdue, mw, line2)
+        ("item", y, text, overdue, line2)
         ("more", y, n)
         ("empty", y)
 
-    plus the number of tasks shown. `y` is each row's top. With `wrap`
-    (R4, D-48) task and item rows carry one more field, `line2`: the second
-    line of the title or item, or None; a row with a line2 is WRAP_H taller."""
+    plus the number of tasks shown. `y` is each row's top. `line2` (R4, D-48)
+    is the second line of a wrapped title or item, or None; a row with one is
+    WRAP_H taller. `wrap_titles=False` gives the one-line layout (no line2
+    field), the one wrapping starts from."""
     gs = groups(today, tasks)
     total = sum(len(g[2]) for g in gs)
     rows = []
