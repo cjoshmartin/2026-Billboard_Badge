@@ -13,7 +13,7 @@ Two parts, modelled in **OpenSCAD**, plus small TPU feet:
 
 ![Side views](design/case-side-sketch.png)
 
-*Concept sketches, to scale, drawn from the badge's real coordinates by [`design/tools/make_case_sketch.py`](design/tools/make_case_sketch.py). The OpenSCAD model replaces them once E1 exists.*
+*Concept sketches, to scale, drawn from the badge's real coordinates by [`design/tools/make_case_sketch.py`](design/tools/make_case_sketch.py). E1's OpenSCAD model replaces them: see the previews in [`hardware/calendar_case/previews/`](../hardware/calendar_case/previews/) (`case_back`, `leg_open`, `docked`, `dock_wall`, …) and §2 below, which E1 updated to the model.*
 
 ## 0. Inputs (Josh's answers, 2026-12-12)
 
@@ -44,6 +44,7 @@ Two parts, modelled in **OpenSCAD**, plus small TPU feet:
 | E-D23 | User A while docked | **A top-edge push pad** (a printed lever from SW4 up to the case's top edge) |
 | E-D24 | Update now | **SW6 (GPIO15)** means "update now" (calendar plan D-33), with **its own top-edge pad** at the other end, so it works docked |
 | E-D25 | Dock levelling | **Yes**: an engraved level line and a centre notch |
+| E-D26 | Cover the PCB band | **Yes, the whole back**, PCB strip included (Josh, 2026-12-14, looking at E0's battery overlay: "Oh the black part should be covered as well ... look at the example case that is already in the project"). The case's outline runs past the PCB's top edge like the old cover's (`hardware/back_cover/`), with the lanyard holes open in their bosses, posts pressing on the PCB and the rim round the band. The band is solid PLA (no metal-like features over the ESP32's antenna); the levers, RESET, BOOT and the USB-C window work through it. `check_cover.py` checks it. |
 
 ## 1. Reference: what the existing back cover tells us
 
@@ -65,33 +66,35 @@ From `hardware/back_cover/billboard_back_cover.py`, its README and `keepouts.jso
 | Old cover tested on | Prusa XL, PLA, 0.20 mm layers, no supports |
 | Sleeper Agent's dock | `cjoshmartin/sleeper-agent`, `3d-model/docs/case-plan.md` §3.13: the dovetail profile, clearances and checks this dock reuses (see §2.3) |
 
-## 2. Design (proposals for E1, except where §0 decides)
+## 2. Design
+
+*E1 (2026-12-14) replaced the proposals below with the model's design; E2 fills in the final numbers after printing. Every value is a parameter at the top of `calendar_case.scad` or `wall_dock.scad`.*
 
 ### 2.1 The case
 
 | Part | Proposal |
 |---|---|
-| Rim | Keep the old cover's idea: side walls with 1 mm snap lips over the bezel's front face, and seat ribs pressing on the bezel border, never the glass. Walls thinned to what the snap still needs (E1 tests 1.6 mm). |
-| Back plate | **1.2 mm** (E-D3) with a **hex cut-out pattern** (about 11 mm hexes, 2 mm webs). Solid where things attach: the dovetail grooves, the hinge, the leg's recess edge, the battery bay, the USB-C window, the RESET/BOOT tubes and the PCB band. |
-| Dovetail grooves | **Two**, at about x = ±78, running from the bottom edge up to a **closed end (the stop)** just below the PCB band. The groove needs about 3.2 mm of solid material, so the back is thickened in a strip round each groove. Whether that strip stands inward (into the cavity) or outward is E1's call, checked against the PCB parts, the battery and its lead (§2.3). |
-| Cavity | Same 8.5 mm behind the bezel: fits the 5 mm battery and the PCB parts. |
-| Battery bay | Moved **between the leg arms, below the USB-C window** (clear of the grooves and the leg recess). Holds the cell with two printed clips or a strap through two slots *(E1 picks)*. If the lead won't reach J1 from there (E0 measures it), E1 finds the nearest spot that clears the grooves. |
-| Stand | A **U-shaped leg**: two arms joined by a foot bar, folding flat into a recess **entirely inside the back plane**, so the dock's face slides past it. The arms straddle the USB-C window and the battery. **Two TPU pads press into the foot bar** (E-D13), in recesses so they sit flush when folded. **Print-in-place hinge** (E-D4) printed lying flat with the back, with a **hard stop at about 40° between leg and back**, which gives the **20° lean** (E-D5). Hinge about 115 mm above the bottom edge; leg about 115 mm, foot about 110 mm behind the front edge. E1 computes the exact numbers in the `.scad` file and the stability check. |
-| USB-C | The old plug window. It lines up with the dock's channel when docked. |
-| Top-edge pads | **Two printed levers** (E-D23, E-D24), each turning a downward push on a pad in the case's **top edge** into a press on a switch on the PCB's back: **User A** (SW4, (-106.8, 70.0)) at one end, **update now** (SW6, (106.8, 87.0); its silkscreen says "Menu −") at the other. Routed clear of the lanyard bosses and the power switch. Labelled `A` and `↻`. (A flap on the back can't be pressed docked: the back faces the dock and the wall.) User A does nothing on its own today; setup is User A + RESET (calendar plan D-19). |
-| RESET, BOOT | Paper-clip holes with guide tubes on the back, as on the old cover. **Reachable with the case out of the dock** (E-D21). |
-| Power switch, other buttons | Covered (E-D11; Menu −, Menu + and User B are unused) |
-| Labels | `RESET`, `BOOT` engraved by their holes; `A` and `↻` on the top-edge pads |
+| Rim | The old cover's idea: 1.6 mm side walls round the bezel and the PCB, snap lips in 7 segments over the bezel's front face (1.0 reach, now with an 0.8 mm flat at the tip), seat ribs on the bezel's border. Outside 231.3 × 193.2 × 16.65 mm. |
+| Back plate | **1.2 mm** (E-D3) with 11 mm hex holes, 2 mm webs. Solid round the grooves, the leg and its hinges, the USB-C window and the walls, and **solid over the whole PCB band** (E-D26): the outline runs past the PCB's top edge as on the old cover, the lanyard holes open in their bosses, 10 posts press on the PCB. Only the lanyard, RESET, BOOT and two LED holes and the levers' 0.6 mm slits open the band (1.6 % of it). |
+| Dovetail grooves | **Two, at x = ±95** (not ±78: there the −X groove's strip would sit on the battery's protection board). 132 mm from the open bottom edge to the stop at y 46.6, in 14 × 3.4 mm strips standing **inward**: the back stays flat outside, and at ±95 both strips are 4.3 mm clear of the battery's lead lane. |
+| Cavity | 8.5 mm behind the bezel, as the old cover: J1 reaches 7.2 mm. |
+| Battery | **No bay** (it's stuck to the display, E0). A keep-out: nothing within 2 mm of it round or 1 mm above. The stand's −X arm crosses it 1.26 mm above its top. |
+| Stand | A **U-shaped leg**: arms at x ±40 either side of the USB-C window, 12 × 2.2 mm, a 5.6 mm foot bar along the bottom edge. It folds into slots in the back, flush with it; 45° rails overhang the leg's chamfered edges so it can't swing into the case. **Two print-in-place hinges** (E0's: 18 mm, 0.30 mm gaps) at y 34. The stop is at **35°** between leg and back, which gives the **20° lean** (E-D5; check_stand: 20.25°): 40° assumed the leg as long as the hinge is high, and the folded leg has to stop inside the bottom wall. The foot's end face is cut at 15° to sit flat on the desk, with a pocket for each **TPU foot** (E-D13). |
+| USB-C | A window x −11.5 … 3.5, y 6 … 57, over the dock's channel: the plug goes in through it and the cable bends out through it. |
+| Top-edge pads | **Two levers** (E-D23, E-D24), each one piece: a pad in the top wall, an 0.84 mm flexure neck at the top of a small ear, and an arm along the back to a nub 0.30 mm under the switch's plunger. Pressing the pad down turns it about the neck: User A (SW4) at x −98 (ratio 4.5:1: the pad moves 0.12 mm), update now (SW6) at x +98 (2.4:1: 0.23 mm). Routed between the lanyard bosses and the power switch. Engraved `A` and an update arrow. |
+| RESET, BOOT | 3.2 mm paper-clip holes with guide tubes over SW1 and SW2, **reachable with the case out of the dock** (E-D21); engraved. Two LED light holes. |
+| Power switch, other buttons | Covered (E-D11). |
+| Labels | `RESET`, `BOOT` and a `LIFT ↑` arrow on the back; `A` and the update arrow on the pads. |
 
 ### 2.2 The wall dock
 
 | Part | Proposal |
 |---|---|
-| Size | About **192 × 134 mm, ~6 mm thick**, behind the case and **below the PCB band**, so it's hidden when docked. Prints flat, wall side down. |
-| Tongues | Two dovetail tongues matching the case's grooves (§2.3), running almost the dock's full height |
-| USB-C channel | A channel in the case side of the dock, from its **bottom edge** to its top, in line with the case's USB-C window. Deep enough for a typical straight USB-C plug's overmold (the old cover's check used 12.4 × 25 × 6 mm), with a **floor of at least 1.2 mm on the wall side** so the dock stays one piece. Plug in before sliding the case down, or push the plug up the channel into the docked case; the cable leaves at the bottom. |
-| Wall side | **4 pads for Command Large Picture Hanging Strips** (E-D19; about 19 × 93 mm each), 0.5 mm recessed outlines so the strips go on straight; clear of the channel |
-| Levelling | An engraved **level line** and a centre notch on the top edge, so it goes on straight (E-D25) |
+| Size | **206 × 130 mm, 8.4 mm thick** plus the 2.2 mm tongues (E1: wider for the grooves at ±95, thicker for the plug's channel). A frame, not a plate. Behind the case and below the PCB band, so it's hidden when docked. Prints flat, wall side down. |
+| Tongues | Two dovetail tongues (§2.3) on two tongue bars, the only part touching the case: the rest stays 1 mm off its back. 130 mm of each tongue engages its groove. |
+| USB-C channel | 16 mm wide, 7.2 mm deep, a **1.2 mm floor** on the wall side, the dock's full height at x −4, under the case's USB-C window: Josh's plug (10.04 × 5.5) passes it with 3 mm a side. **Plug in, then slide the case down**: the cable runs down the channel and out of the bottom edge. Pushing a plug up the channel into a docked case doesn't work (the receptacle is 11 mm in front of the channel). |
+| Wall side | **4 strip bars**, one Command Large Picture Hanging Strip (17206, 19.1 × 92.7 mm, E-D19) each, outlined by a shallow groove so the strips go on straight; clear of the channel. About 5 mm (a mated pair) off the wall; nothing depends on that number. |
+| Levelling | An engraved **level line** across the top rail and V **centre notches** at x 0 in the channel floor's top and bottom edges (E-D25: the channel takes the top edge's centre) |
 | Taking the case off | **Lift straight up.** The dovetails stop it being pulled outward, so outward force would go into the strips; the README says to lift, never pull. |
 
 ### 2.3 The dovetail joint (from Sleeper Agent, scaled up)
@@ -108,7 +111,7 @@ Sleeper Agent's dock (§3.13 of its case plan) works and Josh chose it. Reuse it
 
 | Topic | Proposal |
 |---|---|
-| Material budget | **As light as stays stiff** (E-D15). The check prints volume and grams for each part, and the case against the old cover's 119 cm³. |
+| Material budget | **As light as stays stiff** (E-D15). E1: the case is 85.4 cm³ (72 % of the old cover's 119), 98 g in Bambu Studio; the dock 63 g; the feet 0.2 g (TPU). |
 | Print | The case and the dock print separately, each flat, **no supports**, each within 240 × 240 mm (E-D7). **PLA** (E-D12); the feet in **TPU**. |
 | Strip size | Picked in E0 from the **weighed** total (badge + battery + case), against 3M's rating on the pack, with at least **2× margin**. Josh then buys that size. |
 

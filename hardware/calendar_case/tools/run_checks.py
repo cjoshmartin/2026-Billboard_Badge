@@ -8,6 +8,7 @@ expected to FAIL: a check that passes on its bad fixture is itself broken, and t
 """
 from __future__ import annotations
 
+import json
 import pathlib
 import subprocess
 import sys
@@ -24,6 +25,13 @@ OLD = "../back_cover/billboard_back_cover.stl"
 HINGE_CLEARS = ["0.25", "0.30", "0.35", "0.40"]
 DT_GAPS = ["0.15", "0.20", "0.25"]
 HINGE_R = "3.0"   # hinge.scad hinge_r: the axis height
+
+
+def shifted(src: pathlib.Path, dst: pathlib.Path, dx: float) -> None:
+    """Bad fixture for check_holes: the case moved dx mm along X."""
+    m = trimesh.load(str(src), force="mesh")
+    m.apply_translation([dx, 0, 0])
+    m.export(dst)
 
 
 def open_box(path: pathlib.Path) -> None:
@@ -70,6 +78,74 @@ def checks(py: str, slicer: bool):
     if slicer:
         c += [("coupons: slice on the A1, no supports, < 45 min",
                [py, f"{T}/slice_bambu.py", "--printer", "A1", "--max-minutes", "45", "stl/coupons.stl"], True)]
+    c += e1(py, slicer)
+    return c
+
+
+def e1(py, slicer):
+    """E1: the case, the wall dock and the TPU feet (case plan §2, E1 brief)."""
+    info = json.loads((CASE / B / "case_info.json").read_text())
+    k = info["case"]
+    stop, gap, snug = str(k["hinge_stop"]), str(k["dt_clear"]), str(k["dt_snug_clear"])
+    y_taper = k["Y_BOT"] + k["dt_len"] - k["dt_snug_len"] - k["dt_taper_len"]
+    gaps = [k["Y_BOT"] + 40, 0.0, y_taper - 5]                       # well inside the plain gap
+    snugs = [k["y_stop"] - k["dt_snug_len"] + 1, k["y_stop"] - 1]    # in the snug zone, short of the tongue's end chamfer
+    band = f"{k['dt_x'] - 9:g}:{k['dt_x'] + 9:g}"
+    nband = f"{-k['dt_x'] - 9:g}:{-k['dt_x'] + 9:g}"
+    dock = [py, f"{T}/check_dock.py", "--case", f"{B}/case_body.stl", "--dock", f"{B}/dock_docked.stl",
+            "--face-z", str(k["Z_OUT"]), "--tongue-dir", "1", "--gap", gap, "--snug", snug,
+            "--touch-band", band, "--touch-band", nband]
+    for y in gaps:
+        dock += ["--gap-at", f"{y:g}"]
+    for y in snugs:
+        dock += ["--snug-at", f"{y:g}"]
+    levers = [py, f"{T}/check_levers.py", "--info", f"{B}/case_info.json", "--fixed", f"{B}/case_fixed.stl"]
+    c = [
+        # the new checks' own bad fixtures
+        ("bad fixture: rib over the battery", [py, f"{T}/check_fit.py", "--ref-dir", f"{B}/keepout", f"{B}/bad_rib.stl"], False),
+        ("bad fixture: a window over the PCB band", [py, f"{T}/check_cover.py", "--info", f"{B}/case_info.json",
+                                                     f"{B}/open_band.stl"], False),
+        ("bad fixture: holes 0.5 mm off", [py, f"{T}/check_holes.py", "--info", f"{B}/case_info.json", f"{B}/case_shifted.stl"], False),
+        ("bad fixture: lever pressed at rest", levers + ["--rest", f"{B}/case_levers_pressed.stl",
+                                                        "--pressed", f"{B}/case_levers_pressed.stl"], False),
+        ("bad fixture: dock touching outside the dovetails", dock + ["--relief", "1.5"], False),
+        # the parts: clean meshes, bed, walls, volume and grams
+        ("case: mesh (2 bodies: case + leg)", [py, f"{T}/check_mesh.py", "--bodies", "2", "stl/calendar_case.stl"], True),
+        ("wall dock: mesh", [py, f"{T}/check_mesh.py", "stl/wall_dock.stl"], True),
+        ("TPU feet: mesh (2 bodies)", [py, f"{T}/check_mesh.py", "--bodies", "2", "stl/tpu_feet.stl"], True),
+        ("case: bed, volume vs the old cover", [py, f"{T}/check_print.py", "--min-wall", "0", "--compare-cm3", "119",
+                                                "stl/calendar_case.stl"], True),
+        ("case: walls (no engraving)", [py, f"{T}/check_print.py", f"{B}/case_nolabels.stl"], True),
+        ("wall dock: bed, volume", [py, f"{T}/check_print.py", "--min-wall", "0", "stl/wall_dock.stl"], True),
+        ("wall dock: walls (no engraving)", [py, f"{T}/check_print.py", f"{B}/dock_nolabels.stl"], True),
+        ("TPU feet: bed, walls", [py, f"{T}/check_print.py", "stl/tpu_feet.stl"], True),
+        # fit: zero interference with every reference part, and the keep-outs
+        ("case covers the whole back, PCB band included (E-D26)",
+         [py, f"{T}/check_cover.py", "--info", f"{B}/case_info.json", f"{B}/case_case.stl"], True),
+        ("case vs reference parts", [py, f"{T}/check_fit.py", f"{B}/case_case.stl"], True),
+        ("case vs battery and lead keep-outs", [py, f"{T}/check_fit.py", "--ref-dir", f"{B}/keepout", f"{B}/case_case.stl"], True),
+        ("leg open at the stop vs reference parts", [py, f"{T}/check_fit.py", f"{B}/case_leg_open.stl"], True),
+        # the stand
+        (f"stand hinge: gap {k['hinge_clear']}, swings free, stop {stop}",
+         [py, f"{T}/check_hinge.py", "--back", f"{B}/hinge_case_fixed.stl", "--leg", f"{B}/hinge_case_leg.stl",
+          "--axis-z", HINGE_R, "--clear", str(k["hinge_clear"]), "--stop", stop], True),
+    ]
+    c += [(f"stand: {v}", [py, f"{T}/check_stand.py", f"{B}/stand_{v}.json"], True)
+          for v in ("estimate", "top_heavy", "low_front")]
+    c += [
+        ("top-edge levers", levers + ["--rest", f"{B}/case_levers.stl", "--pressed", f"{B}/case_levers_pressed.stl"], True),
+        ("RESET and BOOT holes", [py, f"{T}/check_holes.py", "--info", f"{B}/case_info.json", f"{B}/case_case.stl"], True),
+        ("docked: dovetails, contact, leg, feet, USB cable, lift 0..140 mm",
+         dock + ["--with-case", f"{B}/case_leg_play.stl", "--with-case", f"{B}/feet_in_place.stl",
+                 "--with-case", f"{B}/usb_cable.stl", "--sweep", "140", "--sweep-step", "2"], True),
+        ("USB cable vs the case and the badge (docked, plugged in)",
+         [py, f"{T}/check_fit.py", "--skip", "usb_plug", "--ref-dir", f"{B}/cable_refs", f"{B}/usb_cable.stl"], True),
+    ]
+    if slicer:
+        c += [("case: slice on the A1, no supports", [py, f"{T}/slice_bambu.py", "--printer", "A1", "stl/calendar_case.stl"], True),
+              ("wall dock: slice on the A1, no supports", [py, f"{T}/slice_bambu.py", "--printer", "A1", "stl/wall_dock.stl"], True),
+              ("TPU feet: slice on the A1 (TPU 95A HF), no supports",
+               [py, f"{T}/slice_bambu.py", "--printer", "A1", "--filament", "Bambu TPU 95A HF @BBL A1", "stl/tpu_feet.stl"], True)]
     return c
 
 
@@ -90,6 +166,12 @@ def main() -> int:
     py = sys.executable
     (CASE / B).mkdir(exist_ok=True)
     open_box(CASE / B / "open_box.stl")
+    shifted(CASE / B / "case_case.stl", CASE / B / "case_shifted.stl", 0.5)
+    # the plugged-in cable is checked against the case and every reference part but the plug itself
+    refs = CASE / B / "cable_refs"
+    refs.mkdir(exist_ok=True)
+    for f in list((CASE / "reference").glob("*.stl")) + [CASE / B / "case_body.stl"]:
+        (refs / f.name).write_bytes(f.read_bytes())
     slicer = find_app() is not None
     failures = []
     for name, cmd, should_pass in checks(py, slicer):

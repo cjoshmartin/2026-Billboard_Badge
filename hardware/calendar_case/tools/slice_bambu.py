@@ -3,6 +3,7 @@
 
     python tools/slice_bambu.py stl/coupons.stl                 # Josh's A1, 0.20 mm Standard, Bambu PLA Basic
     python tools/slice_bambu.py stl/coupons.stl --printer P1S --max-minutes 45
+    python tools/slice_bambu.py stl/tpu_feet.stl --filament "Bambu TPU 95A HF @BBL A1"   # another filament
 
 Bambu Studio's own profiles inherit from each other; its CLI wants full ones, so this script
 flattens the system profiles that ship inside the app, turns supports off, and slices. It reads
@@ -70,6 +71,7 @@ def main() -> int:
     ap.add_argument("files", nargs="+", type=pathlib.Path)
     ap.add_argument("--printer", choices=sorted(PRINTERS), default="A1")  # Josh's printer (2026-12-14)
     ap.add_argument("--max-minutes", type=float, default=0.0)
+    ap.add_argument("--filament", help="filament profile name (default: Bambu PLA Basic for the printer)")
     ap.add_argument("--out", type=pathlib.Path, help="where to keep the sliced .3mf (default: a temp dir)")
     ap.add_argument("--project", type=pathlib.Path,
                     help="don't slice: write an arranged Bambu Studio project (.3mf) with these settings here")
@@ -82,6 +84,10 @@ def main() -> int:
     root = app / "Contents/Resources/profiles/BBL"
     idx = profile_index(root)
     m_name, p_name, f_name = PRINTERS[args.printer]
+    f_name = args.filament or f_name
+    if f_name not in idx:
+        print(f"slice: no filament profile named {f_name!r}", file=sys.stderr)
+        return 2
     machine, process, filament = flatten(m_name, idx), flatten(p_name, idx), flatten(f_name, idx)
     # Keep the system names: the CLI checks that the process and filament list the printer.
     process["enable_support"] = "0"
@@ -158,7 +164,7 @@ def write_project(app, paths, args, work) -> int:
         return 1
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(out.read_bytes())
-    print(f"wrote {target} ({len(args.files)} objects, {args.printer}, supports off)")
+    print(f"wrote {target} ({len(args.files)} objects, {args.printer}, {args.filament or 'Bambu PLA Basic'}, supports off)")
     return 0
 
 
