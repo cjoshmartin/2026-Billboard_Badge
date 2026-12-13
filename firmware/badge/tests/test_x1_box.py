@@ -121,7 +121,7 @@ def test_first_wake_guesses_the_city_and_draws_the_box(env, monkeypatch):
     texts = [op[3] for op in weather_ops(env) if op[0] == "text"]
     assert "Perth" in texts and "86°" in texts and "H 93°" in texts
     line = env.wakes()[-1].split(",")
-    assert line[0] == "2" and line[-2] == "located+ok"
+    assert line[0] == "3" and line[env.main.WAKES_FIELDS.index("weather")] == "located+ok"  # v3: C1
 
 
 def test_weather_failure_doesnt_fail_the_wake(env, monkeypatch):
@@ -133,7 +133,7 @@ def test_weather_failure_doesnt_fail_the_wake(env, monkeypatch):
     env.wake("button")
     assert calls == [W.FORECAST_HOST]
     assert env.power.flashes[-1] is True  # still green: the tasks were fetched
-    assert env.wakes()[-1].split(",")[9] == "ok" and env.wakes()[-1].split(",")[-2] == "stale"
+    assert env.wakes()[-1].split(",")[9] == "ok" and env.wakes()[-1].split(",")[16] == "stale"
     # the last data stays; nothing changed on the screen, so no refresh
     assert len(env.drawn) == n and [u[2] for u in env.last] in ([], ["none"])
     assert json.loads(env.fs[C.WEATHER_PATH])["fetched_at"] == T0
@@ -171,4 +171,4 @@ def test_no_internet_for_the_weather_hides_the_box(env, monkeypatch):
     fake_net(monkeypatch, fail=(W.IPWHO_HOST, W.IPINFO_HOST, W.FORECAST_HOST))
     (u,) = env.wake("timer")
     assert u[2] == "full" and weather_ops(env) == []
-    assert env.wakes()[-1].split(",")[-2] == "locate_failed"
+    assert env.wakes()[-1].split(",")[16] == "locate_failed"

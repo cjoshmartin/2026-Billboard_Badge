@@ -169,6 +169,17 @@ def env(monkeypatch, tmp_path):
         raise weather.WeatherError("offline in tests")
 
     monkeypatch.setattr(weather, "https_get", offline)
+    from cal import remote  # C1: no internet in host tests; the remote file is "missing" unless set
+    import fwguard
+
+    remote_files = {}
+
+    def remote_get(path, cap):
+        return (200, remote_files[path]) if path in remote_files else (404, b"")
+
+    monkeypatch.setattr(remote, "get_bytes", remote_get)
+    (tmp_path / "root").mkdir()
+    monkeypatch.setattr(fwguard, "ROOT", str(tmp_path / "root"))
     monkeypatch.setattr(screens, "footer_mode", lambda: "changed")
     monkeypatch.setattr(screens, "low_battery", lambda last, pct=None: "lowbatt%s" % pct)
     now = {"t": T0}
@@ -190,7 +201,7 @@ def env(monkeypatch, tmp_path):
     fs[C.DEV_PATH] = json.dumps({"stay_awake": False})
 
     e = types.SimpleNamespace(fs=fs, power=power, wifi=wifi, portal=portal, refresh=refresh, now=now,
-                              main=main, drawn=drawn, tmp=tmp_path, boot=cal.BOOT)
+                              main=main, drawn=drawn, tmp=tmp_path, boot=cal.BOOT, remote=remote_files)
 
     def wake(kind="timer", leds=None, **boot):
         power.wake = kind
@@ -274,7 +285,7 @@ def test_wakes_line_roundtrip():
     import readlog
     from main import wakes_line
 
-    s = {"v": 2, "t": T0, "wake": "button", "ms": 9123, "did": "full", "mv": 3987, "pct": 76,
+    s = {"v": 3, "t": T0, "wake": "button", "ms": 9123, "did": "full", "mv": 3987, "pct": 76,
          "usb": False, "wifi": "ok", "fetch": "ok", "fails": 0, "heap_min": 6500000,
          "int_min": 270000, "late_s": None, "rc": 4, "next": T0 + 3600}
     (w,) = readlog.parse_wakes(wakes_line(s))

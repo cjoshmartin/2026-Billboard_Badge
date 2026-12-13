@@ -62,7 +62,8 @@ WAKES_PATH = "/data/wakes.txt"  # one CSV line per wake (tools/readlog.py)
 WAKES_MAX = 32 * 1024
 WAKES_FIELDS = ("v", "t", "wake", "ms", "did", "mv", "pct", "usb", "wifi", "fetch",
                 "fails", "heap_min", "int_min", "late_s", "rc", "next",
-                "weather", "wx_ms")  # v2 (X1): the weather step and its time
+                "weather", "wx_ms",  # v2 (X1): the weather step and its time
+                "remote", "rm_ms", "fw")  # v3 (C1): the remote file, its time, the firmware ref
 
 # ---------------------------------------------------------------- pure helpers (host-tested)
 
@@ -328,7 +329,7 @@ class Wake:
     """What this wake did, for the summary line."""
 
     def __init__(self, wake, reset_cause, leds, wdt):
-        self.s = {"v": 2, "wake": wake, "rc": reset_cause, "did": "none", "wifi": "-",
+        self.s = {"v": 3, "wake": wake, "rc": reset_cause, "did": "none", "wifi": "-",
                   "fetch": "-", "fails": 0}
         self.leds = leds
         self.wdt = wdt
@@ -357,6 +358,7 @@ class Wake:
         from cal import clock, log
 
         s = self.s
+        confirm_update()
         s["t"] = clock.now()
         s["ms"] = _ms()
         s["heap_min"] = self.heap_min
@@ -400,8 +402,9 @@ def _write_json_text(path, text):
     os.rename(tmp, path)
 
 
-def next_wake(dev, now_real, offset, clock_ok):
-    """(real epoch to wake at, local "HH:MM" for the footer)."""
+def next_wake(dev, now_real, offset, clock_ok, cfg=None):
+    """(real epoch to wake at, local "HH:MM" for the footer). `cfg`: this
+    wake's config, remote overrides included (C1: wake_times)."""
     from cal import clock, power
 
     every = dev.get("wake_every_min")
@@ -411,7 +414,8 @@ def next_wake(dev, now_real, offset, clock_ok):
     elif not clock_ok:
         t = now_real + UNSET_RETRY_S
     else:
-        t = clock.next_wake(now_real + offset) - offset
+        wt = cfg.get("wake_times") if cfg else None
+        t = clock.next_wake(now_real + offset, wake_times=wt, rule_text=clock.rule(cfg) if cfg else None) - offset
     return t, clock.hhmm(t + offset)
 
 
@@ -484,14 +488,18 @@ def chase_through_setup_refresh():
     screen.refresh = refresh
 
 
-def weather_step(w, cfg, now_real):
+def weather_step(w, cfg, now_real, local=None):
     """X1: the weather (Wi-Fi up, clock set), after the tasks. Never fails the
     wake and never touches w.s["fetch"] (the LEDs' green/red) or failed_wakes:
     a failure keeps the last /data/weather.json."""
     try:
         from cal import weather
 
-        r = weather.update(cfg, now_real)
+        from cal import remote
+
+        # where the weather is for goes back to config.json, or, for the remote
+        # file's city, to remote_state.json (C1): never a remote override
+        r = weather.update(cfg, now_real, save_cfg=lambda c: remote.save_place(c, local))
         w.s["weather"] = r["did"]
         w.s["wx_ms"] = r["ms"]
     except Exception as e:  # update() doesn't raise; an import or memory error might
@@ -522,6 +530,104 @@ def weather_box(cfg, now_real, offset):
         return None
 
 
+def remote_cfg(local):
+    """C1: config.json with the remote file's overrides (the last ones
+    fetched) on top. Falls back to config.json alone."""
+    try:
+        from cal import remote
+
+        return remote.current(local)
+    except Exception as e:
+        from cal import log
+
+        log.exception("remote", e)
+        return local
+
+
+def confirm_update():
+    """C1: a wake that gets this far keeps a newly installed version
+    (fwguard's trial ends). Never raises."""
+    try:
+        import fwguard
+
+        ref = fwguard.confirm()
+        if ref:
+            from cal import log
+
+            log.info("firmware", "kept: this version finished a wake", ref=ref)
+    except Exception as e:
+        print("confirm_update:", repr(e))
+
+
+def remote_step(w, local, dev, bat, now_real):
+    """C1, right after Wi-Fi and the clock: read remote/badge.json, then
+    install a firmware build if its line asks for one (stage, then reset:
+    fwguard.py swaps it in on the way up and this wake runs again on the new
+    version). Never fails the wake. -> this wake's config."""
+    try:
+        from cal import log, remote
+
+        r = remote.check(dev)
+        w.s["remote"] = r["did"]
+        w.s["rm_ms"] = r["ms"]
+        w.step()
+        staged, _ = remote.firmware_step(r["ov"], now_real, button=w.leds, bat=bat, feed=w.step,
+                                         carry={"wake": w.s["wake"], "leds": w.leds})
+        if staged:
+            w.s["did"] = "update"
+            w.summary(None)
+            log.flush()
+            wifi_off()
+            machine.reset()
+    except Exception as e:
+        from cal import log
+
+        w.s["remote"] = "error"
+        log.exception("remote", e)
+    w.step()
+    return remote_cfg(local)
+
+
+def installed_ref():
+    """C1: the firmware ref /cal/version.json names (tools/deploy.py or a
+    remote install writes it), or None."""
+    try:
+        from cal import remote
+
+        return (remote.installed() or {}).get("ref")
+    except Exception:
+        return None
+
+
+def wifi_off():
+    try:
+        from cal import wifi
+
+        wifi.off()
+    except Exception:
+        pass
+
+
+def remote_refresh_due():
+    try:
+        from cal import remote
+
+        return remote.refresh_due()
+    except Exception:
+        return False
+
+
+def remote_refreshed():
+    try:
+        from cal import remote
+
+        remote.mark_refreshed()
+    except Exception as e:
+        from cal import log
+
+        log.exception("remote", e)
+
+
 def panel(w, r):
     """refresh.update()'s result: note it; the setup screen is gone."""
     from cal import power
@@ -545,6 +651,7 @@ def run():
     w = Wake(why, rc, leds, Watchdog(not stay))
     if bat:
         w.s.update(mv=bat["mv"], pct=bat["pct"], usb=bat["usb"])
+    w.s["fw"] = installed_ref()
     mute_driver_leds()
 
     cfg = config.load_config()
@@ -556,6 +663,8 @@ def run():
                  now=rule)
         cfg["tz_posix"] = rule
         config.save_config(cfg)
+    local = cfg
+    cfg = remote_cfg(local)  # C1: the remote file's overrides (from the last fetch)
     offset = dev.get("demo_offset_s") or 0
     if not isinstance(offset, int):
         offset = 0
@@ -593,9 +702,10 @@ def run():
             # stays, and the next scheduled wake opens the portal again
             wifi.off()
             w.s["wifi"] = "no_saved_network"
-            t, _ = next_wake(dev, clock.now(), offset, clock.is_set())
+            t, _ = next_wake(dev, clock.now(), offset, clock.is_set(), cfg)
             return w.finish(False, t)
-        cfg = config.load_config()  # the portal may have saved a new time zone
+        local = config.load_config()  # the portal may have saved a new time zone
+        cfg = remote_cfg(local)
         chase_again(w)
     w.step()
 
@@ -639,9 +749,11 @@ def run():
                     return
     clock_ok = clock.is_set()
     now_real = clock.now()
+    if ok and clock_ok:
+        cfg = remote_step(w, local, dev, bat, now_real)  # C1: before tasks and weather
     now = now_real + offset
     today = clock.local_now(now)
-    t_next, next_hhmm = next_wake(dev, now_real, offset, clock_ok)
+    t_next, next_hhmm = next_wake(dev, now_real, offset, clock_ok, cfg)
     if gave_up:
         wifi.off()
         return w.finish(False, t_next)
@@ -665,7 +777,7 @@ def run():
             w.s["fetch"] = "failed"
             log.exception("fetch", e)
         w.step()
-        weather_step(w, cfg, now_real)
+        weather_step(w, cfg, now_real, local)
     elif ok:
         w.s["fetch"] = "no_clock"
         log.warn("fetch", "skipped: the clock isn't set (NTP failed after a power loss or RESET)")
@@ -701,6 +813,7 @@ def run():
     }
     day = C.format_date(*today[:3])
     full = st.get("day") is not None and st.get("day") != day  # first wake of a new day (00:05)
+    force = remote_refresh_due()  # C1: a new "refresh" value in the remote file
     now_min = today[3] * 60 + today[4]
 
     # ---- the panel: nothing if the screen is the same (D-40), else a full refresh
@@ -709,13 +822,15 @@ def run():
 
     wx = weather_box(cfg, now_real, offset)
     h = ops.render_hash(screens.calendar_ops(today, now_min, doc, status, weather=wx))
-    if h == refresh.load_state().get("hash") and not full:
+    if h == refresh.load_state().get("hash") and not full and not force:
         log.info("render", "same screen: panel not touched", hash=h)
     else:
         gc.collect()
         h = screens.calendar(today, now_min, doc, status, weather=wx)
         w.step()
-        panel(w, refresh.update(h, full=full))
+        panel(w, refresh.update(h, full=full or force))
+        if force:
+            remote_refreshed()
     st.update(day=day, bat_pct=pct, v=1)
     _write_json(STATE_PATH, st)
     w.step()
@@ -743,7 +858,11 @@ def safe_sleep(w=None):
     try:
         from cal import clock
 
-        t = clock.next_wake() if clock.is_set() else clock.now() + 3600
+        from cal import config
+
+        cfg = remote_cfg(config.load_config())
+        t = clock.next_wake(wake_times=cfg["wake_times"], rule_text=clock.rule(cfg)) if clock.is_set() \
+            else clock.now() + 3600
     except Exception:
         t = None
     log.flush()
