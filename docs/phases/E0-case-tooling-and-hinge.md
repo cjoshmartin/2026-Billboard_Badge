@@ -22,9 +22,9 @@ The case and the dock themselves (E1).
 
 ## Acceptance checks
 **Agent verifies:**
-- [ ] `make check` runs on a trivial test `.scad` and every check reports; each bad fixture makes its check fail
-- [ ] Reference STLs overlay the old cover with no interference (run the checks on the old cover's STL: it must pass, since it was fit-tested)
-- [ ] Coupons sliced: no supports, time under 45 min (from Bambu Studio or Josh)
+- [x] `make check` runs on a trivial test `.scad` and every check reports; each bad fixture makes its check fail
+- [x] Reference STLs overlay the old cover with no interference (run the checks on the old cover's STL: it must pass, since it was fit-tested)
+- [x] Coupons sliced: no supports, time under 45 min (from Bambu Studio or Josh)
 - [ ] Strip size chosen with the weight, rating and margin written down
 
 **Owner checklist (Josh):**

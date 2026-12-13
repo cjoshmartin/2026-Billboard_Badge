@@ -1,0 +1,115 @@
+{
+  "frame": "mm; origin at the bezel centre; X as seen from the front; +Y toward the lanyard holes; Z 0 = back face of the bezel, +Z toward the viewer (hardware/back_cover/ coordinates)",
+  "source": "hardware/back_cover/billboard_back_cover.py badge_reference(), plus the battery block (E0)",
+  "parts": {
+    "bezel": {
+      "file": "bezel.stl",
+      "bounds_min": [
+        -113.8,
+        -83.56,
+        0.0
+      ],
+      "bounds_max": [
+        113.8,
+        83.56,
+        5.0
+      ],
+      "volume_mm3": 30421.0,
+      "watertight": true,
+      "solids": 1,
+      "hulled": 0,
+      "skipped": 0
+    },
+    "display": {
+      "file": "display.stl",
+      "bounds_min": [
+        -110.2,
+        -74.56,
+        0.0
+      ],
+      "bounds_max": [
+        104.4,
+        80.74,
+        3.0
+      ],
+      "volume_mm3": 99982.1,
+      "watertight": true,
+      "solids": 1,
+      "hulled": 0,
+      "skipped": 0
+    },
+    "pcb": {
+      "file": "pcb.stl",
+      "bounds_min": [
+        -112.8,
+        55.0,
+        -7.2
+      ],
+      "bounds_max": [
+        112.8,
+        105.74,
+        2.135
+      ],
+      "volume_mm3": 19802.1,
+      "watertight": true,
+      "solids": 107,
+      "hulled": 1,
+      "skipped": 26
+    },
+    "display_flex": {
+      "file": "display_flex.stl",
+      "bounds_min": [
+        -57.8,
+        73.94,
+        -6.05
+      ],
+      "bounds_max": [
+        57.05,
+        85.39,
+        0.0
+      ],
+      "volume_mm3": 1953.5,
+      "watertight": true,
+      "solids": 2,
+      "hulled": 0,
+      "skipped": 0
+    },
+    "usb_plug": {
+      "file": "usb_plug.stl",
+      "bounds_min": [
+        -10.2,
+        30.0,
+        -6.0
+      ],
+      "bounds_max": [
+        2.2,
+        55.0,
+        0.0
+      ],
+      "volume_mm3": 1860.0,
+      "watertight": true,
+      "solids": 1,
+      "hulled": 0,
+      "skipped": 0
+    },
+    "battery_505060": {
+      "file": "battery_505060.stl",
+      "bounds_min": [
+        -36.0,
+        -47.0,
+        -5.5
+      ],
+      "bounds_max": [
+        28.0,
+        3.0,
+        0.0
+      ],
+      "volume_mm3": 17600.0,
+      "watertight": true,
+      "note": "505060P block 64 x 50 x 5.5 mm (L x W x T, protection board included), centre (-4, -22), on the display's back. Placeholder size until Josh measures it.",
+      "solids": 1,
+      "hulled": 0,
+      "skipped": 0
+    }
+  }
+}
