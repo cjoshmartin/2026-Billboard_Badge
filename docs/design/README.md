@@ -1,0 +1,85 @@
+# Calendar screens and setup page
+
+*Drawn 2026-12-12 by Claude from Josh's answers. Status: **Draft for Josh's review.***
+
+Every e-paper image here is **960 × 672**, the panel's real size, and has been snapped to the panel's three inks with the firmware's own rule (`README.md`, "Displaying Images"). What you see is what the panel shows. The main screen was also drawn on the real badge on 2026-12-12.
+
+Regenerate them with `tools/make_mockups.py` (Pillow + segno + the Montserrat TTFs, from JulietaUla/Montserrat at commit `555facf`; usage is in the script's header). The sample data is fixed: **Saturday 12 December 2026, the 12:00 PM wake**, 15 open tasks.
+
+**Text sizes (R3, D-42, 2026-12-13):** after Josh looked at the panel, the 14 px headers, times, count and footer became 18 px in real Bold / SemiBold / Medium weights, and the setup screen's labels and footer 20 px (runtime `.bin` fonts on the badge, `firmware/badge/data/fonts/`). Task titles stay 16 px.
+
+R1 builds these screens in LVGL. They should **match in layout, sizes and colour rules**; pixel-exact isn't the goal.
+
+## Main screen
+
+![Calendar](screen-01-calendar.png)
+
+| Region | Spec |
+|---|---|
+| To-do list | x 0 to 384 (40 %), 24 px padding. Title `TO DO` Montserrat ExtraBold 30, count `15 open` SemiBold 18 on the right, on the title's baseline. |
+| Groups | `OVERDUE` (red), `TODAY · SAT DEC 12`, then one group per later day (`MON DEC 14`). Bold 18 caps with a 1 px rule under it. A group header is only drawn if at least one of its tasks fits under it. |
+| Task row | 30 px. A 16 px checkbox outline, then the title in Medium 16 (cut with `…`; Josh: fine at 16, and 18 would cut more titles), then on the right, on the title's baseline: the 12-hour time for timed tasks, or the due date for overdue tasks (SemiBold 18). A red `!` before the right-hand text marks priority 5. |
+| Long titles (R4, D-48) | A title that doesn't fit takes a **second line** (21 px more) when the list has spare height: it breaks at a word (mid-word if one word is too wide), hangs under the title's text, runs to the right edge, and ends in `…` if it still doesn't fit. Never three lines. Only the height the one-line list leaves free is used, top first, so the same tasks show and `+ N more` doesn't change; titles below stay cut on one line. Checklist items and subtasks wrap the same way in their column. The main screen above shows one (`Renew car registration and book the emissions test`). |
+| Red in the list | The whole overdue group (header, boxes, titles, dates). The `!` on priority 5. |
+| Overflow | When the next row wouldn't leave room, `+ N more in TickTick` (SemiBold 18). |
+| Footer | A 1 px rule, then `Changed 7:00 AM` (when the list last changed, D-35/D-40; Medium 18) in its own fixed box, and a battery icon (34 × 16) on the right. The `Updated 12:00 PM · Next 6:00 PM` form (D-37), kept in the code for if partial updates are ever turned on, only fits at Medium 16. |
+| Updating | A full refresh (~34 s) when the screen changed, nothing when it didn't (D-40). Partial updates were tried in R2 and turned off: the red stayed clean, but Josh found the ghosting bothersome. |
+| Divider | 2 px vertical line at x = 384 |
+| Month title | `DECEMBER` ExtraBold 40 + `2026` Medium 40 |
+| Weekdays | `MON … SUN` Bold 18 (week starts Monday, D-6), 3 px rule under them |
+| Day cells | 7 columns × 4, 5 or 6 rows: 96, 92 or 77 px high, so the grid always ends above the weather space. Day number SemiBold 22 (the badge: 24), top left. 1 px rule between weeks. |
+| Weather box (X1, D-43/D-44) | x 416 to 934, y 584 to 647 (64 px), under the grid in every month. A 44 px black condition icon (sun, cloud, rain, storm, fog, snow; from Open-Meteo's daily WMO code), the temperature at the last update (48 px, faux bold 2 on the badge), the city (Bold 18) over `at 6:00 PM` (Medium 18), and `H 93°` over `L 79°` right-aligned (24 px, faux bold 1). Black only. A value it doesn't have is a drawn dash; data from another day shows `at Sat 6:00 PM` with dashes for H and L; a typed city that wasn't found reads `Can't find <city>` / `Check the city on the setup page.`; with no location yet the box isn't drawn. `cal/screens/wbox.py`. |
+| Today | The cell filled **red**, number and squares in white |
+| Task squares | One 10 px square per open task due that day, up to 4, then `+`. **Red** if the task is overdue or priority 5, black otherwise. |
+
+## Light month: subtasks and Anytime
+
+![Light month](screen-07-calendar-light-month.png)
+
+Open **checklist items** show as indented rows under their task (D-25: Medium 16, 12 px box, 24 px rows). They take rows but don't count as tasks in `+ N more`, and they never get split from their task at the bottom edge. Tasks with **no due date** go in an `ANYTIME` group after every dated task, only when there's room (D-26), so they don't appear on the busy main screen.
+
+## Offline
+
+![Calendar, offline](screen-02-calendar-offline.png)
+
+When Wi-Fi or TickTick fails, the saved list stays on screen and a red bar under the title says `OFFLINE · list from 7:00 AM`. "Today" and the overdue split are still worked out from the current date, so a task due yesterday moves to Overdue even while offline.
+
+## Wi-Fi setup
+
+![Setup](screen-03-wifi-setup.png)
+
+Labels (`Network`, `Password`) and the footer are Medium 20; the red notice is Bold 18. The SSID and password are the badge's own (`Calendar-` + 3 hex digits of the MAC, 8 random digits). The QR is `WIFI:T:WPA;S:<ssid>;P:<password>;;`. Shown whenever the captive portal runs.
+
+![Setup after failures](screen-04-wifi-setup-fallback.png)
+
+The same screen opened automatically after the saved Wi-Fi failed on 3 wakes in a row, with a red notice naming the network.
+
+## Connect TickTick
+
+![Connect TickTick](screen-05-connect-ticktick.png)
+
+Option A (T0, D-45; drawn by T1). Shown when there's no TickTick token, TickTick refuses it (401/403), or it expires within 7 days. The read-only token is made on the Mac (`tools/ticktick_login.py`: scan its QR, tap Allow) and reaches the badge over USB, or is pasted on the setup page's TickTick step (`http://192.168.4.1/ticktick`, on the setup Wi-Fi after User A + RESET). The QR opens that paste page. No red.
+
+## Low battery
+
+![Charge me](screen-06-low-battery.png)
+
+Drawn once when the battery drops under the threshold (10 % proposed, OQ-11); then the badge stops waking until it's charged.
+
+## Case, folding stand and wall dock (concept)
+
+![Case, back](case-back-sketch.png)
+
+![Wall dock](case-dock-sketch.png)
+
+![Case, side views](case-side-sketch.png)
+
+To scale, from the badge's real coordinates, by `tools/make_case_sketch.py`. The case slides down onto a wall dock that stays on the wall on Command strips (dovetails, like Sleeper Agent's dock); the dock has a USB-C channel so it charges docked, and two pads on the case's top edge reach User A and the update-now button (SW6) while docked. RESET and BOOT are paper-clip holes, reached with the case out of the dock. The folding leg with TPU feet is for the desk. Spec: [`../case-plan.md`](../case-plan.md). The setup screen's footer says **User A** (D-19: User B is broken).
+
+## Phone setup page
+
+![Setup page flow](setup-page-flow.png)
+
+Served by the badge from `cal/portal/www/`. Five states: pick a network, password + time zone (filled in from `Intl.DateTimeFormat().resolvedOptions().timeZone`), connecting (the page polls `/status`), connected, and failed (nothing saved). The page must work in iOS's and Android's captive mini-browsers, and without JavaScript (the time zone becomes a text box). The badge itself can't show these colours; the page uses the same black, white and red so it feels like the same product.
+
+**X1 (D-43, D-44):** step 2 also has **City for the weather** (the saved city, or blank with "Leave blank to find it automatically"; a typed city overrides the badge's guess from its public IP and is looked up on the next wake, since there's no internet while the setup network is up) and **Temperature °F / °C** (°F by default). The connected page says what happens to the weather ("Will look up Paris after setup, in °C."). Once Connect has worked, the badge answers the phone's captive probe as "online" (Apple's `Success` page, Android's 204), so the iOS sheet's top-right **Cancel** turns into **Done**; the page's own Done button stays, and the setup network closes by itself 60 s after connecting.

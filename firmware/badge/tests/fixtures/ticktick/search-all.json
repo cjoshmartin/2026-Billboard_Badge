@@ -1,0 +1,22 @@
+{
+ "method": "search-all",
+ "recorded": "2026-12-13T09:51:05+00:00",
+ "today": "2026-12-13",
+ "tz": "America/Chicago",
+ "note": "Only the spike's own 'Calendar spike' tasks are kept; requests and status codes as sent.",
+ "requests": [
+  {
+   "label": "/open/v1/task/search",
+   "method": "POST",
+   "path": "/open/v1/task/search",
+   "request": {
+    "status": [
+     0
+    ]
+   },
+   "query": null,
+   "status": 200,
+   "response": []
+  }
+ ]
+}

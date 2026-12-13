@@ -1,0 +1,48 @@
+[
+ {
+  "case": "bad token",
+  "status": 401,
+  "content_type": "application/json",
+  "www_authenticate": "Bearer realm=\"oauth\", error=\"invalid_token\", error_description=\"Invalid access token: not-a-real-token\"",
+  "rate_headers": {},
+  "body": "{\"error\":\"invalid_token\",\"error_description\":\"Invalid access token: not-a-real-token\",\"errors\":[{\"message\":\"Invalid access token: not-a-real-token\"}]}"
+ },
+ {
+  "case": "unknown project",
+  "status": 200,
+  "content_type": "application/json;charset=UTF-8",
+  "www_authenticate": null,
+  "rate_headers": {},
+  "body": "{}"
+ },
+ {
+  "case": "unknown task",
+  "status": 404,
+  "content_type": "application/json;charset=UTF-8",
+  "www_authenticate": null,
+  "rate_headers": {},
+  "body": "{\"errorId\":\"tc57wqg4@erver-15\",\"errorCode\":\"resource_not_found\",\"errorMessage\":\"task not found: 000000000000000000000000\",\"data\":null}"
+ },
+ {
+  "case": "undone > 14 days",
+  "status": 200,
+  "content_type": "application/json;charset=UTF-8",
+  "www_authenticate": null,
+  "rate_headers": {},
+  "body": "(list of 0 tasks)"
+ },
+ {
+  "case": "filter bad date",
+  "status": 400,
+  "content_type": "application/json;charset=UTF-8",
+  "www_authenticate": null,
+  "rate_headers": {},
+  "body": "{\"errorId\":\"ah056w9p@erver-14\",\"errorCode\":\"invalid_request\",\"errorMessage\":\"Invalid request parameters or body.\",\"data\":null}"
+ },
+ {
+  "case": "burst of 20 GET /open/v1/project",
+  "statuses": {
+   "200": 20
+  }
+ }
+]

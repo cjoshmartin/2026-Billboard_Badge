@@ -1,0 +1,15 @@
+# Dev tools (P0): the project virtualenv and the phase worktrees
+.venv/
+.worktrees/
+__pycache__/
+.pytest_cache/
+*.pyc
+.DS_Store
+
+# Secrets: never commit (phases README, rule 10)
+.env
+tools/ticktick_spike/.env
+dev_wifi.json
+
+# TickTick spike (T0): client ID, secret and tokens. Lives in the main checkout, chmod 600.
+ticktick_spike.env

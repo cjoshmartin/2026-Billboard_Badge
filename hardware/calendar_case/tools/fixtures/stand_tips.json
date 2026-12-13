@@ -1,0 +1,8 @@
+{
+  "_note": "Bad fixture: a 12-degree stop leans the case only about 6 degrees, so its centre of mass sits over the bottom edge and it tips forward.",
+  "depth": 15.0,
+  "hinge": [115.0, 15.0],
+  "leg_length": 115.0,
+  "stop_angle": 12.0,
+  "com": [80.0, 7.0]
+}

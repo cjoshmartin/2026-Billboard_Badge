@@ -1,0 +1,20 @@
+{
+ "v": 1,
+ "tz_name": "America/New_York",
+ "tz_posix": "EST5EDT,M3.2.0,M11.1.0",
+ "wake_times": [
+  "00:05",
+  "07:00",
+  "12:00",
+  "18:00"
+ ],
+ "week_start": 0,
+ "clock_24h": false,
+ "low_battery_pct": 10,
+ "task_source": "demo",
+ "city": null,
+ "lat": null,
+ "lon": null,
+ "city_source": null,
+ "temp_unit": "F"
+}

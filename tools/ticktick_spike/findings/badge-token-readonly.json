@@ -1,0 +1,26 @@
+{
+ "at": "2026-12-13T10:06:02+00:00",
+ "granted_scope": "tasks:read",
+ "expires_in": 15551999,
+ "read filter": [
+  200,
+  34
+ ],
+ "temp list (spike token)": 200,
+ "badge token: create task": [
+  403,
+  "{\"errorId\":\"6p693wrx@erver-14\",\"errorCode\":\"forbidden\",\"errorMessage\":\"Access denied.\",\"data\":null}"
+ ],
+ "badge token: create list": [
+  403,
+  "{\"errorId\":\"pfsabrdd@erver-15\",\"errorCode\":\"forbidden\",\"errorMessage\":\"Access denied.\",\"data\":null}"
+ ],
+ "badge token: delete list": [
+  403,
+  "{\"errorId\":\"qo8n4z6h@erver-14\",\"errorCode\":\"forbidden\",\"errorMessage\":\"Access denied.\",\"data\":null}"
+ ],
+ "cleanup": [
+  200
+ ],
+ "spike lists left": 0
+}

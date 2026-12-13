@@ -1,62 +1,84 @@
-![Billboard_Badge](assets/frame_graphic_demo.png "2026 Hackaday Supercon Billboard Badge")
+# E-paper TickTick calendar
 
-# Badge Hardware
-The badge uses a 9.7 inch Pervasive Displays E2969JS0B1 electronic paper panel that was recycled from price tags which were destined for a now bankrupt German department store chain, coupled with an ESP32-S3 microcontroller.
+A battery-powered wall calendar built from the **2026 Hackaday Supercon Billboard Badge**. It shows this month's calendar and the TickTick tasks still to do, on the badge's 9.7-inch black, white and red e-paper display.
 
-A printable snap-on back cover is in [hardware/back_cover](hardware/back_cover).
+![The calendar screen: the to-do list on the left, the month on the right, the weather underneath](docs/design/screen-01-calendar.png)
 
-## Pins
+*The main screen, drawn from sample tasks.*
 
-The board only has two truly free GPIOs
+> **A hard fork, not the Supercon badge firmware.** This repo started as Hackaday's Billboard Badge code. The badge apps, the app switcher, Bluetooth presence and `user_apps/` were removed, and the firmware now does one thing: show the calendar. It isn't meant to be merged back. The original hardware files are kept, and the [hardware notes](#the-badge-hardware) below describe the board.
 
-* GPIO9
-* GPIO41
+## What it does
 
-The SAO ports, however, have many possibilities
+* **To-do list (left):**
+  * every open TickTick task due this month;
+  * every overdue task, at the top in red;
+  * tasks with no date, under ANYTIME;
+  * subtasks indented under their parent;
+  * long titles wrap onto a second line when there's room.
+* **Month (right):** weeks start on Monday, and today is marked in red.
+* **Weather (under the month):** the temperature at the last update, the icon, and today's high and low, from [Open-Meteo](https://open-meteo.com/). It works out your city from the badge's internet address; you can type a different one on the setup page. °F by default, °C optional.
+* **Battery:** deep sleep between updates. It wakes at **00:05, 07:00, 12:00 and 18:00** local time, fetches, redraws, and sleeps again. It should last about 4 months on a 1800 mAh cell.
+* **Update now:** the **Menu −** button wakes it at once. The LEDs show a blue chase while it works, then a green flash (done) or a red flash (Wi-Fi or fetch failed).
+* **Wi-Fi setup from your phone:** the badge shows its own setup network with a password and a QR code. Your phone opens the setup page, where you pick your Wi-Fi; the time zone comes from the phone.
+* **TickTick sign-in:** a read-only token that lasts 180 days. The screen tells you when it needs renewing.
 
-* SAO1: GPIO2 and GPIO42
-* SAO2: GPIO4 and GPIO5
-* SAO3: GPIO7 and GPIO6
-* I2C bus: SDA on GPIO17 and SCL on GPIO18
+## Setting it up
 
-The row of WS2812-compatible LEDs is on GPIO38
+1. Charge the badge over USB-C, and switch it on.
+2. **Wi-Fi:** with no Wi-Fi saved, the setup screen comes up by itself. Scan its QR code with your phone, pick your network on the page that opens, and tap **Connect**, then **Done**.
+3. **Setting it up again later:** hold **User A**, press and release **RESET**, and keep holding User A until the blue LEDs start.
+4. **TickTick:** run `tools/ticktick_login.py` on a computer, then tap **Allow** in TickTick. The steps are in [`docs/handoffs/T1.md`](docs/handoffs/T1.md). The same steps renew the token every 180 days.
 
-## Buttons
+How it all works (the buttons, the LEDs, setup, battery life) is in [`firmware/badge/README.md`](firmware/badge/README.md).
 
-* Menu +/-: GPIO40 / GPIO15
-* User A/B: GPIO39 / GPIO16
+## The case
 
-# Applications
-In its out of the box configuration the badge can show the 2026 Supercon schedule, act as a digital name tag, and cycle through a built-in collection of art from Hackaday's incredible Art Director Joe Kim. If you come up with additional apps that you'd like to share, feel free to make a pull request. Please add new apps into the `user_apps/` directory, not in `firmware/badge/apps/` so everyone can choose which new apps they want to take on their badge.
+A thin printed case with a fold-out desk stand that leans the badge back about 20°. It slides onto a wall dock that's held up by Command picture-hanging strips, so you can lift the calendar off the wall to charge it or set it up. Everything is in [`hardware/calendar_case/`](hardware/calendar_case/). To print it on a Bambu A1, open `3mf/calendar_case_all.3mf`: plate 1 is the case, plate 2 the dock, plate 3 the TPU feet.
 
-## Badge presence (Bluetooth LE, off by default)
+![The case from the back, with the stand folded](hardware/calendar_case/previews/case_back.png)
 
-`lib/presence.py` lets a badge announce itself so apps can count and list badges nearby. It is **off by default**: until you turn it on, Bluetooth is not even started. Turn it on by adding `"broadcast": true` to `/data/owner.json`, or from code with `presence.set_broadcast(True)` (saved to `owner.json`, other keys kept). `set_broadcast(False)` stops it.
+The original snap-on back cover from Supercon is still in [`hardware/back_cover/`](hardware/back_cover/).
 
-Only two things are broadcast: your `maker_handle` from `owner.json` (printable ASCII, at most 16 characters, may be empty) and a random 3-byte id kept in `/data/presence.json`. The id is not derived from the MAC address. The advert is non-connectable and repeats every 400 ms:
+## Repository map
 
+| Path | What's there |
+|---|---|
+| `firmware/badge/` | The MicroPython calendar firmware: `main.py` runs the wake cycle and `cal/` holds the modules |
+| `firmware/badge/tests/` | Host tests (`pytest firmware/badge/tests`) and their fixtures |
+| `tools/` | `badge.py` (talk to the badge over USB), `deploy.py` (copy the firmware to it), `readlog.py` (wake and battery log), `ticktick_login.py` (TickTick sign-in) |
+| `hardware/calendar_case/` | The OpenSCAD case, stand and wall dock, with checks, previews and print files |
+| `docs/calendar-plan.md` | The plan, and every design decision (D-1 onwards) |
+| `docs/case-plan.md` | The case and dock plan (E-D1 onwards) |
+| `docs/phases/`, `docs/handoffs/` | The brief and the handoff notes for each build phase |
+| `docs/design/` | The screen designs |
+| `docs/spikes/` | The TickTick API spike and what it found |
+| `prompts/` | The requests and answers that shaped the project |
+
+## Developing
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt
+.venv/bin/python -m pytest firmware/badge/tests       # host tests
+.venv/bin/python tools/deploy.py                      # copy firmware/badge/ to the badge (changed files only)
+.venv/bin/python tools/readlog.py                     # one line per wake, plus a battery estimate
 ```
-02 01 06                        flags
-LL FF  FF FF  'S' 'C' '2' '6'  01  ID ID ID  handle...
-       company 0xFFFF  magic   ver  random id  0-16 ASCII
-```
 
-Apps do their own scanning with `bluetooth.BLE().gap_scan(...)`; `presence.parse(adv_data)` returns `(id_hex, handle)` for a badge advert and `None` for anything else. `presence.badge_id()` gives your own id, so you can skip your own advert. If your app shares the radio, only call `ble.active(True)` when `ble.active()` is `False`: on this firmware, re-activating a radio that's already on silently stops the presence advert. `presence` re-sends the advert every 30 s as a safety net.
+The badge sleeps most of the time, so its USB port only shows up while it's awake. Press **Menu −** to wake it, then use `tools/badge.py wait-port`. To keep it awake while you work, set `/data/dev.json` to `{"stay_awake": true}`; set it back to `false` when you're done. Secrets (`dev_wifi.json`, `ticktick_spike.env`) live in git-ignored files in the repo root.
 
-# Displaying Images
+## The badge hardware
 
-The badge's display only supports three colors: white, black, red. Shading between those needs to be implemented by dithering pixels of those colors together. Unlike LCD, CRT, or other displays you may be used to, you cannot set multiple colors within a single pixel, each pixel is only one of the three colors.
+The badge pairs a 9.7-inch Pervasive Displays E2969JS0B1 three-colour e-paper panel (960 × 672, recycled from price tags) with an ESP32-S3.
 
-The badge firmware picks a color for each pixel based on this logic:
-- If the red value is >50% and blue and green are both <50%, then the pixel will be red.
-- If the red, green, and blue values of the pixel are all <50%, then the pixel will be black.
-- Otherwise the pixel will be white.
+| | |
+|---|---|
+| Buttons | Menu + / − on GPIO40 / GPIO15 (the silkscreen labels are swapped: the calendar's update button is **GPIO15**, marked "Menu −"); User A / B on GPIO39 / GPIO16 |
+| LEDs | A row of WS2812-compatible LEDs on GPIO38 |
+| Free GPIOs | GPIO9 and GPIO41; the SAO ports add more (SAO1: 2, 42; SAO2: 4, 5; SAO3: 7, 6; I²C: SDA 17, SCL 18) |
+| Battery | A single-cell LiPo on J1 (JST-PH 2.0). Check the polarity: red to `BAT +` |
 
-Additionally, since the display is so large, loading large images can easily run out of memory. Therefore, it is best to compress each image down to a limited color space before placing on the badge. This is easily done with [ImageMagick](https://imagemagick.org/), namely with the command `magick oldfile.png -remap scripts/palette.gif newfile.png`. This reduces the image down to a colorspace that only supports 3 colors, which are white, black, and red.
+On the badge used here, User B (GPIO16) doesn't work, so setup uses User A.
 
-Based on the above pixel logic, where each pixel is already one of the three supported colors, it's easy to see how the image will be displayed. Luckily, but converting the image on your computer, you can see what it will look like before rendering it on the badge.
+## Credits
 
-
-# Contributing
-
-We are looking at PRs over the weekend, but we're also busy with the conference so it may take a while to look at them. Please put user apps and infrastructure changes into separate PRs so they are easier to review. We want to take apps more quickly, and infrastructure updates a little more carefully.
+The Billboard Badge is Hackaday's 2026 Supercon badge. Its silkscreen credits art to Bogdan Rosu and Joe Kim, code to [bwasserman] and Hackaday, and the screens to [atc1441], and thanks Espressif and Supplyframe. The calendar firmware, the case and the docs in this fork were built by Josh Martin with Claude Code.

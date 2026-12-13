@@ -1,0 +1,8 @@
+{
+  "_note": "Good fixture: the case plan's numbers (hinge 115 mm up the back, leg 115 mm, 40-degree stop) give a 20-degree lean.",
+  "depth": 15.0,
+  "hinge": [115.0, 15.0],
+  "leg_length": 115.0,
+  "stop_angle": 40.0,
+  "com": [80.0, 7.0]
+}
