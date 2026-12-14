@@ -1,10 +1,10 @@
 # E-paper TickTick calendar
 
-A battery-powered wall calendar built from the **2026 Hackaday Supercon Billboard Badge**. It shows this month's calendar and the TickTick tasks still to do, on the badge's 9.7-inch black, white and red e-paper display.
+A battery-powered wall calendar built from the **2026 Hackaday Supercon Billboard Badge**. It shows this month's calendar, the TickTick tasks still to do, multi-day trips from Google Calendar and the weather, on the badge's 9.7-inch black, white and red e-paper display.
 
-![The calendar screen: the to-do list on the left, the month on the right, the weather underneath](docs/design/screen-01-calendar.png)
+![The calendar screen: the to-do list on the left, the month with red event bars on the right, the weather underneath](docs/design/screen-09-calendar-events.png)
 
-*The main screen, drawn from sample tasks.*
+*The main screen, drawn from sample tasks and events.*
 
 > **A hard fork, not the Supercon badge firmware.** This repo started as Hackaday's Billboard Badge code. The badge apps, the app switcher, Bluetooth presence and `user_apps/` were removed, and the firmware now does one thing: show the calendar. It isn't meant to be merged back. The original hardware files are kept, and the [hardware notes](#the-badge-hardware) below describe the board.
 
@@ -17,8 +17,11 @@ A battery-powered wall calendar built from the **2026 Hackaday Supercon Billboar
   * subtasks indented under their parent;
   * long titles wrap onto a second line when there's room.
 * **Month (right):** weeks start on Monday, and today is marked in red.
+* **Trips and other multi-day events:** all-day Google Calendar events of 2 or more days are drawn as red bars across their days, like on a paper wall calendar. A bar that runs past Sunday continues on the next week's row. There are up to 2 bars per week, then `+N`. Timed and single-day events aren't shown. The badge reads your calendar's private iCal link.
 * **Weather (under the month):** the temperature at the last update, the icon, and today's high and low, from [Open-Meteo](https://open-meteo.com/). It works out your city from the badge's internet address; you can type a different one on the setup page. °F by default, °C optional.
 * **Battery:** deep sleep between updates. It wakes at **00:05, 07:00, 12:00 and 18:00** local time, fetches, redraws, and sleeps again. It should last about 4 months on a 1800 mAh cell.
+* **Demo mode:** hold **User A** and tap **Menu −** to hide your own data when showing the badge to people. It shows sample tasks and events, hides the city, and puts a red **DEMO** tag in the footer. Do it again to turn it off.
+* **Remote control from GitHub:** edit [`remote/badge.json`](remote/badge.json) in the GitHub app to change the city, °F/°C, the wake times or the low-battery level; to force a full redraw; or to install a new firmware version, which rolls back by itself if it fails. Changes apply at the next wake. See [`remote/README.md`](remote/README.md). The file is public, so never put a password or token in it.
 * **Update now:** the **Menu −** button wakes it at once. The LEDs show a blue chase while it works, then a green flash (done) or a red flash (Wi-Fi or fetch failed).
 * **Wi-Fi setup from your phone:** the badge shows its own setup network with a password and a QR code. Your phone opens the setup page, where you pick your Wi-Fi; the time zone comes from the phone.
 * **TickTick sign-in:** a read-only token that lasts 180 days. The screen tells you when it needs renewing.
@@ -29,6 +32,7 @@ A battery-powered wall calendar built from the **2026 Hackaday Supercon Billboar
 2. **Wi-Fi:** with no Wi-Fi saved, the setup screen comes up by itself. Scan its QR code with your phone, pick your network on the page that opens, and tap **Connect**, then **Done**.
 3. **Setting it up again later:** hold **User A**, press and release **RESET**, and keep holding User A until the blue LEDs start.
 4. **TickTick:** run `tools/ticktick_login.py` on a computer, then tap **Allow** in TickTick. The steps are in [`docs/handoffs/T1.md`](docs/handoffs/T1.md). The same steps renew the token every 180 days.
+5. **Google Calendar (optional):** in Google Calendar on the web, open Settings → your calendar → **Integrate calendar**, and copy the **Secret address in iCal format** (it ends in `/basic.ics`). Run `tools/gcal_link.py paste`, paste the link on the page it opens from your phone, then run `tools/gcal_link.py install`. You can also paste it on the setup page's **Google Calendar link** step. Up to 3 calendars are supported. The link works like a password: keep it out of chats and git. If it leaks, press **Reset** next to it in Google Calendar.
 
 How it all works (the buttons, the LEDs, setup, battery life) is in [`firmware/badge/README.md`](firmware/badge/README.md).
 
@@ -46,13 +50,15 @@ The original snap-on back cover from Supercon is still in [`hardware/back_cover/
 |---|---|
 | `firmware/badge/` | The MicroPython calendar firmware: `main.py` runs the wake cycle and `cal/` holds the modules |
 | `firmware/badge/tests/` | Host tests (`pytest firmware/badge/tests`) and their fixtures |
-| `tools/` | `badge.py` (talk to the badge over USB), `deploy.py` (copy the firmware to it), `readlog.py` (wake and battery log), `ticktick_login.py` (TickTick sign-in) |
+| `tools/` | `badge.py` (talk to the badge over USB), `deploy.py` (copy the firmware to it), `readlog.py` (wake and battery log), `ticktick_login.py` (TickTick sign-in), `gcal_link.py` (Google Calendar link), `make_manifest.py` (release manifests) |
+| `remote/` | `badge.json`, the remote settings the badge reads on every wake; `RELEASING.md`, how to ship a firmware update |
 | `hardware/calendar_case/` | The OpenSCAD case, stand and wall dock, with checks, previews and print files |
 | `docs/calendar-plan.md` | The plan, and every design decision (D-1 onwards) |
 | `docs/case-plan.md` | The case and dock plan (E-D1 onwards) |
 | `docs/phases/`, `docs/handoffs/` | The brief and the handoff notes for each build phase |
 | `docs/design/` | The screen designs |
 | `docs/spikes/` | The TickTick API spike and what it found |
+| `.github/workflows/` | Builds each `badge-N` release tag onto the `badge-builds` branch |
 | `prompts/` | The requests and answers that shaped the project |
 
 ## Developing
@@ -64,7 +70,11 @@ python3 -m venv .venv && .venv/bin/pip install -r tools/requirements.txt
 .venv/bin/python tools/readlog.py                     # one line per wake, plus a battery estimate
 ```
 
-The badge sleeps most of the time, so its USB port only shows up while it's awake. Press **Menu −** to wake it, then use `tools/badge.py wait-port`. To keep it awake while you work, set `/data/dev.json` to `{"stay_awake": true}`; set it back to `false` when you're done. Secrets (`dev_wifi.json`, `ticktick_spike.env`) live in git-ignored files in the repo root.
+The badge sleeps most of the time, so its USB port only shows up while it's awake. Press **Menu −** to wake it, then use `tools/badge.py wait-port`. To keep it awake while you work, set `/data/dev.json` to `{"stay_awake": true}`; set it back to `false` when you're done. Secrets (`dev_wifi.json`, `ticktick_spike.env`, `gcal.env`) live in git-ignored files in the repo root.
+
+**Releases:** the badge installs whatever tag the `firmware` line in `remote/badge.json` on `main` names, so a USB deploy of any other commit is replaced at its next wake. To ship a change, tag it `badge-N`, deploy that clean tag, then set the `firmware` line. [`remote/RELEASING.md`](remote/RELEASING.md) has the steps.
+
+**Keep this README in sync:** every change that adds or changes a feature, a setup step, a tool or the release flow updates this file in the same pull request.
 
 ## The badge hardware
 
