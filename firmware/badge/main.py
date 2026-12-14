@@ -18,7 +18,7 @@ flash. Timer wakes stay dark. lib/epd.py's own debug LEDs (red blink during a
 refresh) are muted (mute_driver_leds). A demo-mode toggle ends with two green
 blinks (on) or the usual one (off).
 
-Demo mode (D1, D-49; cal/demo_mode.py): User A held on an SW6 wake flips it
+Demo mode (D1, D-54; cal/demo_mode.py): User A held on an SW6 wake flips it
 (User A on a RESET wake is still Wi-Fi setup). While it's on, the list is the
 sample tasks (cal/source_demo.py) and TickTick isn't fetched, the weather box
 hides the city, and the footer has a DEMO tag. /data/tasks.json keeps the real
@@ -86,7 +86,7 @@ def user_a_held():
     """User A (GPIO39) held now. boot.py reads it ~1 to 1.7 s after RESET (or
     SW6); this second look, ~2 s later, catches a finger that came off RESET
     first and User A a moment later, or that pressed User A as the LEDs
-    started. On an SW6 wake it means the demo-mode toggle (D-49)."""
+    started. On an SW6 wake it means the demo-mode toggle (D-54)."""
     try:
         return machine.Pin(39, machine.Pin.IN, machine.Pin.PULL_UP).value() == 0
     except Exception:
@@ -302,7 +302,7 @@ def source(cfg):
 def fetch_tasks(src, cfg, dev, today, demo=False):
     """C-1 task dicts from the source, in contract order. Raises AuthError
     (no token) or FetchError / anything else (keep the saved list). `demo`:
-    demo mode's sample tasks (D-49), whatever task_source says."""
+    demo mode's sample tasks (D-54), whatever task_source says."""
     from cal import contracts as C
 
     if not src.connected():
@@ -342,7 +342,7 @@ class Wake:
                   "fetch": "-", "fails": 0}
         self.leds = leds
         self.wdt = wdt
-        self.toggled = None  # D-49: True/False when this wake turned demo mode on/off
+        self.toggled = None  # D-54: True/False when this wake turned demo mode on/off
         self.heap_min = None
         self.int_min = None
         self.sample()
@@ -409,7 +409,7 @@ class Wake:
 
 
 def flash_toggle(on, ok):
-    """D-49: the end of a demo-mode toggle wake. On: two short green blinks;
+    """D-54: the end of a demo-mode toggle wake. On: two short green blinks;
     off: the usual green flash; red if Wi-Fi or the fetch failed."""
     from cal import demo_mode, power
 
@@ -423,7 +423,7 @@ def flash_toggle(on, ok):
 
 
 def demo_toggle(w, now):
-    """D-49: flip demo mode (User A + SW6) and save it to flash. Returns
+    """D-54: flip demo mode (User A + SW6) and save it to flash. Returns
     whether it's on now; a failed write leaves it as it was."""
     from cal import demo_mode, log
 
@@ -556,7 +556,7 @@ def weather_step(w, cfg, now_real, local=None):
 def weather_box(cfg, now_real, offset, demo=False):
     """What the weather box shows (cal.weather.box()), or None to leave the
     space empty. The data comes from /data/weather.json (this wake's fetch or
-    the last one). `demo` (D-49): the city is hidden (cal.demo_mode)."""
+    the last one). `demo` (D-54): the city is hidden (cal.demo_mode)."""
     try:
         from cal import clock, weather
 
@@ -718,7 +718,7 @@ def run():
     st = load_state()
     failed = power.rtc_get("failed_wakes", 0) or 0
 
-    # ---- what User A means on this wake (D-49): + SW6 flips demo mode, + RESET is setup
+    # ---- what User A means on this wake (D-54): + SW6 flips demo mode, + RESET is setup
     from cal import demo_mode
 
     action = demo_mode.wake_action(why, boot.get("setup_requested"), user_a_held)
@@ -816,7 +816,7 @@ def run():
     fetched = False
     src = None
     if demo and clock_ok:
-        # D-49: the sample tasks, made here (no network), never TickTick; and not
+        # D-54: the sample tasks, made here (no network), never TickTick; and not
         # saved, so /data/tasks.json keeps the real list for when it's turned off
         from cal import source_demo
 

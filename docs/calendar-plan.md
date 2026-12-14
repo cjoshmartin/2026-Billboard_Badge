@@ -300,7 +300,7 @@ See [`design/README.md`](design/README.md) for every screen with sizes and rules
 | Connect TickTick (`screen-05`) | No token, refused (401/403), or expiring within 7 days (option A, T1) | None |
 | Charge me (`screen-06`) | Battery under 10 % (D-31) | The battery level |
 | Calendar, light month (`screen-07`) | Few dated tasks: shows the `ANYTIME` group and indented checklist items | As the main screen |
-| Calendar, demo mode (`screen-08`) | Demo mode on (D-49): the sample tasks, `Outside` instead of the city, a `DEMO` tag in the footer | As the main screen |
+| Calendar, demo mode (`screen-08`) | Demo mode on (D-54): the sample tasks, `Outside` instead of the city, a `DEMO` tag in the footer | As the main screen |
 
 A refresh with red takes about **34 s** (measured in P0), so the panel is only redrawn when the screen **would change** (D-32), and then with a **full refresh** (D-40):
 

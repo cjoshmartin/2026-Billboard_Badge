@@ -61,7 +61,7 @@ def cases():
 
 
 def d1_cases(st, dec):
-    """D1 (D-49): demo mode: the sample tasks, the weather box's city hidden
+    """D1 (D-54): demo mode: the sample tasks, the weather box's city hidden
     ("Outside"), the footer's DEMO tag (D-40's "Changed" footer, as on the badge)."""
     box = {"city": "Outside", "now": "86\u00b0", "at": "12:00 PM", "high": "93\u00b0", "low": "79\u00b0",
            "icon": "sun", "unit": "F", "note": None}

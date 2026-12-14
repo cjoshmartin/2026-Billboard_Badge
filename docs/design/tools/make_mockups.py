@@ -275,7 +275,7 @@ def draw_list(d, offline=None, tasks=TASKS, anytime=(), demo=False):
     foot = "Changed 7:00 AM"  # D-40: when the list last changed (full refreshes only)
     d.text((x0, fy - 2), foot, font=f_foot, fill=BLACK)
     battery(d, x1 - 40, fy, 78)
-    if demo:  # D1 (D-49): demo mode's tag, white on black, left of the battery
+    if demo:  # D1 (D-54): demo mode's tag, white on black, left of the battery
         tag = "DEMO"
         f_tag = font("Bold", 18)
         tw = text_w(d, tag, f_tag) + 12
@@ -337,7 +337,7 @@ def draw_month(d, year, month, today, x0, y0, x1, y1, tasks=TASKS):
 # X1 (D-43, D-44): the weather under the grid, in R3's space (x 416..934,
 # y 584..647). Black only. The badge draws it from cal/screens/wbox.py.
 WEATHER = {"city": "Perth", "now": "86°", "at": "at 12:00 PM", "high": "H 93°", "low": "L 79°"}
-# D1 (D-49): demo mode hides the city behind a neutral label
+# D1 (D-54): demo mode hides the city behind a neutral label
 DEMO_WEATHER = dict(WEATHER, city="Outside")
 
 
@@ -617,7 +617,7 @@ def main():
     save(screen_ticktick(), "screen-05-connect-ticktick.png")
     save(screen_low_battery(), "screen-06-low-battery.png")
     save(screen_calendar(tasks=LIGHT_TASKS, anytime=LIGHT_ANYTIME), "screen-07-calendar-light-month.png")
-    # D1 (D-49): demo mode, the built-in sample tasks (the same sample as screen-01)
+    # D1 (D-54): demo mode, the built-in sample tasks (the same sample as screen-01)
     save(screen_calendar(weather=DEMO_WEATHER, demo=True), "screen-08-calendar-demo.png")
     save(phones(), "setup-page-flow.png", epd=False)
 

@@ -27,7 +27,7 @@ FOOTER_BOX = (24, 622, 336, 30)
 FOOT_Y = 630  # H - PAD - 18
 BATTERY_X = L.X1 - 40
 FOOT_ROOM = BATTERY_X - L.X0 - 8  # the footer text's width, left of the battery
-# D1 (D-49): demo mode's footer tag, white DEMO on a black box left of the battery
+# D1 (D-54): demo mode's footer tag, white DEMO on a black box left of the battery
 DEMO_STYLE = (18, 0, "b")
 DEMO_PAD = 6
 DEMO_GAP = 10  # between the tag and the battery
@@ -82,7 +82,7 @@ def footer_style(text, room=FOOT_ROOM):
 
 
 def demo_tag_ops(right):
-    """D1 (D-49): the footer's DEMO tag, ending at x `right`. -> (ops, left x)."""
+    """D1 (D-54): the footer's DEMO tag, ending at x `right`. -> (ops, left x)."""
     from cal import demo_mode
 
     w = F.text_width(demo_mode.TAG, DEMO_STYLE) + 2 * DEMO_PAD
@@ -105,7 +105,7 @@ def offline_text(today, now_min, status, clock_24h=False):
 
 
 def list_ops(today, now_min, tasks, status, footer="updated", clock_24h=False, demo=False):
-    """`demo` (D1, D-49): demo mode's DEMO tag in the footer. False draws
+    """`demo` (D1, D-54): demo mode's DEMO tag in the footer. False draws
     exactly what it drew before D1 (same ops, same hash)."""
     out = [O.text(L.X0, 20, "TO DO", F.TITLE),
            O.text(L.X1, 34, "%d open" % len(tasks), F.COUNT, align="r")]  # on TO DO's baseline

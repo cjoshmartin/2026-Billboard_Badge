@@ -44,7 +44,7 @@ Open **checklist items** show as indented rows under their task (D-25: Medium 16
 
 When Wi-Fi or TickTick fails, the saved list stays on screen and a red bar under the title says `OFFLINE · list from 7:00 AM`. "Today" and the overdue split are still worked out from the current date, so a task due yesterday moves to Overdue even while offline.
 
-## Demo mode (D1, D-49)
+## Demo mode (D1, D-54)
 
 ![Calendar, demo mode](screen-08-calendar-demo.png)
 

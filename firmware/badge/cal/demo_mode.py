@@ -1,4 +1,4 @@
-"""Demo mode (D1, plan D-49): a privacy mode for showing the badge to friends.
+"""Demo mode (D1, plan D-54): a privacy mode for showing the badge to friends.
 
 Turned on and off with **User A + Menu -**: hold User A (SW4, GPIO39), tap
 Menu - (SW6, GPIO15, the update button, which wakes the chip), and keep holding
@@ -23,14 +23,14 @@ Pure apart from load()/save() (which go through cal.config's JSON helpers).
 PATH = "/data/demo.json"
 VERSION = 1
 
-# The weather box's label in place of the city (D-49). A neutral word, so the
+# The weather box's label in place of the city (D-54). A neutral word, so the
 # box still reads naturally: "86°  Outside / at 6:00 PM  H 93° L 79°".
 CITY_LABEL = "Outside"
 
 # The footer tag
 TAG = "DEMO"
 
-# LEDs at the end of a toggle wake (D-41's flash, D-49): ON blinks green
+# LEDs at the end of a toggle wake (D-41's flash, D-54): ON blinks green
 # twice, OFF once (the usual flash). A failed Wi-Fi or fetch is still red.
 BLINK_MS = 350
 BLINK_GAP_MS = 250

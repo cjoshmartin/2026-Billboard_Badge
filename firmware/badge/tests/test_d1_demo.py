@@ -1,4 +1,4 @@
-"""D1: demo mode (plan D-49), on the host.
+"""D1: demo mode (plan D-54), on the host.
 
 The toggle logic (wake reason x User A held), the flag on flash, the source
 switch (sample tasks, no TickTick), the hidden city, the footer's DEMO tag, the

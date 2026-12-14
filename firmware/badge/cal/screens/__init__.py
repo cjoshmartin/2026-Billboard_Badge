@@ -62,7 +62,7 @@ def footer_mode():
 def calendar_ops(today, now_min, tasks, status, footer=None, weather=None, demo=False):
     """`weather` (X1, optional): cal.weather.box()'s dict for the box under the
     grid; None leaves the space empty (and the hash as before X1).
-    `demo` (D1, D-49): the footer's DEMO tag. The caller passes the demo tasks
+    `demo` (D1, D-54): the footer's DEMO tag. The caller passes the demo tasks
     and the weather with its city masked (cal.demo_mode); False changes nothing."""
     from cal.screens import month as M
     from cal.screens import ops as O
