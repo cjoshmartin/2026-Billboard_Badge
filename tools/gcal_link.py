@@ -129,6 +129,11 @@ def clean_link(s):
         if s.lower().startswith(pre):
             s = "https://" + s[len(pre):]
     u = urllib.parse.urlsplit(s)
+    if u.hostname in HOSTS and "/calendar/ical/" not in u.path and ("cid=" in u.query or "/calendar/u/" in u.path
+                                                                    or "/calendar/r" in u.path):
+        return None, ("That's the calendar's share link (calendar.google.com/calendar/u/0?cid=…). On the same "
+                      "settings page scroll down to Integrate calendar and copy the Secret address in iCal format: "
+                      "it's a long link that ends in /basic.ics.")
     if u.scheme != "https" or u.hostname not in HOSTS or "/calendar/ical/" not in u.path:
         return None, "That isn't a Google Calendar iCal link (it starts with https://calendar.google.com/calendar/ical/)."
     if "/public/" in u.path:
@@ -207,10 +212,21 @@ def stats_of(text):
     st["physical_lines"] = len(raw)
     st["folded_lines"] = sum(1 for ln in raw if ln[:1] in (" ", "\t"))
     st["max_line"] = max((len(ln) for ln in raw), default=0)
+    from cal import events as E
+
     ev = None
+    sub = 0  # inside a VALARM (or another component) in the VEVENT
     for ln in unfold(raw):
         if ln == "BEGIN:VEVENT":
             ev = {}
+            continue
+        if ev is not None and ln.startswith("BEGIN:"):
+            sub += 1
+            continue
+        if ev is not None and sub and ln.startswith("END:"):
+            sub -= 1
+            continue
+        if sub:
             continue
         if ln == "END:VEVENT" and ev is not None:
             st["vevents"] += 1
@@ -233,7 +249,7 @@ def stats_of(text):
                 st["all_day"] += 1
                 d0 = _ymd(ds)
                 d1 = _ymd(de[:8]) if de else None
-                n = (d1 - d0).days if d0 and d1 else 1
+                n = (d1 - d0).days if d0 and d1 else (E.dur_days(ev.get("DURATION", "")) or 1)
                 if n >= 2:
                     st["multi_day_all_day"] += 1
                     if "RRULE" in ev:
@@ -257,7 +273,7 @@ def stats_of(text):
                 ev["TZID"] = True
         elif key == "DTEND":
             ev["DTEND"] = value
-        elif key in ("RRULE", "STATUS"):
+        elif key in ("RRULE", "STATUS", "DURATION"):
             ev[key] = value
         elif key == "EXDATE":
             ev["EXDATE"] = True
