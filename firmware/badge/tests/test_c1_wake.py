@@ -84,15 +84,15 @@ def test_wake_times_from_the_remote_file(env, net):
     from cal import clock
 
     put_remote(env, {"v": 1, "wake_times": ["09:30", "21:00"]})
-    env.wake("timer")  # 07:00 Manila
-    assert clock.hhmm(env.power.slept[-1], "PST-8") == "09:30"
+    env.wake("timer")  # 07:00 local (the harness: UTC+8)
+    assert clock.hhmm(env.power.slept[-1], "AWST-8") == "09:30"
     assert env.drawn[-1]["status"]["next_wake"] == "09:30"
     env.now["t"] = env.power.slept[-1]
     env.wake("timer")
-    assert clock.hhmm(env.power.slept[-1], "PST-8") == "21:00"
+    assert clock.hhmm(env.power.slept[-1], "AWST-8") == "21:00"
     env.now["t"] = env.power.slept[-1]
     env.wake("timer")
-    assert clock.hhmm(env.power.slept[-1], "PST-8") == "00:05"  # added: the date has to change
+    assert clock.hhmm(env.power.slept[-1], "AWST-8") == "00:05"  # added: the date has to change
 
 
 def test_bad_wake_times_keep_the_badges_own(env, net):
@@ -100,7 +100,7 @@ def test_bad_wake_times_keep_the_badges_own(env, net):
 
     put_remote(env, {"v": 1, "wake_times": ["9:30pm"]})
     env.wake("timer")
-    assert clock.hhmm(env.power.slept[-1], "PST-8") == "12:00"
+    assert clock.hhmm(env.power.slept[-1], "AWST-8") == "12:00"
 
 
 def test_forced_refresh_runs_once(env, monkeypatch):
