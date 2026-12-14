@@ -34,11 +34,11 @@ Timed and single-day events, writing to Google Calendar, the Google Calendar API
 - [x] Host tests: bars stay in their band in every month 2026 to 2031 (no day number, task square, row line or weather box touched), lanes ≤ 2 (1 in 6-row months), `+N` counts what's hidden, today's square, no events = the same ops and hash as before
 - [x] Host tests: the wake (after the weather; failure keeps the last good, green LEDs, `failed_wakes` untouched; events change the hash; demo mode never fetches or shows them; removing the link removes the bars); the setup page's `/calendar` step
 - [x] Golden images in the simulator (`g1-*`), every existing golden image unchanged
-- [ ] Josh's feed measured from the Mac (size, time, counts; nothing else kept)
+- [x] Josh's feed measured from the Mac (size, time, counts; nothing else kept)
 - [x] Google's endpoint checked for ways to shrink it (gzip yes; ranges, ETag, Last-Modified, date filters no)
-- [ ] On the badge: verified TLS to calendar.google.com with the pinned roots; a wrong root fails fast
-- [ ] On the badge: Josh's feed fetched, streamed and parsed inside the ceilings; wake time recorded; the bars on the panel (`fbdump`, kept private)
-- [ ] On the badge: a failure (bad link) keeps the last good events, green flash, the wake finishes
+- [x] On the badge: verified TLS to calendar.google.com with the pinned roots; a wrong root fails fast
+- [x] On the badge: Josh's feed fetched, streamed and parsed inside the ceilings; wake time recorded; the bars on the panel (`fbdump`, kept private)
+- [x] On the badge: a failure (bad link) keeps the last good events, green flash, the wake finishes
 - [ ] Board left as found: stay-awake off, real schedule, demo off, `remote_off` gone, the merged build (`badge-3`)
 
 **Owner checklist (Josh):** paste the link on the Mac's page from his phone (done in one message); later, one look at the panel with his events (batched).
