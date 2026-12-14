@@ -117,7 +117,9 @@ def test_rollback_after_two_failed_wakes(root):
     G.boot(reset=r, arm=lambda: None)  # 3rd boot: roll back
     assert r.n == 2
     assert live(root) == {**OLD, **RUNTIME}
-    assert G.pending() is None
+    assert G.pending() == "done"
+    G.boot(reset=r, arm=lambda: None)  # the old version's first boot: the journal goes
+    assert G.pending() is None and r.n == 2
     last = G.read_json(G.LAST)
     assert last["result"] == "rolled_back" and last["ref"] == "v2" and last["tries"] == 2
     assert not os.path.exists(str(root) + "/upd/bad")

@@ -18,7 +18,9 @@ An update, start to finish (docs/phases/C1-remote-control.md):
   4. A boot that finds MAX_FAILED tries already used rolls back: live ->
      /upd/bad/, /upd/prev/ -> live, then reset into the old version.
      /upd/last.json records what happened; cal/remote.py logs it and won't
-     try that ref again until the firmware line changes.
+     try that ref again until the firmware line changes. The journal stays as
+     "done" for one more boot, so the old version's first wake carries on as
+     the wake that rolled back (a timer wake stays dark).
 
 Every step is one rename, and each unit's step can tell from what exists
 whether it's done, so a power cut at any point is finished on the next boot.
@@ -220,6 +222,19 @@ def _log(event, **kw):
         print("fwguard:", event, kw)
 
 
+def this_wake():
+    """{"wake", "leds"} for the boot running now (what boot.py would decide)."""
+    try:
+        import machine
+        from cal import contracts
+
+        rc = machine.reset_cause()
+        w = contracts.wake_name(rc, machine.wake_reason())
+        return {"wake": w, "leds": w in ("button", "reset", "power_on") and rc != 3}
+    except Exception:
+        return None
+
+
 def _reset():
     import machine
 
@@ -277,6 +292,7 @@ def boot(reset=None, arm=None):
         tries = st.get("tries") or 0
         if tries >= MAX_FAILED:
             st["phase"] = "rollback"
+            st["carry"] = this_wake()  # the old version's first boot carries on as this wake
             write_json(STATE, st)
             return _rollback(st, reset)
         st["tries"] = tries + 1
@@ -287,6 +303,9 @@ def boot(reset=None, arm=None):
         return carry
     if phase == "rollback":
         return _rollback(st, reset)
+    if phase == "done":  # the first boot after a rollback
+        remove(STATE)
+        return st.get("carry")
     _log("unknown phase: left as state.bad", phase=phase)
     rename(STATE, UPD + "/state.bad")
     return None
@@ -298,8 +317,9 @@ def _rollback(st, reset):
         restore_unit(u, u in fresh)
     write_json(LAST, {"v": 1, "result": "rolled_back", "ref": st.get("ref"), "commit": st.get("commit"),
                       "from": st.get("from"), "tries": st.get("tries")})
-    remove(STATE)
+    write_json(STATE, {"v": 1, "phase": "done", "units": [], "carry": st.get("carry")})
     rmtree(BAD)
+    rmtree(PREV)  # only empty folders are left in it
     _log("rolled back: the new version didn't finish %d wakes" % MAX_FAILED, ref=st.get("ref"),
          back_to=(st.get("from") or {}).get("ref"))
     reset()
