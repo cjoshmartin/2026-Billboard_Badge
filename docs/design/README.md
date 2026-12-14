@@ -50,6 +50,25 @@ When Wi-Fi or TickTick fails, the saved list stays on screen and a red bar under
 
 A privacy mode for showing the badge to friends, switched on and off with **User A + Menu −**. The list is the built-in sample tasks (`cal/source_demo.py`, their dates moved around today), never TickTick. The weather box keeps the temperature, icon, time and high/low but shows **`Outside`** instead of the city (a city that wasn't found reads `Can't find the city`). The footer gets a **`DEMO`** tag: white Bold 18 on a **red** box (25 px high, 6 px padding), 10 px left of the battery; the `Changed` text keeps the rest of the width. It's the one red that isn't D-7's (Josh asked for it, so it's easy to spot). Nothing else changes: the `Changed` time and the battery stay. There's no offline bar in demo mode (the sample tasks never go stale). Golden images: `tests/golden/d1-demo.png`, `d1-demo-not-found.png`.
 
+## Events from Google Calendar (G1, D-55)
+
+![Calendar with events](screen-09-calendar-events.png)
+
+![Detail: a bar across today, "+1", and a 6-row month](screen-09-detail.png)
+
+*Drawn by the badge's own code in the simulator (`tests/golden/g1-*.png`), not with `make_mockups.py`: what the panel shows. Every event is made up.*
+
+| Region | Spec |
+|---|---|
+| Which events | **All-day events of 2 or more days** from the Google Calendar secret iCal link(s). Timed and single-day events never show. |
+| Bar | Red, **17 px**, spanning its days in the week row; white label in the built-in **16 px with faux bold**, 5 px in, cut with `...` (the built-in font has no `…`; same as the task titles). The label is at the start of each row's piece, so a wrapped event is labelled in every row. |
+| Where in a cell | Under the day number (whose digits end at cy+28) and above the task squares (cy+ch−22): the band cy+32 to cy+ch−25. **2 lanes** in 4- and 5-row months (gap 3 or 1 px), **1 lane** in 6-row months (77 px rows leave 20 px). Day numbers, squares and the weather box don't move. |
+| Ends | 3 px in from the cell edge where the event starts or ends; flush with the cell edge where it carries on (from the row before, from last month, into next month). |
+| Lanes | Row by row, earliest start first (then the longer one): each piece takes the first lane free over its days. |
+| `+N` | Pieces that found no lane: `+N` (16 px faux bold, black) 6 px right of the day number of the first day one is hidden, in that row. White on today's square. |
+| Today | Today's square stays red. A bar over it keeps its red and white label, set off by white gaps inside the square: 2 px above and below, and 4 px before or after where it starts or ends there. |
+| Demo mode | Two made-up events around today instead (`Conference`, 3 days from the day after tomorrow; `Family visit`, the weekend after next); the real ones aren't fetched or drawn. Golden `g1-demo.png`. |
+
 ## Wi-Fi setup
 
 ![Setup](screen-03-wifi-setup.png)
