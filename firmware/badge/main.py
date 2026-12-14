@@ -15,7 +15,14 @@ runs this once, top to bottom, then deep-sleeps until the next wake time:
 LEDs (D-41): boot.py starts S1's dim blue chase on a button/RESET/power-on
 wake; this file ends it with a green (worked) or red (Wi-Fi or fetch failed)
 flash. Timer wakes stay dark. lib/epd.py's own debug LEDs (red blink during a
-refresh) are muted (mute_driver_leds).
+refresh) are muted (mute_driver_leds). A demo-mode toggle ends with two green
+blinks (on) or the usual one (off).
+
+Demo mode (D1, D-54; cal/demo_mode.py): User A held on an SW6 wake flips it
+(User A on a RESET wake is still Wi-Fi setup). While it's on, the list is the
+sample tasks (cal/source_demo.py) and TickTick isn't fetched, the weather box
+hides the city, and the footer has a DEMO tag. /data/tasks.json keeps the real
+list, so turning it off goes straight back to it (fetched in that same wake).
 
 Dev switches in /data/dev.json (all off by default):
   stay_awake        true: run once, then back to the REPL instead of sleeping
@@ -76,9 +83,10 @@ def leds_for(wake, reset_cause):
 
 
 def user_a_held():
-    """User A (GPIO39) held now. boot.py reads it ~1 to 1.7 s after RESET; this
-    second look, ~2 s later, catches a finger that came off RESET first and
-    User A a moment later, or that pressed User A as the LEDs started."""
+    """User A (GPIO39) held now. boot.py reads it ~1 to 1.7 s after RESET (or
+    SW6); this second look, ~2 s later, catches a finger that came off RESET
+    first and User A a moment later, or that pressed User A as the LEDs
+    started. On an SW6 wake it means the demo-mode toggle (D-54)."""
     try:
         return machine.Pin(39, machine.Pin.IN, machine.Pin.PULL_UP).value() == 0
     except Exception:
@@ -291,15 +299,16 @@ def source(cfg):
     return source_demo
 
 
-def fetch_tasks(src, cfg, dev, today):
+def fetch_tasks(src, cfg, dev, today, demo=False):
     """C-1 task dicts from the source, in contract order. Raises AuthError
-    (no token) or FetchError / anything else (keep the saved list)."""
+    (no token) or FetchError / anything else (keep the saved list). `demo`:
+    demo mode's sample tasks (D-54), whatever task_source says."""
     from cal import contracts as C
 
     if not src.connected():
         raise C.AuthError("not connected")
     arg = today
-    if cfg.get("task_source") != "ticktick" and ymd(dev.get("demo_tasks_day")):
+    if (demo or cfg.get("task_source") != "ticktick") and ymd(dev.get("demo_tasks_day")):
         arg = ymd(dev["demo_tasks_day"])  # demo tasks pinned to a day (dev switch)
     return stable_sort(list(src.fetch(arg)))
 
@@ -333,6 +342,7 @@ class Wake:
                   "fetch": "-", "fails": 0}
         self.leds = leds
         self.wdt = wdt
+        self.toggled = None  # D-54: True/False when this wake turned demo mode on/off
         self.heap_min = None
         self.int_min = None
         self.sample()
@@ -390,9 +400,42 @@ class Wake:
 
         self.summary(next_epoch)
         if self.leds:
-            power.leds_flash(ok)
+            if self.toggled is None:
+                power.leds_flash(ok)
+            else:
+                flash_toggle(self.toggled, ok)
         self.wdt.release()
         power.sleep_until(next_epoch)
+
+
+def flash_toggle(on, ok):
+    """D-54: the end of a demo-mode toggle wake. On: two short green blinks;
+    off: the usual green flash; red if Wi-Fi or the fetch failed."""
+    from cal import demo_mode, power
+
+    for i, (good, ms) in enumerate(demo_mode.flash_pattern(on, ok)):
+        if i and hasattr(time, "sleep_ms"):  # (CPython host tests: no gap)
+            time.sleep_ms(demo_mode.BLINK_GAP_MS)
+        if ms:
+            power.leds_flash(good, ms=ms)
+        else:
+            power.leds_flash(good)
+
+
+def demo_toggle(w, now):
+    """D-54: flip demo mode (User A + SW6) and save it to flash. Returns
+    whether it's on now; a failed write leaves it as it was."""
+    from cal import demo_mode, log
+
+    try:
+        on = demo_mode.toggle(now)
+    except Exception as e:
+        log.exception("demo", e)
+        return demo_mode.is_on(demo_mode.load())
+    w.toggled = on
+    w.s["demo"] = "on" if on else "off"
+    log.info("demo", "toggled (User A + SW6)", on=on)
+    return on
 
 
 def _write_json_text(path, text):
@@ -510,15 +553,19 @@ def weather_step(w, cfg, now_real, local=None):
     w.step()
 
 
-def weather_box(cfg, now_real, offset):
+def weather_box(cfg, now_real, offset, demo=False):
     """What the weather box shows (cal.weather.box()), or None to leave the
     space empty. The data comes from /data/weather.json (this wake's fetch or
-    the last one)."""
+    the last one). `demo` (D-54): the city is hidden (cal.demo_mode)."""
     try:
         from cal import clock, weather
 
         b = weather.box(weather.load_weather(), cfg, now_real, lambda e: clock.local_now(e + offset),
                         cfg.get("clock_24h", False))
+        if demo:
+            from cal import demo_mode
+
+            b = demo_mode.mask_weather(b)
         from cal import log
 
         log.info("weather", "box", line=weather.box_line(b))
@@ -670,9 +717,15 @@ def run():
         offset = 0
     st = load_state()
     failed = power.rtc_get("failed_wakes", 0) or 0
+
+    # ---- what User A means on this wake (D-54): + SW6 flips demo mode, + RESET is setup
+    from cal import demo_mode
+
+    action = demo_mode.wake_action(why, boot.get("setup_requested"), user_a_held)
+    demo = demo_toggle(w, clock.now()) if action == "toggle" else demo_mode.is_on(demo_mode.load())
     log.info("wake", "start", wake=why, leds=leds, setup_requested=boot.get("setup_requested"),
              failed_wakes=failed, task_source=cfg["task_source"], stay_awake=stay,
-             every_min=dev.get("wake_every_min"), demo_offset_s=offset or None)
+             every_min=dev.get("wake_every_min"), demo_offset_s=offset or None, demo=demo)
 
     # ---- low battery (D-31): the charge-me screen once, then sleep until USB
     shown = bool(power.rtc_get("low_batt_shown"))
@@ -692,7 +745,7 @@ def run():
         power.rtc_set("low_batt_shown", None)
 
     # ---- setup: User A held at reset, or no Wi-Fi saved (D-11)
-    asked = bool(boot.get("setup_requested")) or (why in ("reset", "power_on") and user_a_held())
+    asked = action == "setup"
     if asked and not boot.get("setup_requested"):
         log.info("setup", "User A held after boot.py's read: setup requested")
     if setup_needed(asked, config.has_wifi(config.load_secrets())):
@@ -762,7 +815,23 @@ def run():
     doc = None
     fetched = False
     src = None
-    if ok and clock_ok:
+    if demo and clock_ok:
+        # D-54: the sample tasks, made here (no network), never TickTick; and not
+        # saved, so /data/tasks.json keeps the real list for when it's turned off
+        from cal import source_demo
+
+        try:
+            tasks = fetch_tasks(source_demo, cfg, dev, today, demo=True)
+            doc = C.validate_tasks({"v": C.TASKS_VERSION, "fetched_at": now_real, "tasks": tasks})
+            fetched = True
+            w.s["fetch"] = "demo"
+        except Exception as e:
+            w.s["fetch"] = "failed"
+            log.exception("fetch", e)
+        w.step()
+        if ok:
+            weather_step(w, cfg, now_real)
+    elif ok and clock_ok:
         src = source(cfg)
         try:
             tasks = fetch_tasks(src, cfg, dev, today)
@@ -788,19 +857,23 @@ def run():
         need_auth(src, w)
         return w.finish(False, t_next)
 
-    if doc is None:
+    if doc is None and not demo:  # demo mode never shows the saved (real) list
         doc = load_tasks_doc()
     if doc is None or not clock_ok:
         log.warn("render", "nothing to draw", saved_list=doc is not None, clock_set=clock_ok)
         return w.finish(False, t_next)
 
-    # ---- what the list says, and when it last changed (D-35 footer)
+    # ---- what the list says, and when it last changed (D-35 footer). Demo
+    # mode keeps its own keys, so the real list's hash and time survive it.
+    hk, ck = ("demo_list_hash", "demo_changed_at") if demo else ("list_hash", "changed_at")
+    if w.toggled:
+        st.pop(hk, None)  # just turned on: "Changed" is now
     lh = list_hash(doc["tasks"])
-    changed_at = st.get("changed_at")
-    if fetched and (lh != st.get("list_hash") or not changed_at):
+    changed_at = st.get(ck)
+    if fetched and (lh != st.get(hk) or not changed_at):
         changed_at = now
-        st["list_hash"] = lh
-        st["changed_at"] = changed_at
+        st[hk] = lh
+        st[ck] = changed_at
     if not changed_at:
         changed_at = doc["fetched_at"] + offset
     pct = shown_pct(bat["pct"] if bat else None, st.get("bat_pct"))
@@ -820,13 +893,14 @@ def run():
     from cal import screens
     from cal.screens import ops, refresh
 
-    wx = weather_box(cfg, now_real, offset)
-    h = ops.render_hash(screens.calendar_ops(today, now_min, doc, status, weather=wx))
+    wx = weather_box(cfg, now_real, offset, demo)
+    full = full or w.toggled is not None  # D-54: a toggle redraws at once
+    h = ops.render_hash(screens.calendar_ops(today, now_min, doc, status, weather=wx, demo=demo))
     if h == refresh.load_state().get("hash") and not full and not force:
         log.info("render", "same screen: panel not touched", hash=h)
     else:
         gc.collect()
-        h = screens.calendar(today, now_min, doc, status, weather=wx)
+        h = screens.calendar(today, now_min, doc, status, weather=wx, demo=demo)
         w.step()
         panel(w, refresh.update(h, full=full or force))
         if force:
@@ -834,7 +908,7 @@ def run():
     st.update(day=day, bat_pct=pct, v=1)
     _write_json(STATE_PATH, st)
     w.step()
-    return w.finish(fetched, t_next)
+    return w.finish(fetched and ok, t_next)
 
 
 def safe_sleep(w=None):

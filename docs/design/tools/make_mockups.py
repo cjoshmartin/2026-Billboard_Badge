@@ -164,7 +164,7 @@ def task_rows(t, overdue):
     return rows
 
 
-def draw_list(d, offline=None, tasks=TASKS, anytime=()):
+def draw_list(d, offline=None, tasks=TASKS, anytime=(), demo=False):
     # R3 (D-42): headers, times, count, "+ N more" and the footer at 18 px in real
     # weights; task titles and checklist items 16 px, as the badge draws them.
     f_title = font("ExtraBold", 30)
@@ -275,6 +275,13 @@ def draw_list(d, offline=None, tasks=TASKS, anytime=()):
     foot = "Changed 7:00 AM"  # D-40: when the list last changed (full refreshes only)
     d.text((x0, fy - 2), foot, font=f_foot, fill=BLACK)
     battery(d, x1 - 40, fy, 78)
+    if demo:  # D1 (D-54): demo mode's tag, white on red (Josh), left of the battery
+        tag = "DEMO"
+        f_tag = font("Bold", 18)
+        tw = text_w(d, tag, f_tag) + 12
+        tx = x1 - 40 - 10 - tw
+        d.rectangle([tx, 625, tx + tw - 1, 649], fill=RED)
+        d.text((tx + 6, fy - 2), tag, font=f_tag, fill=WHITE)
 
 
 def draw_month(d, year, month, today, x0, y0, x1, y1, tasks=TASKS):
@@ -330,6 +337,8 @@ def draw_month(d, year, month, today, x0, y0, x1, y1, tasks=TASKS):
 # X1 (D-43, D-44): the weather under the grid, in R3's space (x 416..934,
 # y 584..647). Black only. The badge draws it from cal/screens/wbox.py.
 WEATHER = {"city": "Perth", "now": "86°", "at": "at 12:00 PM", "high": "H 93°", "low": "L 79°"}
+# D1 (D-54): demo mode hides the city behind a neutral label
+DEMO_WEATHER = dict(WEATHER, city="Outside")
 
 
 def sun(d, x, y):
@@ -352,10 +361,10 @@ def draw_weather(d, w=WEATHER):
     d.text((x1, y0 + h - 4), w["low"], font=f, fill=BLACK, anchor="rd")
 
 
-def screen_calendar(offline=None, tasks=TASKS, anytime=(), weather=WEATHER):
+def screen_calendar(offline=None, tasks=TASKS, anytime=(), weather=WEATHER, demo=False):
     img = Image.new("RGB", (W, H), WHITE)
     d = ImageDraw.Draw(img)
-    draw_list(d, offline, tasks, anytime)
+    draw_list(d, offline, tasks, anytime, demo)
     d.line([LIST_W, PAD, LIST_W, H - PAD], fill=BLACK, width=2)
     draw_month(d, TODAY.year, TODAY.month, TODAY, LIST_W + PAD + 8, PAD, W - PAD, H - PAD, tasks)
     if weather:
@@ -608,6 +617,8 @@ def main():
     save(screen_ticktick(), "screen-05-connect-ticktick.png")
     save(screen_low_battery(), "screen-06-low-battery.png")
     save(screen_calendar(tasks=LIGHT_TASKS, anytime=LIGHT_ANYTIME), "screen-07-calendar-light-month.png")
+    # D1 (D-54): demo mode, the built-in sample tasks (the same sample as screen-01)
+    save(screen_calendar(weather=DEMO_WEATHER, demo=True), "screen-08-calendar-demo.png")
     save(phones(), "setup-page-flow.png", epd=False)
 
 
