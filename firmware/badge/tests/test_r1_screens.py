@@ -142,7 +142,7 @@ def test_footer_box_is_fixed(base):
 # ------------------------------------------------------------------ red only where D-7 says
 
 ALLOWED_RED = {"today", "overdue", "priority", "offline", "notice", "draft", "battery_low",
-               "demo"}  # D1: the demo-mode footer tag (D-54)
+               "demo", "event"}  # D1: the demo-mode footer tag (D-54)
 
 
 def _red_ops(ops):
@@ -155,7 +155,7 @@ def test_red_ops_have_a_reason():
             assert op[-1] in ALLOWED_RED, (name, op)
         # and nothing with a reason is drawn black by mistake
         for op in r1_golden.ops_for(call, args):
-            if op[-1] in ("overdue", "priority", "offline", "notice", "draft", "battery_low", "demo"):
+            if op[-1] in ("overdue", "priority", "offline", "notice", "draft", "battery_low", "demo", "event"):
                 assert O.color_of(op) in (O.RED, O.WHITE), (name, op)
 
 

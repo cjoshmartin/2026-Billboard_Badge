@@ -95,7 +95,8 @@ def choose(networks, notice=None):
     body += '<li><a href="/?other=1"><span class="n">Other network&hellip;</span></a></li></ul>'
     body += ('<p class="h">Only 2.4 GHz networks show up here.</p>'
              '<a class="btn o" href="/?scan=1">Scan again</a>'
-             '<a class="btn o" href="/ticktick">TickTick sign-in</a>')  # T1 (tt.py)
+             '<a class="btn o" href="/ticktick">TickTick sign-in</a>'  # T1 (tt.py)
+             '<a class="btn o" href="/calendar">Google Calendar link</a>')  # G1 (gcal.py)
     return page("idle", "Choose Wi-Fi", body)
 
 

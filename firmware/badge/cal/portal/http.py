@@ -7,6 +7,7 @@ Routes (plan 3.2):
   GET  /status        JSON: {"state", "ssid", "reason", "message"}
   POST /done          close the portal
   GET/POST /ticktick  T1: paste the TickTick token (tt.py)
+  GET/POST /calendar  G1: paste the Google Calendar secret link (gcal.py)
   captive probes      302 to http://<ap ip>/ (Apple, Android, Windows, Firefox);
                       once connected, each OS's own "online" answer (ONLINE, X1)
   anything else GET   302 to the page too (any host: the DNS sends everything here)
@@ -228,8 +229,11 @@ async def route(sess, method, path, query, headers, body):
         log.info("portal", "probe online", path=path[:40], ua=headers.get("user-agent", "")[:48])
         c, text, ctype = ONLINE[path]
         return response(c, text, ctype)
-    if path == "/ticktick":  # T1: paste the TickTick token (cal/portal/tt.py)
-        from cal.portal import tt
+    if path in ("/ticktick", "/calendar"):  # T1: the TickTick token (tt.py); G1: the calendar link (gcal.py)
+        if path == "/ticktick":
+            from cal.portal import tt
+        else:
+            from cal.portal import gcal as tt
 
         code, out = tt.route(sess, method, query, parse_body(body, headers) if method == "POST" else None,
                              wants_json(headers))

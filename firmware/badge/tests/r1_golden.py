@@ -57,7 +57,31 @@ def cases():
         ("extra-empty", "calendar", [DEC12, NOON, [], dict(st, battery_pct=None)]),
         ("extra-footer-changed", "calendar_changed", [DEC12, NOON, dec, st]),
         ("extra-busy-days", "calendar", [DEC12, NOON, busy_tasks(), dict(st, battery_pct=5)]),
-    ] + x1_cases(st, dec, aug_status) + r4_cases(st, dec) + d1_cases(st, dec)
+    ] + x1_cases(st, dec, aug_status) + r4_cases(st, dec) + d1_cases(st, dec) \
+        + g1_cases(st, dec, aug_status)
+
+
+def g1_cases(st, dec, aug_status):
+    """G1 (D-55): multi-day all-day events as red bars across the grid, with the
+    weather box (D-40's "Changed" footer, as on the badge). A 5-row month (2
+    lanes, a "+1", a bar across today, one from last month and one into next
+    month, a long title cut), a 6-row month (1 lane), a 4-row month (2 lanes),
+    and demo mode's sample events. Every title is made up."""
+    box = {"city": "Perth", "now": "86\u00b0", "at": "12:00 PM", "high": "93\u00b0", "low": "79\u00b0",
+           "icon": "sun", "unit": "F", "note": None}
+    ev = lambda n: _fx("events/events_" + n)["events"]  # noqa: E731
+    feb_status = dict(st, updated_at=1802278800, changed_at=1802278800)  # 2027-02-10 12:00 EST
+    from cal import events as E
+
+    return [
+        ("g1-events", "calendar_events", [DEC12, NOON, dec, st, box, ev("dec2026"), False]),
+        ("g1-events-6-rows", "calendar_events", [[2027, 8, 14], NOON, _fx("tasks_month_6_rows")["tasks"],
+                                                 aug_status, dict(box, icon="cloud"), ev("aug2027"), False]),
+        ("g1-events-4-rows", "calendar_events", [[2027, 2, 10], NOON, [], feb_status, dict(box, icon="snow"),
+                                                 ev("feb2027"), False]),
+        ("g1-demo", "calendar_events", [DEC12, NOON, dec, st, dict(box, city="Outside"),
+                                        E.demo_events(DEC12), True]),
+    ]
 
 
 def d1_cases(st, dec):
@@ -174,6 +198,8 @@ def ops_for(call, args):
         return screens.calendar_ops(*args[:4], footer="updated", weather=args[4])
     if call == "calendar_demo":  # D1
         return screens.calendar_ops(*args[:4], footer="changed", weather=args[4], demo=True)
+    if call == "calendar_events":  # G1
+        return screens.calendar_ops(*args[:4], footer="changed", weather=args[4], events=args[5], demo=args[6])
     if call == "calendar":  # explicit, so the images don't follow R2's switch
         return screens.calendar_ops(*args, footer="updated")
     return getattr(screens, call + "_ops")(*args)

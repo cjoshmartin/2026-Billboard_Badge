@@ -13,6 +13,9 @@ Runs on MicroPython and CPython: no typing, no dataclasses, no datetime.
   C-8  /data/weather.json     cal/weather.py (X1)      WEATHER_VERSION, validate_weather(),
                               + config keys city, lat, lon, city_source, temp_unit
                               (added by X1 with Josh's approval, D-43/D-44)
+  C-9  /data/events.json      cal/events.py (G1)       EVENTS_VERSION, validate_events(),
+                              + C-3 "gcal" (the secret iCal links)
+                              (added by G1 for Josh's Google Calendar answers, D-55)
 """
 
 # ---------------------------------------------------------------- files on the badge
@@ -27,6 +30,7 @@ DEV_SKIP_MAIN_PATH = "/data/dev_skip_main"  # tools/badge.py: skip main.py once 
 LOG_PATH = "/data/log.txt"  # cal/log.py ring file
 LAST_FRAME_PATH = "/data/last_frame.bin"  # R2: the frame on the panel, black then red plane
 WEATHER_PATH = "/data/weather.json"  # C-8 (X1)
+EVENTS_PATH = "/data/events.json"  # C-9 (G1)
 
 SCREEN_W = 960
 SCREEN_H = 672
@@ -281,6 +285,7 @@ SECRETS_DEFAULTS = {
     "wifi": [],  # [{"ssid": "...", "psk": "..."}], newest first (W1)
     "ap_password": None,  # 8 random digits, made on first boot (config.ensure_ap_password)
     "ticktick": {},  # {} = not connected; else TICKTICK_FIELDS (T0, D-45)
+    # "gcal" (G1, D-55, optional): {"urls": [secret iCal link, ...], "saved_at": epoch|null}
 }
 
 # C-3's "ticktick" object (T0, D-45: option A, a read-only OAuth token made on the Mac).
@@ -331,7 +336,32 @@ def secrets_errors(sec):
     if ap is not None and (not _is_str(ap) or len(ap) != AP_PASSWORD_DIGITS or not ap.isdigit()):
         errs.append("secrets.json: ap_password must be %d digits" % AP_PASSWORD_DIGITS)
     errs.extend(ticktick_errors(sec.get("ticktick", {})))
+    if "gcal" in sec:
+        errs.extend(gcal_errors(sec["gcal"]))
     return errs
+
+
+# C-3's optional "gcal" object (G1, D-55): Google Calendar's "Secret address in
+# iCal format" links (https://calendar.google.com/calendar/ical/<id>/private-<key>/basic.ics),
+# 1 to GCAL_MAX_LINKS of them, and when they were saved. Credentials: never logged.
+GCAL_MAX_LINKS = 3
+
+
+def gcal_errors(g):
+    if not isinstance(g, dict):
+        return ["secrets.json: gcal must be an object"]
+    errs = []
+    urls = g.get("urls", [])
+    if not isinstance(urls, list) or len(urls) > GCAL_MAX_LINKS or \
+            not all(_is_str(u) and u.startswith("https://") and len(u) <= 400 for u in urls):
+        errs.append("secrets.json: gcal.urls must be 0..%d https links" % GCAL_MAX_LINKS)
+    if g.get("saved_at") is not None and not _is_int(g.get("saved_at")):
+        errs.append("secrets.json: gcal.saved_at must be an int (UTC epoch) or null")
+    return errs
+
+
+def gcal_connected(g):
+    return isinstance(g, dict) and not gcal_errors(g) and bool(g.get("urls"))
 
 
 def validate_secrets(sec):
@@ -460,6 +490,86 @@ def validate_weather(doc):
     errs = weather_errors(doc)
     if errs:
         raise ContractError("; ".join(errs))
+    return doc
+
+
+# ---------------------------------------------------------------- C-9 /data/events.json (G1)
+
+EVENTS_VERSION = 1
+EVENTS_MAX = 40
+EVENT_TITLE_MAX = 80
+EVENT_FIELDS = ("id", "title", "start", "end", "cal")
+
+
+def event_errors(e, where="event"):
+    if not isinstance(e, dict):
+        return [where + ": not an object"]
+    errs = []
+    for k in EVENT_FIELDS:
+        if k not in e:
+            errs.append("%s: missing %r" % (where, k))
+    for k in e:
+        if k not in EVENT_FIELDS:
+            errs.append("%s: unknown field %r" % (where, k))
+    if errs:
+        return errs
+    if not _is_str(e["id"]) or not e["id"]:
+        errs.append(where + ": id must be a non-empty string")
+    if not _is_str(e["title"]) or not e["title"].strip() or len(e["title"]) > EVENT_TITLE_MAX:
+        errs.append("%s: title must be 1..%d characters" % (where, EVENT_TITLE_MAX))
+    s, t = parse_date(e["start"]), parse_date(e["end"])
+    if s is None or t is None:
+        errs.append(where + ": start and end must be YYYY-MM-DD")
+    elif e["end"] <= e["start"]:
+        errs.append(where + ": end (inclusive) must be after start: 2+ days")
+    if not _is_int(e["cal"]) or not 0 <= e["cal"] < GCAL_MAX_LINKS:
+        errs.append("%s: cal must be 0..%d" % (where, GCAL_MAX_LINKS - 1))
+    return errs
+
+
+def events_errors(doc):
+    """Every way `doc` breaks C-9: {"v": 1, "fetched_at": epoch, "from": "2026-12-01",
+    "to": "2027-01-31", "events": [{"id", "title", "start", "end", "cal"}]}.
+    `start`/`end` are the first and LAST day (inclusive; iCal's DTEND minus a
+    day), floating local dates; `from`/`to` the window the feed was read for;
+    sorted by start, longer first, then title; at most EVENTS_MAX."""
+    if not isinstance(doc, dict):
+        return ["events.json: not an object"]
+    errs = []
+    for k in ("v", "fetched_at", "from", "to", "events"):
+        if k not in doc:
+            errs.append("events.json: missing %r" % k)
+    for k in doc:
+        if k not in ("v", "fetched_at", "from", "to", "events"):
+            errs.append("events.json: unknown field %r" % k)
+    if errs:
+        return errs
+    if doc["v"] != EVENTS_VERSION:
+        errs.append("events.json: v must be %d" % EVENTS_VERSION)
+    if not _is_int(doc["fetched_at"]) or doc["fetched_at"] < 0:
+        errs.append("events.json: fetched_at must be UTC epoch seconds (int)")
+    if parse_date(doc["from"]) is None or parse_date(doc["to"]) is None or doc["to"] < doc["from"]:
+        errs.append("events.json: from/to must be YYYY-MM-DD, from <= to")
+    evs = doc["events"]
+    if not isinstance(evs, list):
+        return errs + ["events.json: events must be a list"]
+    if len(evs) > EVENTS_MAX:
+        errs.append("events.json: %d events, at most %d" % (len(evs), EVENTS_MAX))
+    for i, e in enumerate(evs):
+        errs += event_errors(e, "events[%d]" % i)
+    if not errs:
+        for i in range(1, len(evs)):
+            a, b = evs[i - 1], evs[i]
+            if b["start"] < a["start"]:
+                errs.append("events[%d] is out of order (by start)" % i)
+                break
+    return errs
+
+
+def validate_events(doc):
+    errs = events_errors(doc)
+    if errs:
+        raise ContractError("; ".join(errs[:5]))
     return doc
 
 

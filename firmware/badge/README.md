@@ -4,7 +4,20 @@ This firmware turns the 2026 Supercon Billboard Badge into a battery wall calend
 
 The tasks come from **TickTick** (`cal/ticktick.py`), read with a read-only token that lasts 180 days (phase T1; renewal steps in [`docs/handoffs/T1.md`](../../docs/handoffs/T1.md)). The demo source (`cal/source_demo.py`) is kept for tests.
 
+**Multi-day events from Google Calendar** (G1, D-55) show as red bars across the month: every all-day event of 2 or more days, read from the calendar's secret iCal link ("Events from Google Calendar" below).
+
 The full design is in [`docs/calendar-plan.md`](../../docs/calendar-plan.md), and the screens are in [`docs/design/`](../../docs/design/).
+
+## Events from Google Calendar
+
+All-day events of 2 or more days from Google Calendar show as **red bars** across the month grid, like a wall calendar (D-55). Timed and single-day events don't show.
+
+* **The link:** Google Calendar on the web → Settings → your calendar → **Integrate calendar** → **Secret address in iCal format**. It's a password for that calendar, so never put it in chat, git or `remote/badge.json`.
+* **Putting it on the badge** (from the repo on the Mac): `tools/gcal_link.py paste` shows a one-time page address. Open it on the phone, paste the link (up to 3 calendars), Save. Then `tools/gcal_link.py install`, and press Menu − with the badge on USB. **No cable?** Hold User A, press RESET, join the setup Wi-Fi, tap **Google Calendar link**, paste, Save, Done.
+* **Changing or removing it:** paste again (that replaces the old links), or `tools/gcal_link.py install --remove`. If the link ever leaks, press **Reset** next to it in Google Calendar: the old link stops working at once. A removed link takes the bars away at the next wake.
+* **Each wake** reads the feed after the tasks and the weather. Google sends it gzipped, about 10 times smaller. A failure (no internet, a reset link, a feed over 4 MB or 60 s) keeps the bars from the last good read and is only logged (`events: link failed`). It never flashes red.
+* **Repeating events:** yearly, monthly (same date), weekly (any weekdays) and daily repeats, with an end date or a count, skipped dates, and moved or cancelled single instances. Rarer rules ("the 2nd Tuesday", BYSETPOS) are skipped and logged (`repeat rule skipped`).
+* **On the grid:** at most 2 bars per week row (1 in a 6-row month); more show as `+N` next to the day number.
 
 ## Battery
 
@@ -70,6 +83,7 @@ A privacy mode for showing the badge to friends (D-54).
 
 While it's on:
 
+* The month shows two **made-up events** (`Conference`, `Family visit`) instead of your Google Calendar ones, which aren't fetched.
 * The list is the **built-in sample tasks** (`cal/source_demo.py`, their dates moved to land around today), not your TickTick list. **TickTick isn't fetched at all.**
 * The weather box shows **`Outside`** instead of the city. The temperature, icon, time and high/low stay.
 * The footer has a small red **`DEMO`** tag next to the battery.
@@ -90,7 +104,8 @@ battery (before Wi-Fi) → low? charge-me screen, sleep
 User A + update button? → demo mode flips (on or off)
 setup needed? (no Wi-Fi saved, User A at reset) → setup portal
 join Wi-Fi → fails: offline bar over the saved list; 3rd failure in a row → setup portal with a red notice
-set the clock (NTP) → fetch the tasks → save /data/tasks.json (demo mode: the sample tasks, nothing fetched or saved)
+set the clock (NTP) → remote file (C1) → fetch the tasks → save /data/tasks.json (demo mode: the sample tasks, nothing fetched or saved)
+→ the weather → the Google Calendar events (a failure keeps the last good ones; demo mode: made-up ones)
 same picture as the panel? nothing : full refresh (~35 s with red)
 work out the next wake time → deep sleep
 ```
@@ -102,13 +117,14 @@ The footer reads `Changed 7:00 AM`: when the list last changed, not when it last
 | File | What |
 |---|---|
 | `/data/config.json` | Time zone, wake times, task source (`demo` now, `ticktick` after T1) |
-| `/data/secrets.json` | Saved Wi-Fi networks and the setup password. Plain text (D-27): anyone with the badge and a cable can read them. |
+| `/data/secrets.json` | Saved Wi-Fi networks, the setup password, the TickTick token and the Google Calendar link(s) (`gcal`). Plain text (D-27): anyone with the badge and a cable can read them. |
+| `/data/events.json` | The multi-day events last read from Google Calendar (C-9): this month and the next |
 | `/data/tasks.json` | The last list fetched (shown when offline) |
 | `/data/last_frame.bin`, `/data/refresh.json` | The picture on the panel and its hash |
 | `/data/wake.json` | When the list last changed (the real list and, separately, the demo list), the last day drawn, the battery % shown |
 | `/data/demo.json` | Demo mode on or off (`{"v": 1, "on": true, "at": <epoch>}`); no file means off |
 | `/data/log.txt` | The last ~16 KB of log lines (secrets masked) |
-| `/data/wakes.txt` | One line per wake: why it woke, awake time, what the panel did, battery, Wi-Fi, fetch |
+| `/data/wakes.txt` | One line per wake: why it woke, awake time, what the panel did, battery, Wi-Fi, fetch, weather, remote file, Google Calendar events (v4) |
 | `/data/dev.json` | Developer switches (below). Normally `{"stay_awake": false}` |
 | `/data/remote.json`, `/data/remote_state.json` | The last good remote overrides; the refresh value seen, the remote city's coordinates, the last failed install |
 | `/cal/version.json` | Which firmware version this is (`ref`, `commit`): written by `tools/deploy.py` or a remote install |

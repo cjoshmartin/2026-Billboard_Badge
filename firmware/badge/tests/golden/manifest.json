@@ -31,6 +31,22 @@
   "call": "calendar",
   "hash": "74a8cd2ff46008b4"
  },
+ "g1-demo": {
+  "call": "calendar_events",
+  "hash": "f76e0a7ee6ef5f57"
+ },
+ "g1-events": {
+  "call": "calendar_events",
+  "hash": "c131fcac302c99f7"
+ },
+ "g1-events-4-rows": {
+  "call": "calendar_events",
+  "hash": "f8f49a5e25d666be"
+ },
+ "g1-events-6-rows": {
+  "call": "calendar_events",
+  "hash": "9c6f385acd7f457c"
+ },
  "r4-main-wrapped": {
   "call": "calendar",
   "hash": "5cf52804084a7400"
