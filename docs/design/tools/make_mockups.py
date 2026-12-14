@@ -275,12 +275,12 @@ def draw_list(d, offline=None, tasks=TASKS, anytime=(), demo=False):
     foot = "Changed 7:00 AM"  # D-40: when the list last changed (full refreshes only)
     d.text((x0, fy - 2), foot, font=f_foot, fill=BLACK)
     battery(d, x1 - 40, fy, 78)
-    if demo:  # D1 (D-54): demo mode's tag, white on black, left of the battery
+    if demo:  # D1 (D-54): demo mode's tag, white on red (Josh), left of the battery
         tag = "DEMO"
         f_tag = font("Bold", 18)
         tw = text_w(d, tag, f_tag) + 12
         tx = x1 - 40 - 10 - tw
-        d.rectangle([tx, 625, tx + tw - 1, 649], fill=BLACK)
+        d.rectangle([tx, 625, tx + tw - 1, 649], fill=RED)
         d.text((tx + 6, fy - 2), tag, font=f_tag, fill=WHITE)
 
 

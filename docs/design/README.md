@@ -48,7 +48,7 @@ When Wi-Fi or TickTick fails, the saved list stays on screen and a red bar under
 
 ![Calendar, demo mode](screen-08-calendar-demo.png)
 
-A privacy mode for showing the badge to friends, switched on and off with **User A + Menu −**. The list is the built-in sample tasks (`cal/source_demo.py`, their dates moved around today), never TickTick. The weather box keeps the temperature, icon, time and high/low but shows **`Outside`** instead of the city (a city that wasn't found reads `Can't find the city`). The footer gets a **`DEMO`** tag: white Bold 18 on a black box (25 px high, 6 px padding), 10 px left of the battery; the `Changed` text keeps the rest of the width. Nothing else changes: no red is added, and the `Changed` time and the battery stay. There's no offline bar in demo mode (the sample tasks never go stale). Golden images: `tests/golden/d1-demo.png`, `d1-demo-not-found.png`.
+A privacy mode for showing the badge to friends, switched on and off with **User A + Menu −**. The list is the built-in sample tasks (`cal/source_demo.py`, their dates moved around today), never TickTick. The weather box keeps the temperature, icon, time and high/low but shows **`Outside`** instead of the city (a city that wasn't found reads `Can't find the city`). The footer gets a **`DEMO`** tag: white Bold 18 on a **red** box (25 px high, 6 px padding), 10 px left of the battery; the `Changed` text keeps the rest of the width. It's the one red that isn't D-7's (Josh asked for it, so it's easy to spot). Nothing else changes: the `Changed` time and the battery stay. There's no offline bar in demo mode (the sample tasks never go stale). Golden images: `tests/golden/d1-demo.png`, `d1-demo-not-found.png`.
 
 ## Wi-Fi setup
 

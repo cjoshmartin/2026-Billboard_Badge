@@ -137,7 +137,7 @@ def test_footer_demo_tag():
     texts = [o for o in tag if o[0] == "text"]
     assert len(boxes) == 1 and len(texts) == 1
     _, bx, by, bw, bh, bcol = boxes[0][:6]
-    assert bcol == O.BLACK and texts[0][3] == "DEMO" and texts[0][5] == O.WHITE
+    assert bcol == O.RED and texts[0][3] == "DEMO" and texts[0][5] == O.WHITE  # red (Josh)
     # inside the footer box, left of the battery, not touching the footer text
     fx, fy, fw, fh = todo.FOOTER_BOX
     assert fx <= bx and bx + bw <= todo.BATTERY_X - 4
@@ -148,9 +148,10 @@ def test_footer_demo_tag():
     # the tag's text sits inside its box
     tx = texts[0][1]
     assert bx < tx and tx + F.text_width("DEMO", todo.DEMO_STYLE) < bx + bw
-    # nothing red was added
-    reds = lambda o: [x for x in o if O.RED in x[4:7] and x[0] in ("box", "text", "frame")]
-    assert len(reds(ops)) == len(reds(_screen(False)))
+    # the only red added is the tag's box
+    reds = lambda o: [x for x in o if x[0] != "qr" and O.color_of(x) == O.RED]
+    added = [x for x in reds(ops) if x not in reds(_screen(False))]
+    assert added == boxes
 
 
 def test_footer_demo_tag_cuts_a_long_footer():

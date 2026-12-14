@@ -1,11 +1,11 @@
 {
  "d1-demo": {
   "call": "calendar_demo",
-  "hash": "f08460c79a50a4cc"
+  "hash": "8897b5594dc4bb66"
  },
  "d1-demo-not-found": {
   "call": "calendar_demo",
-  "hash": "d19ca1d5b5e2e8f2"
+  "hash": "ac3a6d13f4eac5d9"
  },
  "extra-busy-days": {
   "call": "calendar",

@@ -27,7 +27,8 @@ FOOTER_BOX = (24, 622, 336, 30)
 FOOT_Y = 630  # H - PAD - 18
 BATTERY_X = L.X1 - 40
 FOOT_ROOM = BATTERY_X - L.X0 - 8  # the footer text's width, left of the battery
-# D1 (D-54): demo mode's footer tag, white DEMO on a black box left of the battery
+# D1 (D-54): demo mode's footer tag, white DEMO on a red box left of the battery
+# (red at Josh's request, 2026-12-14: the one red that isn't D-7's)
 DEMO_STYLE = (18, 0, "b")
 DEMO_PAD = 6
 DEMO_GAP = 10  # between the tag and the battery
@@ -87,7 +88,7 @@ def demo_tag_ops(right):
 
     w = F.text_width(demo_mode.TAG, DEMO_STYLE) + 2 * DEMO_PAD
     x = right - w
-    return [O.box(x, DEMO_Y, w, DEMO_H, O.BLACK, "demo"),
+    return [O.box(x, DEMO_Y, w, DEMO_H, O.RED, "demo"),
             O.text(x + DEMO_PAD, FOOT_Y - 2, demo_mode.TAG, DEMO_STYLE, O.WHITE, "demo")], x
 
 

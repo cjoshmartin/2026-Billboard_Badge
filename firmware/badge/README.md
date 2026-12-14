@@ -72,7 +72,7 @@ While it's on:
 
 * The list is the **built-in sample tasks** (`cal/source_demo.py`, their dates moved to land around today), not your TickTick list. **TickTick isn't fetched at all.**
 * The weather box shows **`Outside`** instead of the city. The temperature, icon, time and high/low stay.
-* The footer has a small **`DEMO`** tag next to the battery.
+* The footer has a small red **`DEMO`** tag next to the battery.
 * Nothing else changes: the footer's `Changed` time and the battery stay.
 
 It stays on through scheduled wakes, update-button presses, RESET and power loss, until you press User A + Menu − again: the flag is in `/data/demo.json` on flash. It can't be switched from anywhere else (not the setup page, not remote settings). The real list in `/data/tasks.json` isn't touched while it's on, so turning it off goes straight back to it, and if TickTick can't be reached then, the saved real list shows with the offline bar.
