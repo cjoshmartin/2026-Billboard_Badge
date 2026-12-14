@@ -55,8 +55,9 @@ SECRETS = "/data/secrets.json"
 USER_AGENT = "badge-calendar/1"
 ENV_KEYS = tuple("GCAL_ICS_URL_%d" % i for i in range(1, MAX_LINKS + 1)) + ("GCAL_SAVED_AT",)
 
-# https://calendar.google.com/calendar/ical/<calendar id>/private-<key>/basic.ics
-LINK_RE = re.compile(r"^https://calendar\.google\.com/calendar/ical/[^/\s]+/private-[0-9a-f]{16,64}/basic\.ics$")
+# https://calendar.google.com/calendar/ical/<calendar id>/private-<key>/basic.ics (the shape is
+# checked loosely: Google's own answer, fetched on Save, is the real test)
+HOSTS = ("calendar.google.com", "www.google.com")
 
 
 # ---------------------------------------------------------------- the env file (this Mac)
@@ -120,19 +121,35 @@ def mask(link):
 
 
 def clean_link(s):
-    """What was pasted -> the https link, or (None, why)."""
+    """What was pasted -> (the https link, None) or (None, why). Never echoes it."""
     s = (s or "").strip().strip("\"'<>").strip()
     if not s:
         return None, None
-    if s.startswith("webcal://"):
-        s = "https://" + s[len("webcal://"):]
-    if s.startswith("http://"):
-        s = "https://" + s[len("http://"):]
-    if "/public/basic.ics" in s:
+    for pre in ("webcal://", "http://"):
+        if s.lower().startswith(pre):
+            s = "https://" + s[len(pre):]
+    u = urllib.parse.urlsplit(s)
+    if u.scheme != "https" or u.hostname not in HOSTS or "/calendar/ical/" not in u.path:
+        return None, "That isn't a Google Calendar iCal link (it starts with https://calendar.google.com/calendar/ical/)."
+    if "/public/" in u.path:
         return None, "That's the public address. Copy the Secret address in iCal format instead."
-    if not LINK_RE.match(s):
-        return None, "That doesn't look like a Google Calendar secret iCal link (it ends in /basic.ics)."
+    if "/private-" not in u.path or not u.path.endswith(".ics") or any(c.isspace() for c in s):
+        return None, "That doesn't look like the whole Secret address in iCal format (it ends in /basic.ics)."
     return s, None
+
+
+def shape(s):
+    """A description of what was pasted that holds no secret (for the log)."""
+    s = (s or "").strip()
+    try:
+        u = urllib.parse.urlsplit(s)
+    except ValueError:
+        return "unparseable, %d chars" % len(s)
+    parts = u.path.split("/")
+    last2 = [("private-<%d chars>" % (len(p) - 8)) if p.startswith("private-") else
+             ("<%d chars>" % len(p) if len(p) > 12 else p) for p in parts[-2:]]
+    return "scheme=%s host=%s segments=%d tail=%s len=%d query=%s" % (
+        u.scheme or "-", u.hostname or "-", len(parts), "/".join(last2), len(s), bool(u.query))
 
 
 def lan_ip():
@@ -301,16 +318,16 @@ Nothing goes to git or the chat. The badge shows only all-day events of 2+ days.
 {errors}
 <form method="post" autocomplete="off">
 <label for="l1">Secret address in iCal format</label>
-<input id="l1" name="link1" type="url" required autocapitalize="off" autocorrect="off" spellcheck="false" value="">
+<input id="l1" name="link1" type="text" required autocapitalize="off" autocorrect="off" spellcheck="false" value="">
 <label for="l2">Another calendar <span class="o">(optional)</span></label>
-<input id="l2" name="link2" type="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="">
+<input id="l2" name="link2" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" value="">
 <label for="l3">And another <span class="o">(optional)</span></label>
-<input id="l3" name="link3" type="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="">
+<input id="l3" name="link3" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" value="">
 <button type="submit">Save</button></form>"""
 
 
 def cmd_paste(args):
-    key = pysecrets.token_urlsafe(12)
+    key = args.key or pysecrets.token_urlsafe(12)
     ip = lan_ip()
     host = "%s:%d" % (ip, args.port)
     url = "http://%s/g/%s" % (host, key)
@@ -351,9 +368,11 @@ def cmd_paste(args):
             form = urllib.parse.parse_qs(self.rfile.read(min(n, 20000)).decode("utf-8", "replace"))
             links, errs = [], []
             for i in range(1, MAX_LINKS + 1):
-                link, why = clean_link((form.get("link%d" % i) or [""])[0])
+                raw = (form.get("link%d" % i) or [""])[0]
+                link, why = clean_link(raw)
                 if why:
                     errs.append("Link %d: %s" % (i, why))
+                    print("link %d refused (%s): %s" % (i, why[:40], shape(raw)), flush=True)
                 elif link and link not in links:
                     links.append(link)
             if errs or not links:
@@ -586,6 +605,7 @@ def main():
     p.add_argument("--port", type=int, default=PORT)
     p.add_argument("--minutes", type=int, default=240)
     p.add_argument("--url-file", help="also write the page's URL here (chmod 600), for an agent to relay")
+    p.add_argument("--key", help="reuse this random path (keeps a link already sent working)")
     p.set_defaults(fn=cmd_paste)
     p = sub.add_parser("measure")
     p.add_argument("--json", help="write the numbers here")

@@ -40,6 +40,7 @@ from cal import contracts as C
 from cal import log
 
 HOST = "calendar.google.com"
+LINK_HOSTS = (HOST, "www.google.com")
 PORT = 443
 CA_FILES = ("gts_r4.der", "gts_r1.der")  # GTS Root R4 (ECDSA, what Google serves now), R1 (RSA); to 2036
 USER_AGENT = "badge-calendar/1"
@@ -632,22 +633,24 @@ def save_links(links, saved_at=None, path=C.SECRETS_PATH):
 
 
 def clean_link(s):
-    """What was pasted -> 'https://calendar.google.com/calendar/ical/.../private-.../basic.ics', or None."""
+    """What was pasted -> 'https://calendar.google.com/calendar/ical/…/private-…/basic.ics', or None.
+    Checked loosely (Google's 200 is the real test): https on calendar.google.com
+    (or www.google.com, older links), /calendar/ical/, a private- part, .ics."""
     if not isinstance(s, str):
         return None
     s = s.strip().strip("\"'<>").strip()
-    if s.startswith("webcal://"):
+    low = s.lower()
+    if low.startswith("webcal://"):
         s = "https://" + s[9:]
-    elif s.startswith("http://"):
+    elif low.startswith("http://"):
         s = "https://" + s[7:]
-    pre = "https://" + HOST + "/calendar/ical/"
-    if not s.startswith(pre) or not s.endswith("/basic.ics") or len(s) > 400:
+    ok = False
+    for host in LINK_HOSTS:
+        if s.startswith("https://" + host + "/calendar/ical/"):
+            ok = True
+    if not ok or "/private-" not in s or "/public/" in s or len(s) > 400:
         return None
-    mid = s[len(pre):-len("/basic.ics")].split("/")
-    if len(mid) != 2 or not mid[0] or not mid[1].startswith("private-"):
-        return None
-    key = mid[1][8:]
-    if not 16 <= len(key) <= 64 or any(ch not in "0123456789abcdef" for ch in key):
+    if not s.split("?")[0].endswith(".ics"):
         return None
     for ch in s:
         if not 33 <= ord(ch) <= 126:
@@ -792,7 +795,7 @@ def stream_feed(url, parser, deadline_ms, feed_wdt=None, gzip=None):
             if st in (301, 302, 303, 307, 308) and hop == 0:
                 loc = hd.get("location", "")
                 h2, p2 = _path_of(loc) if loc.startswith("https://") else (None, None)
-                if not h2 or not (h2 == HOST or h2.endswith(".google.com")):
+                if not h2 or not (h2 in LINK_HOSTS or h2.endswith(".google.com")):
                     raise C.FetchError("HTTP %d to somewhere else" % st)
                 log.add_secret(p2)
                 host, path = h2, p2
