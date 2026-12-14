@@ -84,6 +84,8 @@ Agents may do these without asking (D-39):
 10. **Secrets.** Wi-Fi passwords, the TickTick client secret and tokens go in git-ignored files (`/data/dev_wifi.json`, `tools/ticktick_spike/.env`) or the environment, never in tracked files, logs or the chat.
 11. **Tick boxes as you go.** When an acceptance check has actually passed, change `- [ ]` to `- [x]` in your brief. Never tick one that hasn't been verified.
 12. **Finish with the handoff** `docs/handoffs/<ID>.md` from [`../handoffs/TEMPLATE.md`](../handoffs/TEMPLATE.md), in your PR. The agents after you depend on it.
+13. **Keep the top-level `README.md` in sync** (Josh, 2026-12-15: "always keep the readme in sync"). If your phase adds or changes a feature, a button, a setup step, a tool or the release flow, update `README.md`, and `firmware/badge/README.md` where it covers the same thing, in the same PR.
+14. **The repo is public.** Never commit Josh's location, Wi-Fi name, LAN addresses, real task or event titles, or any secret. Use neutral placeholders, and keep real-panel `fbdump` images out of git.
 
 ## Who owns which files
 
