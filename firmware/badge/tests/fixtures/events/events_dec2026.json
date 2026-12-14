@@ -1,0 +1,64 @@
+{
+ "v": 1,
+ "fetched_at": 1797076800,
+ "from": "2026-12-01",
+ "to": "2027-01-31",
+ "events": [
+  {
+   "id": "fx01",
+   "title": "Ski trip",
+   "start": "2026-11-28",
+   "end": "2026-12-02",
+   "cal": 0
+  },
+  {
+   "id": "fx02",
+   "title": "Design conference",
+   "start": "2026-12-09",
+   "end": "2026-12-11",
+   "cal": 0
+  },
+  {
+   "id": "fx03",
+   "title": "Grandparents visiting",
+   "start": "2026-12-11",
+   "end": "2026-12-14",
+   "cal": 0
+  },
+  {
+   "id": "fx04",
+   "title": "Office closed",
+   "start": "2026-12-11",
+   "end": "2026-12-12",
+   "cal": 0
+  },
+  {
+   "id": "fx05",
+   "title": "Book fair",
+   "start": "2026-12-12",
+   "end": "2026-12-13",
+   "cal": 0
+  },
+  {
+   "id": "fx06",
+   "title": "Choir weekend",
+   "start": "2026-12-19",
+   "end": "2026-12-20",
+   "cal": 0
+  },
+  {
+   "id": "fx07",
+   "title": "Winter holiday break at the lake house with everyone",
+   "start": "2026-12-24",
+   "end": "2027-01-03",
+   "cal": 0
+  },
+  {
+   "id": "fx08",
+   "title": "Neighbours away",
+   "start": "2027-01-10",
+   "end": "2027-01-12",
+   "cal": 0
+  }
+ ]
+}

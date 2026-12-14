@@ -13,3 +13,6 @@ dev_wifi.json
 
 # TickTick spike (T0): client ID, secret and tokens. Lives in the main checkout, chmod 600.
 ticktick_spike.env
+
+# Google Calendar secret iCal link(s) (G1). Main checkout, chmod 600.
+gcal.env

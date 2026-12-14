@@ -26,6 +26,8 @@ for name, call, args in spec:
         h = screens.calendar(*args[:4], footer="updated", weather=args[4])
     elif call == "calendar_demo":  # D1
         h = screens.calendar(*args[:4], footer="changed", weather=args[4], demo=True)
+    elif call == "calendar_events":  # G1
+        h = screens.calendar(*args[:4], footer="changed", weather=args[4], events=args[5], demo=args[6])
     elif call == "calendar":
         h = screens.calendar(*args, footer="updated")
     else:

@@ -9,7 +9,9 @@ runs this once, top to bottom, then deep-sleeps until the next wake time:
                        3rd failure in a row: the portal with a red notice (D-11)
   NTP -> fetch from the task source (config task_source: demo now, T1's
   ticktick later) -> save tasks.json -> the weather (X1: cal/weather.py,
-  weather.json; a failure keeps the last one) -> draw only if the screen would change
+  weather.json; a failure keeps the last one) -> the multi-day events (G1:
+  cal/events.py, events.json; a failure keeps the last good ones, never red)
+  -> draw only if the screen would change
   (D-40: full refresh, else nothing) -> next wake time -> deep sleep
 
 LEDs (D-41): boot.py starts S1's dim blue chase on a button/RESET/power-on
@@ -70,7 +72,8 @@ WAKES_MAX = 32 * 1024
 WAKES_FIELDS = ("v", "t", "wake", "ms", "did", "mv", "pct", "usb", "wifi", "fetch",
                 "fails", "heap_min", "int_min", "late_s", "rc", "next",
                 "weather", "wx_ms",  # v2 (X1): the weather step and its time
-                "remote", "rm_ms", "fw")  # v3 (C1): the remote file, its time, the firmware ref
+                "remote", "rm_ms", "fw",  # v3 (C1): the remote file, its time, the firmware ref
+                "events", "ev_ms")  # v4 (G1): the Google Calendar events step and its time
 
 # ---------------------------------------------------------------- pure helpers (host-tested)
 
@@ -338,7 +341,7 @@ class Wake:
     """What this wake did, for the summary line."""
 
     def __init__(self, wake, reset_cause, leds, wdt):
-        self.s = {"v": 3, "wake": wake, "rc": reset_cause, "did": "none", "wifi": "-",
+        self.s = {"v": 4, "wake": wake, "rc": reset_cause, "did": "none", "wifi": "-",
                   "fetch": "-", "fails": 0}
         self.leds = leds
         self.wdt = wdt
@@ -551,6 +554,45 @@ def weather_step(w, cfg, now_real, local=None):
         w.s["weather"] = "error"
         log.exception("weather", e)
     w.step()
+
+
+def events_step(w, today, now_real):
+    """G1 (D-55): the Google Calendar events, after the tasks and the weather.
+    Like the weather, it never fails the wake and never touches w.s["fetch"]
+    (the LEDs' green/red) or failed_wakes: a failure keeps the last good
+    /data/events.json. No link saved: nothing fetched (and no bars)."""
+    try:
+        from cal import events
+
+        r = events.update(today, now_real, feed_wdt=w.wdt.feed)
+        w.s["events"] = r["did"]
+        w.s["ev_ms"] = r["ms"]
+    except Exception as e:  # update() doesn't raise; an import or memory error might
+        from cal import log
+
+        w.s["events"] = "error"
+        log.exception("events", e)
+    w.step()
+
+
+def events_for_screen(today, demo=False):
+    """The C-9 events the grid draws: demo mode's made-up ones (D-54: the real
+    ones stay hidden), else /data/events.json (this wake's or the last good),
+    else None (no bars)."""
+    try:
+        from cal import events
+
+        if demo:
+            return events.demo_events(today)
+        if not events.connected():
+            return None
+        doc = events.load_events()
+        return doc["events"] if doc else None
+    except Exception as e:
+        from cal import log
+
+        log.exception("events", e)
+        return None
 
 
 def weather_box(cfg, now_real, offset, demo=False):
@@ -847,6 +889,7 @@ def run():
             log.exception("fetch", e)
         w.step()
         weather_step(w, cfg, now_real, local)
+        events_step(w, today, now_real)
     elif ok:
         w.s["fetch"] = "no_clock"
         log.warn("fetch", "skipped: the clock isn't set (NTP failed after a power loss or RESET)")
@@ -894,13 +937,14 @@ def run():
     from cal.screens import ops, refresh
 
     wx = weather_box(cfg, now_real, offset, demo)
+    evs = events_for_screen(today, demo)  # G1: bars across the grid (in the hash)
     full = full or w.toggled is not None  # D-54: a toggle redraws at once
-    h = ops.render_hash(screens.calendar_ops(today, now_min, doc, status, weather=wx, demo=demo))
+    h = ops.render_hash(screens.calendar_ops(today, now_min, doc, status, weather=wx, demo=demo, events=evs))
     if h == refresh.load_state().get("hash") and not full and not force:
         log.info("render", "same screen: panel not touched", hash=h)
     else:
         gc.collect()
-        h = screens.calendar(today, now_min, doc, status, weather=wx, demo=demo)
+        h = screens.calendar(today, now_min, doc, status, weather=wx, demo=demo, events=evs)
         w.step()
         panel(w, refresh.update(h, full=full or force))
         if force:
