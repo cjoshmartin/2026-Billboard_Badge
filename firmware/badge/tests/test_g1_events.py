@@ -388,6 +388,21 @@ def test_load_events_ignores_a_corrupt_file(files):
     assert E.load_events(str(p)) is None
 
 
+def test_filtered_url_and_the_fallback(files):
+    lo, hi = E.window(TODAY)
+    u = E.filtered(LINK, lo, hi)
+    assert u == LINK + "?start-min=2026-11-29T00:00:00Z&start-max=2027-02-02T00:00:00Z"
+    fake = Fake([C.FetchError("HTTP 400"), _ics("basic")])
+    r = E.update(TODAY, 1797000000, sec=_sec(LINK), path=str(files / "e.json"), fetcher=fake)
+    assert r["did"] == "ok" and fake.calls == [u, LINK]  # Google refused the range: the whole feed
+    fake = Fake([_ics("basic")])
+    E.update(TODAY, 1797000000, sec=_sec(LINK), path=str(files / "e.json"), fetcher=fake)
+    assert fake.calls == [u]
+    fake = Fake([C.FetchError("HTTP 500")])
+    assert E.update(TODAY, 1, sec=_sec(LINK), path=str(files / "e.json"), fetcher=fake)["did"] == "failed"
+    assert fake.calls == [u]  # a server error isn't retried without the range
+
+
 # ---------------------------------------------------------------- the contract
 
 

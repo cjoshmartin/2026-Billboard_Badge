@@ -12,9 +12,12 @@ across the month grid. Timed and single-day events are ignored.
     events.for_month(doc, y, m) -> [event]       what the grid draws
     events.demo_events(today) -> [event]         demo mode's sample (D-54)
 
-The feed holds the calendar's whole history, so it is streamed: read over
+The feed holds the calendar's whole history (Josh's: 1.18 MB, 1 591 events
+since 1970), so the badge asks Google for only this month and the next
+(`start-min`/`start-max`, Google's old GData parameters: 4..36 KB), and the
+reply is streamed in any case: read over
 verified TLS (Google Trust Services roots), gunzipped as it arrives when the
-build has `deflate` (Google sends ~10x less), split into lines, unfolded
+build has `deflate` (Google sends ~4-10x less), split into lines, unfolded
 (RFC 5545 3.1), and only the few properties needed are kept, only inside
 VEVENTs. Events that don't touch the window (this month and the next) are
 dropped as they are read, and at most MAX_EVENTS are kept.
@@ -830,6 +833,38 @@ def stream_feed(url, parser, deadline_ms, feed_wdt=None, gzip=None):
 # ---------------------------------------------------------------- the file (C-9) and the wake's step
 
 
+FILTER_SLACK = 2  # days either side of the window in start-min/start-max
+
+
+def filtered(url, lo, hi):
+    """The link with Google's old GData range parameters, so Google sends
+    only the events that touch the window (Josh's feed: 1.18 MB -> 4..36 KB).
+    Undocumented, but checked against the full feed for 62 months (G1
+    handoff); 2 days of slack either side, and the parser still filters."""
+    sep = "&" if "?" in url else "?"
+    return "%s%sstart-min=%sT00:00:00Z&start-max=%sT00:00:00Z" % (
+        url, sep, iso(lo - FILTER_SLACK), iso(hi + FILTER_SLACK))
+
+
+def read_link(url, lo, hi, cal, deadline, feed_wdt=None, fetcher=None):
+    """One link -> (parser, fetch result). The filtered request first; if
+    Google refuses it (HTTP 4xx), the whole feed once (the ceilings apply)."""
+    f = fetcher or stream_feed
+    p = Parser(lo, hi, cal)
+    try:
+        r = f(filtered(url, lo, hi), p, deadline, feed_wdt)
+        r["filtered"] = True
+        return p, r
+    except C.FetchError as e:
+        if not str(e).startswith("HTTP 4") or isinstance(e, TooBig):
+            raise
+        log.warn("events", "range refused: reading the whole feed", err=str(e)[:20])
+    p = Parser(lo, hi, cal)
+    r = f(url, p, deadline, feed_wdt)
+    r["filtered"] = False
+    return p, r
+
+
 def load_events(path=C.EVENTS_PATH):
     from cal import config
 
@@ -875,19 +910,19 @@ def update(today, now, sec=None, path=C.EVENTS_PATH, fetcher=None, feed_wdt=None
         got, failed, why = {}, set(), None
         st = {}
         for cal, u in enumerate(links):
-            p = Parser(lo, hi, cal)
+            p = None
             t1 = _ticks()
             try:
-                r = (fetcher or stream_feed)(u, p, deadline, feed_wdt)
+                p, r = read_link(u, lo, hi, cal, deadline, feed_wdt, fetcher)
                 got[cal] = p.close()
                 st = p.stats()
-                st.update(cal=cal, ms=_ticks() - t1, gzip=r.get("gzip"))
+                st.update(cal=cal, ms=_ticks() - t1, gzip=r.get("gzip"), filtered=r.get("filtered"))
                 log.info("events", "read", **st)
             except Exception as e:
                 failed.add(cal)
                 why = "toobig" if isinstance(e, TooBig) else "failed"
                 log.warn("events", "link failed: last good events kept", cal=cal,
-                         err=log.mask(repr(e))[:100], bytes=p.bytes, ms=_ticks() - t1)
+                         err=log.mask(repr(e))[:100], ms=_ticks() - t1)
         if not got:
             res["did"] = why or "failed"
             return res

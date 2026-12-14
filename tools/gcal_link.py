@@ -483,29 +483,35 @@ def cmd_measure(args):
 
 
 def cmd_check(args):
-    """The badge's own streaming parser (cal/events.py) on the live feed(s)."""
+    """The badge's own streaming parser (cal/events.py) on the live feed(s),
+    filtered (what the badge asks for) and whole. Numbers only."""
     from cal import events as E
+    from cal import log
 
+    log.echo = False
     links = saved_links()
     if not links:
         sys.exit("No link saved on this Mac.")
     t = time.localtime()
     y, m = (args.year, args.month) if args.year else (t.tm_year, t.tm_mon)
+    lo, hi = E.window((y, m, 1))
     for i, link in enumerate(links, 1):
-        t0 = time.monotonic()
-        req = urllib.request.Request(link, headers={"User-Agent": USER_AGENT})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            p = E.Parser(y, m, (t.tm_year, t.tm_mon, t.tm_mday))
-            n = 0
-            while True:
-                chunk = r.read(2048)
-                if not chunk:
-                    break
-                n += len(chunk)
-                p.feed(chunk)
+        for name, url in (("filtered", E.filtered(link, lo, hi)), ("whole", link)):
+            t0 = time.monotonic()
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            p = E.Parser(lo, hi)
+            with urllib.request.urlopen(req, timeout=60) as r:
+                while True:
+                    chunk = r.read(2048)
+                    if not chunk:
+                        break
+                    p.feed(chunk)
             evs = p.close()
-        print("link %d: %d bytes in %.1f s, %d VEVENTs read, %d bars for %04d-%02d (%s)"
-              % (i, n, time.monotonic() - t0, p.seen, len(evs), y, m, p.stats()))
+            s = p.stats()
+            print("link %d %-8s: %7d bytes in %.1f s, %4d VEVENTs, %d bars for %04d-%02d and the next month "
+                  "(multi-day %d, recurring %d, skipped rules %d)"
+                  % (i, name, s["bytes"], time.monotonic() - t0, s["vevents"], len(evs), y, m, s["multi_day"],
+                     s["recurring"], s["rrule_skipped"]))
 
 
 # ---------------------------------------------------------------- the badge (USB)
