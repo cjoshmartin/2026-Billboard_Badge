@@ -25,7 +25,7 @@ Normal (nothing overridden; the badge uses its own settings):
 ```json
 {
   "v": 1,
-  "firmware": "badge-1"
+  "firmware": "badge-2"
 }
 ```
 
@@ -37,7 +37,7 @@ Celsius, a different city, and an extra evening update:
   "city": "Chicago",
   "units": "C",
   "wake_times": ["00:05", "07:00", "12:00", "18:00", "21:00"],
-  "firmware": "badge-1"
+  "firmware": "badge-2"
 }
 ```
 
@@ -47,7 +47,7 @@ Redraw the panel at the next wake (change `1` to `2`, `3` … each time):
 {
   "v": 1,
   "refresh": 1,
-  "firmware": "badge-1"
+  "firmware": "badge-2"
 }
 ```
 
