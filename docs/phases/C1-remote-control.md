@@ -44,9 +44,9 @@ Host (`pytest firmware/badge/tests -k c1`):
 - [x] Update: manifest checks, a real build staged, corrupt/short/long/missing downloads refused with nothing live touched, guard-less `boot.py` refused, the staged swap, rollback after 2 failed wakes, a **power cut before every filesystem step** of swap and rollback (old or new, never a mix)
 
 On the badge:
-- [ ] A real remote file changes the units and the city at the next wake
-- [ ] A forced refresh
-- [ ] A firmware update to a `c1-test-*` tag with a harmless marker
-- [ ] A rollback from a deliberately broken `c1-test-*` tag
-- [ ] The awake-time cost recorded
+- [x] A real remote file changes the units and the city at the next wake
+- [x] A forced refresh
+- [x] A firmware update to a `c1-test-*` tag with a harmless marker
+- [x] A rollback from a deliberately broken `c1-test-*` tag
+- [x] The awake-time cost recorded
 - [ ] Final state: stay-awake off, real schedule, TickTick, city automatic, °F, the merged build, `remote/badge.json` = `{"v": 1, "firmware": "badge-1"}`

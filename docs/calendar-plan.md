@@ -357,6 +357,7 @@ The awake times are **measured** (I1, 2026-12-13, on the badge with demo tasks).
 | Protection board, charger | ~4 µA | |
 | Asleep without the LEDs | **~255 µA ≈ 6.1 mAh a day** | The divider is ~70 % of it |
 | 8 × WS2812B idle | **~2 to 8 mA** (estimated) ≈ 48 to 190 mAh a day | On the unswitched 3.3 V rail. Can't be measured (no meter, D-22); **accepted** (D-23). |
+| Remote file (C1, D-49) | **+0.7 to 3.6 s a wake, median 1.3 s** (measured) | One verified TLS GET of `remote/badge.json`: ~0.16 mAh/day, about a day less than ~125 days. A firmware install adds ~30 s once (download, checks, restarts) |
 | LED feedback on button presses (D-41) | dim, ~10 to 50 s per press | Negligible; scheduled wakes stay dark (lib/epd's own refresh LEDs are muted) |
 
 **Battery life, Josh's 1800 mAh 505060**, counting 1620 mAh (down to the 10 % charge-me screen, D-31), before any allowance for ageing or cold:
