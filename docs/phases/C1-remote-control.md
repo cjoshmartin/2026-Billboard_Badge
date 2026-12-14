@@ -49,4 +49,4 @@ On the badge:
 - [x] A firmware update to a `c1-test-*` tag with a harmless marker
 - [x] A rollback from a deliberately broken `c1-test-*` tag
 - [x] The awake-time cost recorded
-- [ ] Final state: stay-awake off, real schedule, TickTick, city automatic, °F, the merged build, `remote/badge.json` = `{"v": 1, "firmware": "badge-1"}`
+- [x] Final state: stay-awake off, real schedule, TickTick, city automatic, °F, the merged build, `remote/badge.json` = `{"v": 1, "firmware": "badge-2"}`
