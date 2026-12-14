@@ -30,11 +30,14 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-# main.py WAKES_FIELDS: v1 (I1), v2 adds the weather step (X1)
+# main.py WAKES_FIELDS: v1 (I1), v2 adds the weather step (X1), v3 the remote
+# file, its time and the installed firmware ref (C1)
 FIELDS_V1 = ("v", "t", "wake", "ms", "did", "mv", "pct", "usb", "wifi", "fetch",
              "fails", "heap_min", "int_min", "late_s", "rc", "next")
-FIELDS = FIELDS_V1 + ("weather", "wx_ms")
-INTS = ("t", "ms", "mv", "pct", "usb", "fails", "heap_min", "int_min", "late_s", "rc", "next", "wx_ms")
+FIELDS_V2 = FIELDS_V1 + ("weather", "wx_ms")
+FIELDS = FIELDS_V2 + ("remote", "rm_ms", "fw")
+INTS = ("t", "ms", "mv", "pct", "usb", "fails", "heap_min", "int_min", "late_s", "rc", "next", "wx_ms",
+        "rm_ms")
 WDT_RESET = 3
 FULL_CELL_PCT = 100
 
@@ -45,8 +48,10 @@ def parse_wakes(text):
     for line in text.splitlines():
         parts = line.strip().split(",")
         if parts[0] == "1" and len(parts) == len(FIELDS_V1):
-            parts += ["", ""]  # before X1: no weather step
-        elif parts[0] != "2" or len(parts) != len(FIELDS):
+            parts += [""] * (len(FIELDS) - len(FIELDS_V1))  # before X1: no weather step
+        elif parts[0] == "2" and len(parts) == len(FIELDS_V2):
+            parts += [""] * (len(FIELDS) - len(FIELDS_V2))  # before C1: no remote step
+        elif parts[0] != "3" or len(parts) != len(FIELDS):
             continue
         d = dict(zip(FIELDS, parts))
         for k in INTS:
@@ -79,7 +84,7 @@ def summaries_from_log(text):
         p = parse_log_line(line)
         if not p or p[2] != "wake" or not p[3].startswith("summary"):
             continue
-        d = {"v": "2"}
+        d = {"v": "3"}
         for k in FIELDS[1:]:
             v = p[4].get(k)
             if v in (None, "None"):
@@ -201,6 +206,17 @@ def report(wakes, log_text, out=None, tz=None, last=None):
         print("\nweather: %s%s" % (", ".join("%s %d" % kv for kv in sorted(res.items())),
                                    "; median %.1f s, max %.1f s" % (ms[len(ms) // 2] / 1000, ms[-1] / 1000)
                                    if ms else ""), file=out)
+    rm = [w for w in wakes if w.get("remote")]
+    if rm:  # C1: the remote file (v3 lines)
+        res = {}
+        for w in rm:
+            res[w["remote"]] = res.get(w["remote"], 0) + 1
+        ms = sorted(w["rm_ms"] for w in rm if w.get("rm_ms") is not None)
+        refs = sorted(set(w["fw"] for w in rm if w.get("fw")))
+        print("\nremote file: %s%s; firmware %s" % (", ".join("%s %d" % kv for kv in sorted(res.items())),
+                                                   "; median %.1f s, max %.1f s" % (ms[len(ms) // 2] / 1000,
+                                                                                    ms[-1] / 1000) if ms else "",
+                                                   ", ".join(refs) or "-"), file=out)
     est = battery_estimate(wakes)
     print("", file=out)
     if est is None:

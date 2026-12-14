@@ -21,6 +21,12 @@ mpy v6.3), so a wake doesn't spend ~2.5 s compiling. The .py files are then
 removed from /cal (MicroPython imports a .py before a .mpy). main.py, boot.py
 and lib/ (viper code) stay source. Without mpy-cross it falls back to .py and
 says so. Tracebacks keep file names and line numbers.
+
+Version (C1): /cal/version.json says what's installed ({"ref", "commit",
+"dirty"}: the tag at HEAD if the tree is clean, else the short sha), so the
+remote file's firmware line can tell whether an update is needed. A USB
+deploy also clears /upd/ (cal/remote.py and fwguard.py's update state): what
+you deploy is what runs, with nothing to roll back to.
 """
 
 import argparse
@@ -102,6 +108,40 @@ def precompile(local, mpy_cross, out_dir):
     return out
 
 
+def git(*args):
+    try:
+        return subprocess.run(["git", "-C", REPO] + list(args), capture_output=True, text=True,
+                              timeout=20).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def version_doc():
+    """/cal/version.json for a deploy from this checkout (C1)."""
+    commit = git("rev-parse", "HEAD")
+    dirty = bool(git("status", "--porcelain", "--", "firmware/badge"))
+    tags = [t for t in git("tag", "--points-at", "HEAD").split() if t]
+    tags.sort(key=lambda t: (not t.startswith("badge-"), t))  # a release tag first
+    if tags and not dirty:
+        ref = tags[0]
+    else:
+        ref = (commit[:12] or "unknown") + ("-dirty" if dirty else "")
+    return {"v": 1, "ref": ref, "commit": commit, "dirty": dirty, "source": "usb"}
+
+
+def add_version(local, out_dir):
+    """Put /cal/version.json in the files to copy."""
+    import json
+
+    os.makedirs(os.path.join(out_dir, "cal"), exist_ok=True)
+    path = os.path.join(out_dir, "cal", "version.json")
+    doc = version_doc()
+    with open(path, "w") as f:
+        json.dump(doc, f, sort_keys=True)
+    local["/cal/version.json"] = path
+    return doc
+
+
 def sha256_file(path):
     with open(path, "rb") as f:
         return hashlib.sha256(f.read()).hexdigest()
@@ -135,6 +175,8 @@ def main(argv=None):
                 print("precompiled /cal with", mc)
             else:
                 print("no mpy-cross (%s): copying /cal as .py" % MPY_VERSION)
+        ver = add_version(local, tempfile.mkdtemp(prefix="deploy-ver-"))
+        print("version", ver["ref"], ver["commit"][:12], "(dirty)" if ver["dirty"] else "")
         t0 = time.time()
         with badge.Board(args.port) as b:
             b.enter_raw()
@@ -145,6 +187,12 @@ def main(argv=None):
                         print("wiped", p)
                     except badge.BadgeError:
                         pass
+            if not args.dry_run:
+                try:
+                    b.fs_rm("/upd", recursive=True)  # C1: a USB deploy ends any remote update
+                    print("cleared /upd")
+                except badge.BadgeError:
+                    pass
             walked = b.fs_walk("/")
             remote_files = {p for p, size in walked if size >= 0}
             hashes = b.fs_hashes(sorted(set(local) & remote_files))
