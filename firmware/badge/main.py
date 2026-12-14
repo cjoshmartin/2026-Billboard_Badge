@@ -15,7 +15,14 @@ runs this once, top to bottom, then deep-sleeps until the next wake time:
 LEDs (D-41): boot.py starts S1's dim blue chase on a button/RESET/power-on
 wake; this file ends it with a green (worked) or red (Wi-Fi or fetch failed)
 flash. Timer wakes stay dark. lib/epd.py's own debug LEDs (red blink during a
-refresh) are muted (mute_driver_leds).
+refresh) are muted (mute_driver_leds). A demo-mode toggle ends with two green
+blinks (on) or the usual one (off).
+
+Demo mode (D1, D-54; cal/demo_mode.py): User A held on an SW6 wake flips it
+(User A on a RESET wake is still Wi-Fi setup). While it's on, the list is the
+sample tasks (cal/source_demo.py) and TickTick isn't fetched, the weather box
+hides the city, and the footer has a DEMO tag. /data/tasks.json keeps the real
+list, so turning it off goes straight back to it (fetched in that same wake).
 
 Dev switches in /data/dev.json (all off by default):
   stay_awake        true: run once, then back to the REPL instead of sleeping
@@ -62,7 +69,8 @@ WAKES_PATH = "/data/wakes.txt"  # one CSV line per wake (tools/readlog.py)
 WAKES_MAX = 32 * 1024
 WAKES_FIELDS = ("v", "t", "wake", "ms", "did", "mv", "pct", "usb", "wifi", "fetch",
                 "fails", "heap_min", "int_min", "late_s", "rc", "next",
-                "weather", "wx_ms")  # v2 (X1): the weather step and its time
+                "weather", "wx_ms",  # v2 (X1): the weather step and its time
+                "remote", "rm_ms", "fw")  # v3 (C1): the remote file, its time, the firmware ref
 
 # ---------------------------------------------------------------- pure helpers (host-tested)
 
@@ -75,9 +83,10 @@ def leds_for(wake, reset_cause):
 
 
 def user_a_held():
-    """User A (GPIO39) held now. boot.py reads it ~1 to 1.7 s after RESET; this
-    second look, ~2 s later, catches a finger that came off RESET first and
-    User A a moment later, or that pressed User A as the LEDs started."""
+    """User A (GPIO39) held now. boot.py reads it ~1 to 1.7 s after RESET (or
+    SW6); this second look, ~2 s later, catches a finger that came off RESET
+    first and User A a moment later, or that pressed User A as the LEDs
+    started. On an SW6 wake it means the demo-mode toggle (D-54)."""
     try:
         return machine.Pin(39, machine.Pin.IN, machine.Pin.PULL_UP).value() == 0
     except Exception:
@@ -290,15 +299,16 @@ def source(cfg):
     return source_demo
 
 
-def fetch_tasks(src, cfg, dev, today):
+def fetch_tasks(src, cfg, dev, today, demo=False):
     """C-1 task dicts from the source, in contract order. Raises AuthError
-    (no token) or FetchError / anything else (keep the saved list)."""
+    (no token) or FetchError / anything else (keep the saved list). `demo`:
+    demo mode's sample tasks (D-54), whatever task_source says."""
     from cal import contracts as C
 
     if not src.connected():
         raise C.AuthError("not connected")
     arg = today
-    if cfg.get("task_source") != "ticktick" and ymd(dev.get("demo_tasks_day")):
+    if (demo or cfg.get("task_source") != "ticktick") and ymd(dev.get("demo_tasks_day")):
         arg = ymd(dev["demo_tasks_day"])  # demo tasks pinned to a day (dev switch)
     return stable_sort(list(src.fetch(arg)))
 
@@ -328,10 +338,11 @@ class Wake:
     """What this wake did, for the summary line."""
 
     def __init__(self, wake, reset_cause, leds, wdt):
-        self.s = {"v": 2, "wake": wake, "rc": reset_cause, "did": "none", "wifi": "-",
+        self.s = {"v": 3, "wake": wake, "rc": reset_cause, "did": "none", "wifi": "-",
                   "fetch": "-", "fails": 0}
         self.leds = leds
         self.wdt = wdt
+        self.toggled = None  # D-54: True/False when this wake turned demo mode on/off
         self.heap_min = None
         self.int_min = None
         self.sample()
@@ -357,6 +368,7 @@ class Wake:
         from cal import clock, log
 
         s = self.s
+        confirm_update()
         s["t"] = clock.now()
         s["ms"] = _ms()
         s["heap_min"] = self.heap_min
@@ -388,9 +400,42 @@ class Wake:
 
         self.summary(next_epoch)
         if self.leds:
-            power.leds_flash(ok)
+            if self.toggled is None:
+                power.leds_flash(ok)
+            else:
+                flash_toggle(self.toggled, ok)
         self.wdt.release()
         power.sleep_until(next_epoch)
+
+
+def flash_toggle(on, ok):
+    """D-54: the end of a demo-mode toggle wake. On: two short green blinks;
+    off: the usual green flash; red if Wi-Fi or the fetch failed."""
+    from cal import demo_mode, power
+
+    for i, (good, ms) in enumerate(demo_mode.flash_pattern(on, ok)):
+        if i and hasattr(time, "sleep_ms"):  # (CPython host tests: no gap)
+            time.sleep_ms(demo_mode.BLINK_GAP_MS)
+        if ms:
+            power.leds_flash(good, ms=ms)
+        else:
+            power.leds_flash(good)
+
+
+def demo_toggle(w, now):
+    """D-54: flip demo mode (User A + SW6) and save it to flash. Returns
+    whether it's on now; a failed write leaves it as it was."""
+    from cal import demo_mode, log
+
+    try:
+        on = demo_mode.toggle(now)
+    except Exception as e:
+        log.exception("demo", e)
+        return demo_mode.is_on(demo_mode.load())
+    w.toggled = on
+    w.s["demo"] = "on" if on else "off"
+    log.info("demo", "toggled (User A + SW6)", on=on)
+    return on
 
 
 def _write_json_text(path, text):
@@ -400,8 +445,9 @@ def _write_json_text(path, text):
     os.rename(tmp, path)
 
 
-def next_wake(dev, now_real, offset, clock_ok):
-    """(real epoch to wake at, local "HH:MM" for the footer)."""
+def next_wake(dev, now_real, offset, clock_ok, cfg=None):
+    """(real epoch to wake at, local "HH:MM" for the footer). `cfg`: this
+    wake's config, remote overrides included (C1: wake_times)."""
     from cal import clock, power
 
     every = dev.get("wake_every_min")
@@ -411,7 +457,8 @@ def next_wake(dev, now_real, offset, clock_ok):
     elif not clock_ok:
         t = now_real + UNSET_RETRY_S
     else:
-        t = clock.next_wake(now_real + offset) - offset
+        wt = cfg.get("wake_times") if cfg else None
+        t = clock.next_wake(now_real + offset, wake_times=wt, rule_text=clock.rule(cfg) if cfg else None) - offset
     return t, clock.hhmm(t + offset)
 
 
@@ -484,14 +531,18 @@ def chase_through_setup_refresh():
     screen.refresh = refresh
 
 
-def weather_step(w, cfg, now_real):
+def weather_step(w, cfg, now_real, local=None):
     """X1: the weather (Wi-Fi up, clock set), after the tasks. Never fails the
     wake and never touches w.s["fetch"] (the LEDs' green/red) or failed_wakes:
     a failure keeps the last /data/weather.json."""
     try:
         from cal import weather
 
-        r = weather.update(cfg, now_real)
+        from cal import remote
+
+        # where the weather is for goes back to config.json, or, for the remote
+        # file's city, to remote_state.json (C1): never a remote override
+        r = weather.update(cfg, now_real, save_cfg=lambda c: remote.save_place(c, local))
         w.s["weather"] = r["did"]
         w.s["wx_ms"] = r["ms"]
     except Exception as e:  # update() doesn't raise; an import or memory error might
@@ -502,15 +553,19 @@ def weather_step(w, cfg, now_real):
     w.step()
 
 
-def weather_box(cfg, now_real, offset):
+def weather_box(cfg, now_real, offset, demo=False):
     """What the weather box shows (cal.weather.box()), or None to leave the
     space empty. The data comes from /data/weather.json (this wake's fetch or
-    the last one)."""
+    the last one). `demo` (D-54): the city is hidden (cal.demo_mode)."""
     try:
         from cal import clock, weather
 
         b = weather.box(weather.load_weather(), cfg, now_real, lambda e: clock.local_now(e + offset),
                         cfg.get("clock_24h", False))
+        if demo:
+            from cal import demo_mode
+
+            b = demo_mode.mask_weather(b)
         from cal import log
 
         log.info("weather", "box", line=weather.box_line(b))
@@ -520,6 +575,104 @@ def weather_box(cfg, now_real, offset):
 
         log.exception("weather", e)
         return None
+
+
+def remote_cfg(local):
+    """C1: config.json with the remote file's overrides (the last ones
+    fetched) on top. Falls back to config.json alone."""
+    try:
+        from cal import remote
+
+        return remote.current(local)
+    except Exception as e:
+        from cal import log
+
+        log.exception("remote", e)
+        return local
+
+
+def confirm_update():
+    """C1: a wake that gets this far keeps a newly installed version
+    (fwguard's trial ends). Never raises."""
+    try:
+        import fwguard
+
+        ref = fwguard.confirm()
+        if ref:
+            from cal import log
+
+            log.info("firmware", "kept: this version finished a wake", ref=ref)
+    except Exception as e:
+        print("confirm_update:", repr(e))
+
+
+def remote_step(w, local, dev, bat, now_real):
+    """C1, right after Wi-Fi and the clock: read remote/badge.json, then
+    install a firmware build if its line asks for one (stage, then reset:
+    fwguard.py swaps it in on the way up and this wake runs again on the new
+    version). Never fails the wake. -> this wake's config."""
+    try:
+        from cal import log, remote
+
+        r = remote.check(dev)
+        w.s["remote"] = r["did"]
+        w.s["rm_ms"] = r["ms"]
+        w.step()
+        staged, _ = remote.firmware_step(r["ov"], now_real, button=w.leds, bat=bat, feed=w.step,
+                                         carry={"wake": w.s["wake"], "leds": w.leds})
+        if staged:
+            w.s["did"] = "update"
+            w.summary(None)
+            log.flush()
+            wifi_off()
+            machine.reset()
+    except Exception as e:
+        from cal import log
+
+        w.s["remote"] = "error"
+        log.exception("remote", e)
+    w.step()
+    return remote_cfg(local)
+
+
+def installed_ref():
+    """C1: the firmware ref /cal/version.json names (tools/deploy.py or a
+    remote install writes it), or None."""
+    try:
+        from cal import remote
+
+        return (remote.installed() or {}).get("ref")
+    except Exception:
+        return None
+
+
+def wifi_off():
+    try:
+        from cal import wifi
+
+        wifi.off()
+    except Exception:
+        pass
+
+
+def remote_refresh_due():
+    try:
+        from cal import remote
+
+        return remote.refresh_due()
+    except Exception:
+        return False
+
+
+def remote_refreshed():
+    try:
+        from cal import remote
+
+        remote.mark_refreshed()
+    except Exception as e:
+        from cal import log
+
+        log.exception("remote", e)
 
 
 def panel(w, r):
@@ -545,6 +698,7 @@ def run():
     w = Wake(why, rc, leds, Watchdog(not stay))
     if bat:
         w.s.update(mv=bat["mv"], pct=bat["pct"], usb=bat["usb"])
+    w.s["fw"] = installed_ref()
     mute_driver_leds()
 
     cfg = config.load_config()
@@ -556,14 +710,22 @@ def run():
                  now=rule)
         cfg["tz_posix"] = rule
         config.save_config(cfg)
+    local = cfg
+    cfg = remote_cfg(local)  # C1: the remote file's overrides (from the last fetch)
     offset = dev.get("demo_offset_s") or 0
     if not isinstance(offset, int):
         offset = 0
     st = load_state()
     failed = power.rtc_get("failed_wakes", 0) or 0
+
+    # ---- what User A means on this wake (D-54): + SW6 flips demo mode, + RESET is setup
+    from cal import demo_mode
+
+    action = demo_mode.wake_action(why, boot.get("setup_requested"), user_a_held)
+    demo = demo_toggle(w, clock.now()) if action == "toggle" else demo_mode.is_on(demo_mode.load())
     log.info("wake", "start", wake=why, leds=leds, setup_requested=boot.get("setup_requested"),
              failed_wakes=failed, task_source=cfg["task_source"], stay_awake=stay,
-             every_min=dev.get("wake_every_min"), demo_offset_s=offset or None)
+             every_min=dev.get("wake_every_min"), demo_offset_s=offset or None, demo=demo)
 
     # ---- low battery (D-31): the charge-me screen once, then sleep until USB
     shown = bool(power.rtc_get("low_batt_shown"))
@@ -583,7 +745,7 @@ def run():
         power.rtc_set("low_batt_shown", None)
 
     # ---- setup: User A held at reset, or no Wi-Fi saved (D-11)
-    asked = bool(boot.get("setup_requested")) or (why in ("reset", "power_on") and user_a_held())
+    asked = action == "setup"
     if asked and not boot.get("setup_requested"):
         log.info("setup", "User A held after boot.py's read: setup requested")
     if setup_needed(asked, config.has_wifi(config.load_secrets())):
@@ -593,9 +755,10 @@ def run():
             # stays, and the next scheduled wake opens the portal again
             wifi.off()
             w.s["wifi"] = "no_saved_network"
-            t, _ = next_wake(dev, clock.now(), offset, clock.is_set())
+            t, _ = next_wake(dev, clock.now(), offset, clock.is_set(), cfg)
             return w.finish(False, t)
-        cfg = config.load_config()  # the portal may have saved a new time zone
+        local = config.load_config()  # the portal may have saved a new time zone
+        cfg = remote_cfg(local)
         chase_again(w)
     w.step()
 
@@ -639,9 +802,11 @@ def run():
                     return
     clock_ok = clock.is_set()
     now_real = clock.now()
+    if ok and clock_ok:
+        cfg = remote_step(w, local, dev, bat, now_real)  # C1: before tasks and weather
     now = now_real + offset
     today = clock.local_now(now)
-    t_next, next_hhmm = next_wake(dev, now_real, offset, clock_ok)
+    t_next, next_hhmm = next_wake(dev, now_real, offset, clock_ok, cfg)
     if gave_up:
         wifi.off()
         return w.finish(False, t_next)
@@ -650,7 +815,23 @@ def run():
     doc = None
     fetched = False
     src = None
-    if ok and clock_ok:
+    if demo and clock_ok:
+        # D-54: the sample tasks, made here (no network), never TickTick; and not
+        # saved, so /data/tasks.json keeps the real list for when it's turned off
+        from cal import source_demo
+
+        try:
+            tasks = fetch_tasks(source_demo, cfg, dev, today, demo=True)
+            doc = C.validate_tasks({"v": C.TASKS_VERSION, "fetched_at": now_real, "tasks": tasks})
+            fetched = True
+            w.s["fetch"] = "demo"
+        except Exception as e:
+            w.s["fetch"] = "failed"
+            log.exception("fetch", e)
+        w.step()
+        if ok:
+            weather_step(w, cfg, now_real)
+    elif ok and clock_ok:
         src = source(cfg)
         try:
             tasks = fetch_tasks(src, cfg, dev, today)
@@ -665,7 +846,7 @@ def run():
             w.s["fetch"] = "failed"
             log.exception("fetch", e)
         w.step()
-        weather_step(w, cfg, now_real)
+        weather_step(w, cfg, now_real, local)
     elif ok:
         w.s["fetch"] = "no_clock"
         log.warn("fetch", "skipped: the clock isn't set (NTP failed after a power loss or RESET)")
@@ -676,19 +857,23 @@ def run():
         need_auth(src, w)
         return w.finish(False, t_next)
 
-    if doc is None:
+    if doc is None and not demo:  # demo mode never shows the saved (real) list
         doc = load_tasks_doc()
     if doc is None or not clock_ok:
         log.warn("render", "nothing to draw", saved_list=doc is not None, clock_set=clock_ok)
         return w.finish(False, t_next)
 
-    # ---- what the list says, and when it last changed (D-35 footer)
+    # ---- what the list says, and when it last changed (D-35 footer). Demo
+    # mode keeps its own keys, so the real list's hash and time survive it.
+    hk, ck = ("demo_list_hash", "demo_changed_at") if demo else ("list_hash", "changed_at")
+    if w.toggled:
+        st.pop(hk, None)  # just turned on: "Changed" is now
     lh = list_hash(doc["tasks"])
-    changed_at = st.get("changed_at")
-    if fetched and (lh != st.get("list_hash") or not changed_at):
+    changed_at = st.get(ck)
+    if fetched and (lh != st.get(hk) or not changed_at):
         changed_at = now
-        st["list_hash"] = lh
-        st["changed_at"] = changed_at
+        st[hk] = lh
+        st[ck] = changed_at
     if not changed_at:
         changed_at = doc["fetched_at"] + offset
     pct = shown_pct(bat["pct"] if bat else None, st.get("bat_pct"))
@@ -701,25 +886,29 @@ def run():
     }
     day = C.format_date(*today[:3])
     full = st.get("day") is not None and st.get("day") != day  # first wake of a new day (00:05)
+    force = remote_refresh_due()  # C1: a new "refresh" value in the remote file
     now_min = today[3] * 60 + today[4]
 
     # ---- the panel: nothing if the screen is the same (D-40), else a full refresh
     from cal import screens
     from cal.screens import ops, refresh
 
-    wx = weather_box(cfg, now_real, offset)
-    h = ops.render_hash(screens.calendar_ops(today, now_min, doc, status, weather=wx))
-    if h == refresh.load_state().get("hash") and not full:
+    wx = weather_box(cfg, now_real, offset, demo)
+    full = full or w.toggled is not None  # D-54: a toggle redraws at once
+    h = ops.render_hash(screens.calendar_ops(today, now_min, doc, status, weather=wx, demo=demo))
+    if h == refresh.load_state().get("hash") and not full and not force:
         log.info("render", "same screen: panel not touched", hash=h)
     else:
         gc.collect()
-        h = screens.calendar(today, now_min, doc, status, weather=wx)
+        h = screens.calendar(today, now_min, doc, status, weather=wx, demo=demo)
         w.step()
-        panel(w, refresh.update(h, full=full))
+        panel(w, refresh.update(h, full=full or force))
+        if force:
+            remote_refreshed()
     st.update(day=day, bat_pct=pct, v=1)
     _write_json(STATE_PATH, st)
     w.step()
-    return w.finish(fetched, t_next)
+    return w.finish(fetched and ok, t_next)
 
 
 def safe_sleep(w=None):
@@ -743,7 +932,11 @@ def safe_sleep(w=None):
     try:
         from cal import clock
 
-        t = clock.next_wake() if clock.is_set() else clock.now() + 3600
+        from cal import config
+
+        cfg = remote_cfg(config.load_config())
+        t = clock.next_wake(wake_times=cfg["wake_times"], rule_text=clock.rule(cfg)) if clock.is_set() \
+            else clock.now() + 3600
     except Exception:
         t = None
     log.flush()
