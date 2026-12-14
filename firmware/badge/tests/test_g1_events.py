@@ -398,9 +398,10 @@ def test_filtered_url_and_the_fallback(files):
     fake = Fake([_ics("basic")])
     E.update(TODAY, 1797000000, sec=_sec(LINK), path=str(files / "e.json"), fetcher=fake)
     assert fake.calls == [u]
-    fake = Fake([C.FetchError("HTTP 500")])
-    assert E.update(TODAY, 1, sec=_sec(LINK), path=str(files / "e.json"), fetcher=fake)["did"] == "failed"
-    assert fake.calls == [u]  # a server error isn't retried without the range
+    for err in ("HTTP 500", "HTTP 404"):  # a server error, a wrong or reset link: not retried
+        fake = Fake([C.FetchError(err)])
+        assert E.update(TODAY, 1, sec=_sec(LINK), path=str(files / "e.json"), fetcher=fake)["did"] == "failed"
+        assert fake.calls == [u]
 
 
 # ---------------------------------------------------------------- the contract

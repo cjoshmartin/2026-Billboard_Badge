@@ -60,6 +60,7 @@ READ = 2048
 MAX_STEPS = 5000  # RRULE expansion steps per event
 
 WANTED = ("UID", "SUMMARY", "DTSTART", "DTEND", "DURATION", "RRULE", "EXDATE", "STATUS", "RECURRENCE-ID")
+WANTED_B = set(w.encode() for w in WANTED)
 
 last = {}  # what the last update did (logged; read by board checks)
 
@@ -368,7 +369,8 @@ class Parser:
         self.seen = 0
         self.bytes = 0
         self.counts = {"timed": 0, "single_day": 0, "multi_day": 0, "cancelled": 0, "recurring": 0,
-                       "rrule_skipped": 0, "outside": 0, "dropped": 0, "lines": 0}
+                       "rrule_skipped": 0, "outside": 0, "dropped": 0}
+        self.lines = 0
         self.vcal = False
 
     # -- lines
@@ -380,31 +382,37 @@ class Parser:
         self._rest = lines.pop()
         if len(self._rest) > MAX_PHYS:
             raise C.FetchError("not an iCal feed (a line without an end)")
+        phys = self._physical
         for ln in lines:
             if ln and ln[-1] == 13:
                 ln = ln[:-1]
-            self._physical(ln)
+            phys(ln)
 
     def _physical(self, ln):
-        self.counts["lines"] += 1
-        if ln and (ln[0] == 32 or ln[0] == 9):  # a folded continuation
-            if self._cur is not None and len(self._cur) < MAX_LINE:
-                self._cur.extend(ln[1:MAX_LINE - len(self._cur) + 1])
+        # the hot path (every line of the feed): C-level bytes ops only
+        self.lines += 1
+        if not ln:
+            return
+        c0 = ln[0]
+        if c0 == 32 or c0 == 9:  # a folded continuation
+            cur = self._cur
+            if cur is not None and len(cur) < MAX_LINE:
+                cur.extend(ln[1:MAX_LINE - len(cur) + 1])
             return
         if self._cur is not None:
             cur = self._cur
             self._cur = None
             self._logical(cur)
-        if not ln:
+        if c0 == 66 or c0 == 69:  # B, E: BEGIN / END
+            if ln.startswith(b"BEGIN:") or ln.startswith(b"END:"):
+                self._cur = bytearray(ln[:MAX_LINE])
+                return
+        if self._depth != 1:
             return
-        # the property name: up to ';' or ':'
-        end = len(ln)
-        for i in range(min(end, 32)):
-            if ln[i] == 58 or ln[i] == 59:
-                end = i
-                break
-        name = ln[:end].upper()
-        if name == b"BEGIN" or name == b"END" or (self._depth == 1 and name.decode() in WANTED):
+        a = ln.find(b":")
+        b = ln.find(b";", 0, a if a >= 0 else len(ln))
+        end = b if b >= 0 else a
+        if end > 0 and ln[:end].upper() in WANTED_B:
             self._cur = bytearray(ln[:MAX_LINE])
 
     def _logical(self, line):
@@ -527,7 +535,7 @@ class Parser:
 
     def stats(self):
         out = dict(self.counts)
-        out.update(vevents=self.seen, kept=len(self.cands), bytes=self.bytes)
+        out.update(vevents=self.seen, kept=len(self.cands), bytes=self.bytes, lines=self.lines)
         return out
 
 
@@ -848,7 +856,8 @@ def filtered(url, lo, hi):
 
 def read_link(url, lo, hi, cal, deadline, feed_wdt=None, fetcher=None):
     """One link -> (parser, fetch result). The filtered request first; if
-    Google refuses it (HTTP 4xx), the whole feed once (the ceilings apply)."""
+    Google refuses the range (HTTP 400), the whole feed once (the ceilings
+    apply). A 404 is a wrong or reset link either way: not retried."""
     f = fetcher or stream_feed
     p = Parser(lo, hi, cal)
     try:
@@ -856,7 +865,7 @@ def read_link(url, lo, hi, cal, deadline, feed_wdt=None, fetcher=None):
         r["filtered"] = True
         return p, r
     except C.FetchError as e:
-        if not str(e).startswith("HTTP 4") or isinstance(e, TooBig):
+        if str(e) != "HTTP 400":
             raise
         log.warn("events", "range refused: reading the whole feed", err=str(e)[:20])
     p = Parser(lo, hi, cal)
