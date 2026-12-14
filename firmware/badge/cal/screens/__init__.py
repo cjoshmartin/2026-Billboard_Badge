@@ -4,6 +4,7 @@
     h = screens.calendar(today, now_min, tasks, status)   # -> render hash
     h = screens.calendar(..., weather=box)                # X1: the weather box
     h = screens.calendar(..., demo=True)                  # D1: the footer's DEMO tag
+    h = screens.calendar(..., events=evs)                 # G1: multi-day event bars
     h = screens.wifi_setup(ssid, password, notice=None)
     h = screens.connect_ticktick(url, alt_url)
     h = screens.low_battery(last_update, pct=None)
@@ -59,11 +60,14 @@ def footer_mode():
     return "updated" if refresh.partial_on() else "changed"
 
 
-def calendar_ops(today, now_min, tasks, status, footer=None, weather=None, demo=False):
+def calendar_ops(today, now_min, tasks, status, footer=None, weather=None, demo=False, events=None):
     """`weather` (X1, optional): cal.weather.box()'s dict for the box under the
     grid; None leaves the space empty (and the hash as before X1).
     `demo` (D1, D-54): the footer's DEMO tag. The caller passes the demo tasks
-    and the weather with its city masked (cal.demo_mode); False changes nothing."""
+    and the weather with its city masked (cal.demo_mode); False changes nothing.
+    `events` (G1, D-55): C-9 event dicts (cal/events.py); the ones touching
+    this month are drawn as red bars across the grid. None or [] draws
+    nothing (and the hash is as before G1)."""
     from cal.screens import month as M
     from cal.screens import ops as O
     from cal.screens import todo
@@ -73,6 +77,11 @@ def calendar_ops(today, now_min, tasks, status, footer=None, weather=None, demo=
     out = todo.list_ops(today, now_min, tasks, status, footer or footer_mode(), CLOCK_24H, demo=demo)
     out.append(O.box(384, 24, 2, 625))  # the 2 px divider at x = 384
     out += M.grid_ops(today[0], today[1], today, tasks, WEEK_START)
+    if events:
+        from cal import events as E
+        from cal.screens import bars
+
+        out += bars.ops(today[0], today[1], today, E.for_month(events, today[0], today[1]), WEEK_START)
     if weather:
         from cal.screens import wbox
 
@@ -109,8 +118,8 @@ def _show(ops):
     return h
 
 
-def calendar(today, now_min, tasks, status, footer=None, weather=None, demo=False):
-    return _show(calendar_ops(today, now_min, tasks, status, footer, weather, demo))
+def calendar(today, now_min, tasks, status, footer=None, weather=None, demo=False, events=None):
+    return _show(calendar_ops(today, now_min, tasks, status, footer, weather, demo, events))
 
 
 def wifi_setup(ssid, password, notice=None):

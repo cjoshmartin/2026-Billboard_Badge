@@ -31,13 +31,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 # main.py WAKES_FIELDS: v1 (I1), v2 adds the weather step (X1), v3 the remote
-# file, its time and the installed firmware ref (C1)
+# file, its time and the installed firmware ref (C1), v4 the Google Calendar
+# events step and its time (G1)
 FIELDS_V1 = ("v", "t", "wake", "ms", "did", "mv", "pct", "usb", "wifi", "fetch",
              "fails", "heap_min", "int_min", "late_s", "rc", "next")
 FIELDS_V2 = FIELDS_V1 + ("weather", "wx_ms")
-FIELDS = FIELDS_V2 + ("remote", "rm_ms", "fw")
+FIELDS_V3 = FIELDS_V2 + ("remote", "rm_ms", "fw")
+FIELDS = FIELDS_V3 + ("events", "ev_ms")
 INTS = ("t", "ms", "mv", "pct", "usb", "fails", "heap_min", "int_min", "late_s", "rc", "next", "wx_ms",
-        "rm_ms")
+        "rm_ms", "ev_ms")
 WDT_RESET = 3
 FULL_CELL_PCT = 100
 
@@ -51,7 +53,9 @@ def parse_wakes(text):
             parts += [""] * (len(FIELDS) - len(FIELDS_V1))  # before X1: no weather step
         elif parts[0] == "2" and len(parts) == len(FIELDS_V2):
             parts += [""] * (len(FIELDS) - len(FIELDS_V2))  # before C1: no remote step
-        elif parts[0] != "3" or len(parts) != len(FIELDS):
+        elif parts[0] == "3" and len(parts) == len(FIELDS_V3):
+            parts += [""] * (len(FIELDS) - len(FIELDS_V3))  # before G1: no events step
+        elif parts[0] != "4" or len(parts) != len(FIELDS):
             continue
         d = dict(zip(FIELDS, parts))
         for k in INTS:
@@ -84,7 +88,7 @@ def summaries_from_log(text):
         p = parse_log_line(line)
         if not p or p[2] != "wake" or not p[3].startswith("summary"):
             continue
-        d = {"v": "3"}
+        d = {"v": "4"}
         for k in FIELDS[1:]:
             v = p[4].get(k)
             if v in (None, "None"):
@@ -217,6 +221,15 @@ def report(wakes, log_text, out=None, tz=None, last=None):
                                                    "; median %.1f s, max %.1f s" % (ms[len(ms) // 2] / 1000,
                                                                                     ms[-1] / 1000) if ms else "",
                                                    ", ".join(refs) or "-"), file=out)
+    ev = [w for w in wakes if w.get("events")]
+    if ev:  # G1: the Google Calendar events step (v4 lines)
+        res = {}
+        for w in ev:
+            res[w["events"]] = res.get(w["events"], 0) + 1
+        ms = sorted(w["ev_ms"] for w in ev if w.get("ev_ms") is not None)
+        print("\nevents: %s%s" % (", ".join("%s %d" % kv for kv in sorted(res.items())),
+                                  "; median %.1f s, max %.1f s" % (ms[len(ms) // 2] / 1000, ms[-1] / 1000)
+                                  if ms else ""), file=out)
     est = battery_estimate(wakes)
     print("", file=out)
     if est is None:

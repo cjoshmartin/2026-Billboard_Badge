@@ -157,10 +157,10 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(screens, "refresh", refresh, raising=False)
     drawn = []
 
-    def fake_calendar(today, now_min, tasks, status, footer=None, weather=None, demo=False):
-        o = screens.calendar_ops(today, now_min, tasks, status, footer, weather, demo)
+    def fake_calendar(today, now_min, tasks, status, footer=None, weather=None, demo=False, events=None):
+        o = screens.calendar_ops(today, now_min, tasks, status, footer, weather, demo, events)
         drawn.append({"today": tuple(today[:3]), "status": dict(status), "ops": o, "tasks": tasks,
-                      "weather": weather, "demo": demo})
+                      "weather": weather, "demo": demo, "events": events})
         return ops.render_hash(o)
 
     monkeypatch.setattr(screens, "calendar", fake_calendar)
@@ -286,7 +286,7 @@ def test_wakes_line_roundtrip():
     import readlog
     from main import wakes_line
 
-    s = {"v": 3, "t": T0, "wake": "button", "ms": 9123, "did": "full", "mv": 3987, "pct": 76,
+    s = {"v": 4, "t": T0, "wake": "button", "ms": 9123, "did": "full", "mv": 3987, "pct": 76,
          "usb": False, "wifi": "ok", "fetch": "ok", "fails": 0, "heap_min": 6500000,
          "int_min": 270000, "late_s": None, "rc": 4, "next": T0 + 3600}
     (w,) = readlog.parse_wakes(wakes_line(s))

@@ -163,6 +163,11 @@ def test_no_text_overlaps_or_leaves_the_screen(name, call, args):
         for j in range(i + 1, len(texts)):
             if texts[i][3] == "!" or texts[j][3] == "!":
                 continue  # the priority mark sits in the row's gap (checked below)
+            if "event" in (texts[i][6], texts[j][6]):  # G1's bar labels: by their ink (cal/screens/bars.py)
+                from cal.screens import bars
+
+                assert not _overlap(bars.ink_box(texts[i]), bars.ink_box(texts[j])), (texts[i], texts[j])
+                continue
             assert not _overlap(boxes[i], boxes[j]), (texts[i], texts[j])
 
 

@@ -1,0 +1,167 @@
+BEGIN:VCALENDAR
+PRODID:-//Synthetic//G1 fixture//EN
+VERSION:2.0
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Sample calendar
+X-WR-TIMEZONE:Etc/UTC
+BEGIN:VTIMEZONE
+TZID:Etc/UTC
+X-LIC-LOCATION:Etc/UTC
+BEGIN:STANDARD
+TZOFFSETFROM:+0000
+TZOFFSETTO:+0000
+TZNAME:UTC
+DTSTART:19700101T000000
+RRULE:FREQ=YEARLY;BYMONTH=1
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20261209
+DTEND;VALUE=DATE:20261212
+DTSTAMP:20261201T000000Z
+UID:b1@example.invalid
+CREATED:20260101T000000Z
+DESCRIPTION:Agenda: item number 0 with some words, item number 1 with some 
+ words, item number 2 with some words, item number 3 with some words, item 
+ number 4 with some words, item number 5 with some words, item number 6 wit
+ h some words, item number 7 with some words, item number 8 with some words
+ , item number 9 with some words, item number 10 with some words, item numb
+ er 11 with some words, item number 12 with some words, item number 13 with
+  some words, item number 14 with some words, item number 15 with some word
+ s, item number 16 with some words, item number 17 with some words, item nu
+ mber 18 with some words, item number 19 with some words, item number 20 wi
+ th some words, item number 21 with some words, item number 22 with some wo
+ rds, item number 23 with some words, item number 24 with some words, item 
+ number 25 with some words, item number 26 with some words, item number 27 
+ with some words, item number 28 with some words, item number 29 with some 
+ words, item number 30 with some words, item number 31 with some words, ite
+ m number 32 with some words, item number 33 with some words, item number 3
+ 4 with some words, item number 35 with some words, item number 36 with som
+ e words, item number 37 with some words, item number 38 with some words, i
+ tem number 39 with some words, item number 40 with some words, item number
+  41 with some words, item number 42 with some words, item number 43 with s
+ ome words, item number 44 with some words, item number 45 with some words,
+  item number 46 with some words, item number 47 with some words, item numb
+ er 48 with some words, item number 49 with some words, item number 50 with
+  some words, item number 51 with some words, item number 52 with some word
+ s, item number 53 with some words, item number 54 with some words, item nu
+ mber 55 with some words, item number 56 with some words, item number 57 wi
+ th some words, item number 58 with some words, item number 59 with some wo
+ rds
+LAST-MODIFIED:20260101T000000Z
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:Design conference
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20261128
+DTEND;VALUE=DATE:20261203
+DTSTAMP:20261201T000000Z
+UID:b2@example.invalid
+CREATED:20260101T000000Z
+LAST-MODIFIED:20260101T000000Z
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:Ski trip
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20261224
+DTEND;VALUE=DATE:20270104
+DTSTAMP:20261201T000000Z
+UID:b3@example.invalid
+CREATED:20260101T000000Z
+LAST-MODIFIED:20260101T000000Z
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:Winter holiday break at the lake house with everyone
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20261214
+DTEND;VALUE=DATE:20261215
+DTSTAMP:20261201T000000Z
+UID:b4@example.invalid
+CREATED:20260101T000000Z
+LAST-MODIFIED:20260101T000000Z
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:Dentist (one day)
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=Etc/UTC:20261214T090000
+DTEND;TZID=Etc/UTC:20261216T170000
+DTSTAMP:20261201T000000Z
+UID:b5@example.invalid
+CREATED:20260101T000000Z
+LAST-MODIFIED:20260101T000000Z
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:Workshop (timed)
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20261218
+DTEND;VALUE=DATE:20261220
+DTSTAMP:20261201T000000Z
+UID:b6@example.invalid
+CREATED:20260101T000000Z
+LAST-MODIFIED:20260101T000000Z
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:Cancelled retreat
+STATUS:CANCELLED
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20250310
+DTEND;VALUE=DATE:20250314
+DTSTAMP:20261201T000000Z
+UID:b7@example.invalid
+CREATED:20260101T000000Z
+LAST-MODIFIED:20260101T000000Z
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:Old trip
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20261219
+DTEND;VALUE=DATE:20261221
+DTSTAMP:20261201T000000Z
+UID:b8@example.invalid
+CREATED:20260101T000000Z
+LAST-MODIFIED:20260101T000000Z
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:Café wörkshop \, \; done\nthere
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20261229
+DTSTAMP:20261201T000000Z
+UID:b9@example.invalid
+CREATED:20260101T000000Z
+LAST-MODIFIED:20260101T000000Z
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:Duration event
+DURATION:P3D
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20261205
+DTEND;VALUE=DATE:20261207
+UID:b10@example.invalid
+SUMMARY:Weekend with alarm
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Reminder
+TRIGGER;VALUE=DATE-TIME:20261204T090000Z
+DTSTART:20260101T000000Z
+END:VALARM
+END:VEVENT
+END:VCALENDAR

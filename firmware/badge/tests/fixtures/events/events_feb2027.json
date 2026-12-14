@@ -1,0 +1,36 @@
+{
+ "v": 1,
+ "fetched_at": 1802088000,
+ "from": "2027-02-01",
+ "to": "2027-03-31",
+ "events": [
+  {
+   "id": "fx01",
+   "title": "Ski week",
+   "start": "2027-02-06",
+   "end": "2027-02-12",
+   "cal": 0
+  },
+  {
+   "id": "fx02",
+   "title": "Workshop",
+   "start": "2027-02-08",
+   "end": "2027-02-09",
+   "cal": 0
+  },
+  {
+   "id": "fx03",
+   "title": "Conference",
+   "start": "2027-02-15",
+   "end": "2027-02-17",
+   "cal": 0
+  },
+  {
+   "id": "fx04",
+   "title": "Long weekend",
+   "start": "2027-02-26",
+   "end": "2027-03-01",
+   "cal": 0
+  }
+ ]
+}
