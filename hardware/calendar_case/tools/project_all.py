@@ -4,7 +4,8 @@
     python tools/project_all.py 3mf/calendar_case_all.3mf            # write the project
     python tools/project_all.py --check 3mf/calendar_case_all.3mf    # slice every plate: time, grams, warnings
 
-Plate 1 "Case" (stl/calendar_case.stl, filament 1: Bambu PLA Basic), plate 2 "Wall dock"
+Plate 1 "Case" (stl/calendar_case.stl, filament 1: Bambu PLA Basic, with brim ears at its corners and
+its groove mouths: tools/brim_ears.py, E2a), plate 2 "Wall dock"
 (stl/wall_dock.stl, PLA), plate 3 "TPU feet" (stl/tpu_feet.stl, filament 2: Bambu TPU 95A HF).
 Printer: Bambu Lab A1 0.4 nozzle, process 0.20mm Standard @BBL A1, supports off, Textured PEI.
 Built with the CLI's --load-assemble-list from the system profiles that ship inside the app
@@ -25,6 +26,7 @@ import zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from slice_bambu import PRINTERS, find_app, flatten, profile_index  # noqa: E402
+import brim_ears  # noqa: E402
 
 CASE = pathlib.Path(__file__).resolve().parents[1]
 PRINTER = "A1"
@@ -73,7 +75,7 @@ def fix_filament_lists(src: pathlib.Path, dst: pathlib.Path, n: int) -> None:
             zout.writestr(item, data)
 
 
-def write(app, target: pathlib.Path) -> int:
+def write(app, target: pathlib.Path, info: pathlib.Path) -> int:
     work = pathlib.Path(tempfile.mkdtemp(prefix="project-"))
     prof = profiles(app, work)
     plates = [{"plate_name": name, "need_arrange": True,
@@ -92,12 +94,48 @@ def write(app, target: pathlib.Path) -> int:
         print("\n".join(proc.stderr.strip().splitlines()[-15:]), file=sys.stderr)
         return 1
     target.parent.mkdir(parents=True, exist_ok=True)
-    fix_filament_lists(out, target, len({p[2] for p in PLATES}))
-    print(f"wrote {target}: {len(PLATES)} plates ({', '.join(p[0] for p in PLATES)}), {PRINTER}, PLA + TPU, supports off")
+    fixed = work / "fixed.3mf"
+    fix_filament_lists(out, fixed, len({p[2] for p in PLATES}))
+    case = json.loads(info.read_text())["case"]
+    brim_ears.apply(fixed, target, brim_ears.ear_points(case), object_index=1)   # plate 1's case only
+    print(f"wrote {target}: {len(PLATES)} plates ({', '.join(p[0] for p in PLATES)}), {PRINTER}, PLA + TPU, supports off, "
+          f"{len(brim_ears.ear_points(case))} brim ears on the case")
     return 0
 
 
-def check(app, project: pathlib.Path) -> int:
+def case_to_bed(sliced: pathlib.Path):
+    """The plate-1 case's offset from its STL's XY to bed coordinates in a sliced project."""
+    import numpy as np
+    import trimesh
+    with zipfile.ZipFile(sliced) as z:
+        model = z.read("3D/3dmodel.model").decode()
+        ms = z.read("Metadata/model_settings.config").decode()
+    obj = re.search(r'<object id="(\d+)">.*?</object>', ms, re.S)
+    item = re.search(rf'<item objectid="{obj.group(1)}"[^>]*transform="([^"]+)"', model)
+    it = [float(v) for v in item.group(1).split()]
+    mat = [float(v) for v in re.search(r'key="matrix" value="([^"]+)"', obj.group(0)).group(1).split()]
+    stl = trimesh.load(CASE / PLATES[0][1])
+    centre = stl.bounds.mean(axis=0)            # the project stores the mesh centred on its bounding box
+    return np.array([it[9] + mat[3] - centre[0], it[10] + mat[7] - centre[1]])
+
+
+def check_brim(sliced: pathlib.Path, gcode: str, info: pathlib.Path) -> tuple[bool, str]:
+    """Plate 1: the brim ears are there, inside the bed, and none of the brim is in a groove's slot."""
+    pts = brim_ears.first_layer_brim(gcode)
+    if not pts:
+        return False, "no brim on the first layer"
+    case = json.loads(info.read_text())["case"]
+    off = case_to_bed(sliced)
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    in_bed = min(xs) >= 0 and min(ys) >= 0 and max(xs) <= 256 and max(ys) <= 256
+    bad = [p for p in pts for (x0, x1, y0, y1) in brim_ears.mouth_zones(case)
+           if x0 <= p[0] - off[0] <= x1 and y0 <= p[1] - off[1] <= y1]
+    ok = in_bed and not bad
+    return ok, (f"brim ears: {len(pts) // 2} moves, bed x {min(xs):.1f}..{max(xs):.1f} y {min(ys):.1f}..{max(ys):.1f}"
+                f"{'' if in_bed else ' (OFF THE BED)'}, {len(bad)} points in the grooves' slots")
+
+
+def check(app, project: pathlib.Path, info_json: pathlib.Path) -> int:
     work = pathlib.Path(tempfile.mkdtemp(prefix="project-slice-"))
     cmd = [str(app / "Contents/MacOS/BambuStudio"), "--slice", "0", "--debug", "1",
            "--outputdir", str(work), "--export-3mf", "sliced.3mf", str(project.resolve())]
@@ -144,6 +182,12 @@ def check(app, project: pathlib.Path) -> int:
         print(f"  {'PASS' if ok else 'FAIL'}  plate {idx} {names.get(idx, '')!r:12s} {secs / 60:4.0f} min  {grams:5.1f} g  "
               f"{', '.join(fil) or '?'} (bed {bed.group(1) if bed else '?'} C)  "
               f"{'no support warnings' if not warn else '; '.join(warn)}")
+        if idx == 1:
+            bok, msg = check_brim(sliced, gcode, info_json)
+            code |= 0 if bok else 1
+            print(f"  {'PASS' if bok else 'FAIL'}  plate 1 {msg}")
+        elif brim_ears.first_layer_brim(gcode):
+            print(f"  info  plate {idx} has a brim (the slicer's auto brim)")
     print(f"  info  printer {settings.get('printer_settings_id')}, process {settings.get('print_settings_id')}, "
           f"filaments {settings.get('filament_settings_id')}, supports {settings.get('enable_support')}, "
           f"bed {settings.get('curr_bed_type')}")
@@ -155,12 +199,14 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("project", type=pathlib.Path)
     ap.add_argument("--check", action="store_true", help="slice every plate of an existing project instead")
+    ap.add_argument("--info", type=pathlib.Path, default=CASE / "build/case_info.json",
+                    help="the model's numbers (make build/case_info.json), for the case's brim ears")
     args = ap.parse_args()
     app = find_app()
     if app is None:
         print("project_all: Bambu Studio not found (brew install --cask bambu-studio); skipped")
         return 3
-    return check(app, args.project) if args.check else write(app, args.project)
+    return check(app, args.project, args.info) if args.check else write(app, args.project, args.info)
 
 
 if __name__ == "__main__":

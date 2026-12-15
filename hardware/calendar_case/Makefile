@@ -1,7 +1,7 @@
 # Calendar case: build and check (case plan §3). Run from hardware/calendar_case/.
 #   make stl        the case, wall dock and TPU feet (E1) and the coupons (E0), as printed (stl/)
 #   make 3mf        Bambu Studio projects for Josh's A1 (0.20 mm Standard, no supports): calendar_case_all
-#                   (three plates: case, dock, feet), calendar_case, wall_dock (Bambu PLA Basic),
+#                   (three plates: case with brim ears, dock, feet), calendar_case, wall_dock (Bambu PLA Basic),
 #                   tpu_feet (Bambu TPU 95A HF), coupons
 #   make previews   PNGs (previews/)
 #   make check      every check; ends with CASE OK or a list of failures
@@ -33,7 +33,8 @@ CASE_PARTS   := case body fixed leg leg_open leg_play levers levers_pressed
 E1_CHECK     := $(foreach p,$(CASE_PARTS),build/case_$(p).stl) build/case_nolabels.stl \
                 build/dock_docked.stl build/dock_nolabels.stl build/feet_in_place.stl build/usb_cable.stl \
                 build/keepout/battery_keepout.stl build/keepout/lead_keepout.stl build/bad_rib.stl build/open_band.stl \
-                build/case_info.json build/stand_estimate.json build/hinge_case_fixed.stl build/hinge_case_leg.stl
+                build/case_info.json build/stand_estimate.json build/hinge_case_fixed.stl build/hinge_case_leg.stl \
+                build/case_e1_mouth.stl
 
 COUPON_STLS  := stl/coupons.stl \
                 $(foreach c,$(HINGE_CLEARS),stl/coupon_hinge_$(c).stl) \
@@ -42,12 +43,13 @@ COUPON_STLS  := stl/coupons.stl \
 CHECK_STLS   := build/coupons_nolabels.stl build/trivial.stl build/fit_overlap.stl build/oversized.stl build/thin.stl \
                 $(foreach c,$(HINGE_CLEARS) fused,build/hinge_back_$(c).stl build/hinge_leg_$(c).stl) \
                 $(foreach g,$(DT_GAPS) nogap,build/dt_case_$(g).stl) build/dt_dock.stl
-PREVIEWS     := previews/coupons.png previews/hinge_open.png previews/hinge_section.png \
-                previews/dovetail_section.png previews/reference_overlay.png \
-                $(foreach v,$(E1_VIEWS),previews/$(v).png)
+# (E1_VIEWS before PREVIEWS: := expands it here)
 FLAT_VIEWS   := docked_section lever_section   # 2-D cuts: preview mode keeps their colours
 E1_VIEWS     := case_back case_cover case_front case_inside leg_open stand docked_side docked_section docked \
                 dock_face dock_wall lever_section
+PREVIEWS     := previews/coupons.png previews/hinge_open.png previews/hinge_section.png \
+                previews/dovetail_section.png previews/reference_overlay.png \
+                $(foreach v,$(E1_VIEWS),previews/$(v).png)
 
 .PHONY: all stl 3mf previews check reference clean openscad-version
 all: stl 3mf previews check
@@ -73,12 +75,14 @@ stl/wall_dock.stl: $(DOCK_SRC) tools/clean_mesh.py
 stl/tpu_feet.stl: $(FEET_SRC) tools/clean_mesh.py
 	$(call render,$@,-D 'feet_part="print"' tpu_feet.scad)
 # everything in one project: plate 1 the case, 2 the dock (PLA), 3 the feet (TPU)
-3mf/calendar_case_all.3mf: $(E1_STLS) tools/project_all.py tools/slice_bambu.py
+# The case gets brim ears at its corners and groove mouths (tools/brim_ears.py, E2a); the dock and feet don't.
+3mf/calendar_case_all.3mf: $(E1_STLS) build/case_info.json tools/project_all.py tools/slice_bambu.py tools/brim_ears.py
 	@mkdir -p $(@D)
-	$(PY) tools/project_all.py $@
-3mf/calendar_case.3mf: stl/calendar_case.stl tools/slice_bambu.py
+	$(PY) tools/project_all.py --info build/case_info.json $@
+3mf/calendar_case.3mf: stl/calendar_case.stl build/case_info.json tools/slice_bambu.py tools/brim_ears.py
 	@mkdir -p $(@D)
 	$(PY) tools/slice_bambu.py --printer $(PRINTER) --project $@ $<
+	$(PY) tools/brim_ears.py --info build/case_info.json $@
 3mf/wall_dock.3mf: stl/wall_dock.stl tools/slice_bambu.py
 	@mkdir -p $(@D)
 	$(PY) tools/slice_bambu.py --printer $(PRINTER) --project $@ $<
@@ -89,6 +93,9 @@ stl/tpu_feet.stl: $(FEET_SRC) tools/clean_mesh.py
 # check inputs, in the badge frame
 build/case_%.stl: $(CASE_SRC) tools/clean_mesh.py
 	$(call render,$@,-D 'case_part="$*"' calendar_case.scad)
+# bad fixture for the mouth check: E1's groove mouth (a 0.6 mm lead-in over 0.6 mm, no funnel)
+build/case_e1_mouth.stl: $(CASE_SRC) tools/clean_mesh.py
+	$(call render,$@,-D 'case_part="body"' -D mouth_lead=0.6 -D mouth_lead_len=0 -D mouth_ch=0 calendar_case.scad)
 build/case_nolabels.stl: $(CASE_SRC) tools/clean_mesh.py
 	$(call render,$@,-D 'case_part="print"' -D labels=false calendar_case.scad)
 build/dock_docked.stl: $(DOCK_SRC) tools/clean_mesh.py
