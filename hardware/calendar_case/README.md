@@ -5,7 +5,7 @@ A printable case for the e-paper calendar (this fork's Billboard Badge). It snap
 * **On a desk:** a U-shaped leg folds flat into the back and swings out to a stop that leans the calendar back 20°. Two small TPU feet stop it sliding.
 * **On a wall:** a dock goes on the wall with four Command picture-hanging strips. The case slides down onto it on two dovetails and lifts straight off. It charges on the wall through a cable channel in the dock, and two pads on the case's top edge press **User A** and **update now**.
 
-> **Not yet tested on a real print.** Everything here passes the model's checks (fit against the badge's parts, the hinge, the dock's joint, the stand's balance, the buttons, printability), but the first print and fit test is phase E2. Expect small changes after it.
+> **Being fit-tested (phase E2).** Everything here passes the model's checks (fit against the badge's parts, the hinge, the dock's joint, the stand's balance, the buttons, printability). The first printed case curled at the grooves' mouths, so the tongues bound as they went in; the case now has an entry funnel and a stiffer mouth, and prints with brim ears (E2a, below). The dock and the feet didn't change.
 
 ![The back of the case, leg folded](previews/case_back.png)
 
@@ -40,20 +40,32 @@ Made for a **Bambu Lab A1** (0.4 mm nozzle). Open `3mf/calendar_case_all.3mf` in
 
 | Plate | Part | Filament | Time | Filament used |
 |---|---|---|---|---|
-| 1 | Case (with its leg, printed folded in place) | Bambu PLA Basic | 2 h 47 min | 98 g |
+| 1 | Case (with its leg, printed folded in place), with 8 brim ears | Bambu PLA Basic | 2 h 50 min | 99 g |
 | 2 | Wall dock | Bambu PLA Basic | 1 h 41 min | 63 g |
 | 3 | TPU feet (two) | Bambu TPU 95A HF | 2 min | 0.2 g |
 
 * **TPU from the external spool.** Bambu says not to run TPU 95A HF through the AMS lite. When you send plate 3, map its filament to the **external spool** in the print dialog. (A project file can't fix which spool feeds which filament.)
 * **Bed:** the case is 231.3 × 193.2 × 16.7 mm, so it needs the A1's full 256 mm bed (or any bed of at least 235 × 200 mm). Other Bambu printers: open the per-part projects, or the STLs, and pick your printer.
 * **Orientation:** as in the files. The case prints back face down, the dock wall side down. No supports: every overhang is 45° or less, and the slicer reports none.
-* Times and grams are Bambu Studio's estimates (2026-12-14).
+* **Brim ears on the case (plate 1).** Eight small one-layer discs hold the case's four corners and its bottom edge either side of each groove's mouth down on the bed, so the bottom edge can't curl up where the dock's tongues slide in. They're stored in the project (Bambu Studio's brim type "brim ears"; open plate 1's case and use the **Brim Ears** tool to see or move them). A plain outer brim would run up inside both grooves, so don't switch to one. With the ears the case and its brim span 246 × 208 mm of the A1's 256 × 256 bed.
+* Times and grams are Bambu Studio's estimates (2026-12-14; the case 2026-12-16, with its ears).
 
 ## After printing
 
-1. **Free the hinge.** The leg prints in place in its slot. Lift its foot end gently out of the back and work the leg back and forth until both hinges turn freely. Open it to its stop: it should stop firmly, with the leg at about 35° to the back.
-2. **Press in the feet.** Each TPU foot goes into one of the two pockets in the leg's angled end face, flat face out. Push it in until it's flush. They're a press fit; a drop of glue is fine if they come out.
-3. **Snap in the badge.** Lay the case on the table, inside up. Lower the badge in face up, with the PCB's lanyard holes over the two bosses at the top. Press along the left, right and bottom edges until the lips click over the bezel's front. To take it out, flex a side wall outward at a lip and lift that edge.
+1. **Peel off the brim ears.** Let the plate cool, take the case off, then peel each ear away from the case with a fingernail, or flex it off; a hobby knife cleans up any nub. Check that the grooves' mouths are clean: they should be, since no ear touches a groove.
+2. **Free the hinge.** The leg prints in place in its slot. Lift its foot end gently out of the back and work the leg back and forth until both hinges turn freely. Open it to its stop: it should stop firmly, with the leg at about 35° to the back.
+3. **Press in the feet.** Each TPU foot goes into one of the two pockets in the leg's angled end face, flat face out. Push it in until it's flush. They're a press fit; a drop of glue is fine if they come out.
+4. **Snap in the badge.** Lay the case on the table, inside up. Lower the badge in face up, with the PCB's lanyard holes over the two bosses at the top. Press along the left, right and bottom edges until the lips click over the bezel's front. To take it out, flex a side wall outward at a lip and lift that edge.
+
+### If the groove mouth is tight on an older print
+
+A case printed before E2a (2026-12-16) can be curled at the grooves' mouths, so the dock's tongues pinch as they go in. You can fix it without reprinting:
+
+* Run a **needle file** or a strip of **sandpaper** (about 240 grit, folded over a thin ruler) along the first 10 mm or so of each groove, inside the mouth, a few strokes at a time, until a tongue starts in without catching. Work the sides of the groove, not the back face.
+* If a lip at the mouth has curled up into the groove, shave it back flush with a **hobby knife**, cutting away from you.
+* Don't open the rest of the groove: the gap there is what stops the case rattling.
+
+Reprinting plate 1 fixes it properly: the new case has a 12 mm entry funnel and a chamfer round each mouth.
 
 ## Putting the dock on the wall
 
@@ -85,7 +97,7 @@ Charge it on the wall: **lift the case off, plug the USB-C cable in, and slide i
 ## What's in the design
 
 * **Shell:** 1.6 mm walls round the bezel and the PCB, the old cover's 8.5 mm cavity behind the display, a **1.2 mm back** with 11 mm hex holes, solid over the PCB band and round everything that needs it. Snap lips in 7 segments, seat ribs on the bezel's border, lanyard bosses with the lanyard holes open, 10 posts pressing on the PCB.
-* **Dovetail grooves** at x = ±95, 132 mm long from the open bottom edge to a closed stop, in 3.4 mm strips inside the case. They miss the battery (which is stuck to the display's back) and its lead.
+* **Dovetail grooves** at x = ±95, 132 mm long from the open bottom edge to a closed stop, in 3.4 mm strips inside the case. They miss the battery (which is stuck to the display's back) and its lead. **Each mouth** (E2a) is an entry funnel, 0.8 mm wider each side at the mouth and narrowing to the normal 0.20 mm gap over 12 mm, with a 1 mm 45° chamfer round its edge, in a block 20 × 16 × 6 mm that ties the strip's end into the bottom wall.
 * **Battery:** no bay. Nothing comes within 2 mm of it round or 1 mm above it.
 * **Stand:** arms 12 × 2.2 mm either side of the USB-C window and a 5.6 mm foot bar, folding into slots whose 45° rails stop it swinging into the case. Two print-in-place hinges (0.30 mm gaps, Josh's pick from the test coupons) with a hard stop at 35°.
 * **Top-edge levers:** each one piece, turning about a thin flexure at the top of a small ear on the top edge, with an arm along the back to a nub 0.3 mm under the switch.
@@ -102,6 +114,10 @@ All at the top of `calendar_case.scad` and `wall_dock.scad` (mm, degrees). The o
 | `hinge_clear` (`hinge.scad`) | 0.30 | Every gap round the hinge and the leg (from the coupons) |
 | `hinge_stop` | 35 | Leg-to-back angle at the stop: more = more lean (about 0.45° of lean per degree) |
 | `dt_clear`, `dt_snug_clear` (`dovetail.scad`) | 0.20, 0.05 | The dovetail's gap, and its gap over the last 5 mm before the stop |
+| `mouth_lead`, `mouth_lead_len` | 0.8, 12 | The grooves' entry funnel: extra gap each side at the mouth, and the length it narrows over |
+| `mouth_ch` | 1.0 | 45° chamfer round each groove's mouth |
+| `mouth_w`, `mouth_len`, `mouth_t` | 20, 16, 6.0 | The block round each mouth (the strip is 14 wide, 3.4 thick) |
+| `CORNER_R`, `MOUTH_R` (`tools/brim_ears.py`) | 8, 8 | The brim ears' radii, at the corners and beside the mouths |
 | `nub_gap` | 0.30 | Lever nub to switch plunger at rest |
 | `neck_t` | 0.84 | The levers' flexure: thinner = lighter press |
 | `tpu_press` (`tpu_feet.scad`) | 0.10 | The feet's press fit |
@@ -144,6 +160,7 @@ make reference  # rebuild reference/*.stl from the STEP files (about a minute)
 2. **The old back cover** (`hardware/back_cover/`, fit-tested at Supercon) against the reference parts: zero overlap with every one of them. This is what shows the reference parts are in the right place.
 3. **The coupons**: clean meshes; bed fit and walls; each hinge's printed gap, free swing and stop angle; each dovetail's gap, snug zone and slide; and a Bambu Studio slice (no support warnings, under 45 min).
 4. **The case, dock and feet** (E1): clean meshes (the case is two bodies: case and leg); bed fit, walls ≥ 0.8 mm (without the engraving), volume; zero overlap with every reference part and with the battery and lead keep-outs; the whole back covered, PCB band included; the stand's hinge in place (0.30 gap, swings free, stops at 35°); the stand's lean and tipping margins for three weight cases; each lever presses its switch at the end of its travel and clears it at rest; RESET and BOOT over their switches; docked: tongue gap, snug zone, contact only on the dovetails, the folded leg (with its worst-case play), the feet and a plugged-in cable clear of the dock while the case lifts 0..140 mm; Bambu Studio slices with no support warnings. New bad fixtures: a window over the PCB band, a rib over the battery, holes 0.5 mm off, a lever pressed at rest, a dock touching outside the dovetails.
+5. **The groove mouths and the brim** (E2a): docked, the gap 3 mm inside the mouth is the funnel's (0.85 mm); E1's mouth is the bad fixture. The all-in-one project's plate 1 has its brim ears, on the bed, and no brim inside either groove.
 
 Each tool also runs on its own (`--help` on any of them):
 
@@ -155,7 +172,8 @@ Each tool also runs on its own (`--help` on any of them):
 | `tools/check_dock.py --case --dock …` | The docked case and dock touch only (no overlap); the tongue's gap at chosen heights; the snug zone still clear but as tight as designed; parts that move with the case (USB plug, folded leg) miss the dock; lifting the case off never binds. |
 | `tools/check_stand.py stand.json` | The lean at the hinge stop (20° ± 1°) and the centre of mass inside the footprint with a margin. The JSON format is in the script's help. |
 | `tools/check_hinge.py --back --leg …` | A hinge's printed gap, that it swings free to its stop, and the stop angle. |
-| `tools/project_all.py OUT.3mf` | Writes `3mf/calendar_case_all.3mf`: one Bambu Studio project, a named plate per part, PLA for the case and dock, TPU for the feet. `--check` slices every plate: time, grams, which filament, support warnings. |
+| `tools/project_all.py OUT.3mf` | Writes `3mf/calendar_case_all.3mf`: one Bambu Studio project, a named plate per part, PLA for the case and dock, TPU for the feet, brim ears on the case. `--check` slices every plate: time, grams, which filament, support warnings, and plate 1's brim (on the bed, none in the grooves). |
+| `tools/brim_ears.py --info build/case_info.json PROJECT.3mf` | E2a: adds the case's brim ears to a Bambu Studio project (writes `Metadata/brim_ear_points.txt`, the file Bambu Studio's Brim Ears tool saves, and sets the case's brim type to brim ears). |
 | `tools/slice_bambu.py PART.stl` | Slices with Bambu Studio's CLI (A1 by default, or P1S or X1C; 0.20 mm Standard; Bambu PLA Basic; supports off): print time, grams, and any "floating" or "cantilever" warning. `--project OUT.3mf` writes an arranged project instead. |
 | `tools/step_to_stl.py` | Writes `reference/` from the STEP files. `--battery X,Y,Z --battery-at X,Y --battery-rot DEG` moves the battery block. |
 | `tools/check_levers.py` | E1: each top-edge lever at rest (clear, nub 0.30 under its plunger) and at the end of its travel (into its switch by the switch's travel, nothing else); reports the pad's travel and ratio. |
@@ -218,7 +236,7 @@ All ten pieces print flat on one plate in PLA, with no supports. Bambu Studio's 
 | Tongue height | 2.2 | widest part 9.6 |
 | Gap | **0.20** (coupons 0.15 / 0.20 / 0.25) | Josh's pick |
 | Snug zone | 0.05 over the last 5 mm, after a 3 mm taper | |
-| Lead-in, flare | 0.6, 0.6 | no knife edges: walls ≥ 0.8 mm everywhere |
+| Lead-in, flare | 0.6, 0.6 | no knife edges: walls ≥ 0.8 mm everywhere. The coupons keep this short lead-in; the case's grooves have the E2a funnel (`dt_lead_len` > 0, see Parameters) |
 | Groove strip | 3.4 thick at 0.2 gap (`dt_strip_t()`) | the plan said about 3.2; the longer neck keeps the groove's lip from being a thin ridge |
 
 ### Where the battery is

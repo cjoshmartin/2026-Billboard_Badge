@@ -6,7 +6,9 @@
 The case STL is in the badge frame. It is cut 0.6 mm inside its back face; whatever that cut
 leaves open over the badge is an opening. Checks:
   outline_covers   the case's outline covers the bezel and the PCB (nothing sticks out past it): the
-                   outline of the cuts 0.6 and 3.0 mm in (the grooves open through the back face)
+                   outline of the cuts 0.6 and 3.0 mm in (the grooves open through the back face), and
+                   0.5 mm above the funnels' roof at the groove mouths (E2a: the funnel opens the bottom
+                   edge up to mouth_roof)
   band_closed      over the PCB band, every opening wider than --max-gap mm (slits for the levers are
                    0.6 mm) is one of the intended ones: the lanyard holes, RESET, BOOT, the LED light
                    holes and the top of the USB-C window
@@ -55,7 +57,8 @@ def main() -> int:
         back = back.symmetric_difference(p.buffer(0))
     # the outline: every piece filled in, slits (the levers' 0.6 mm) closed; also cut 3.0 mm in, where
     # the groove strips roof the dovetail grooves (they open through the back face by design)
-    pieces = list(getattr(back, "geoms", [back])) + [p.buffer(0) for p in section(case, k["Z_OUT"] + 3.0)]
+    cuts = [3.0] + ([k["mouth_roof"] + 0.5] if "mouth_roof" in k else [])
+    pieces = list(getattr(back, "geoms", [back])) + [p.buffer(0) for z in cuts for p in section(case, k["Z_OUT"] + z)]
     outline = shapely.unary_union([shapely.Polygon(g.exterior) for g in pieces if g.area > 0]).buffer(1).buffer(-1)
 
     badge = shapely.unary_union([BEZEL, PCB])

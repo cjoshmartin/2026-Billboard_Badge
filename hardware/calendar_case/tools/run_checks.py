@@ -99,6 +99,12 @@ def e1(py, slicer):
         dock += ["--gap-at", f"{y:g}"]
     for y in snugs:
         dock += ["--snug-at", f"{y:g}"]
+    # E2a: the groove mouth's entry funnel. Docked, the tongue starts dock_gap_bot (2 mm) above the mouth; 3 mm
+    # above it the gap is clear + lead * (1 - (3 - ch) / (lead_len - ch)) all round (0.85 with E2a's numbers).
+    ym = 3.0
+    funnel = k["dt_clear"] + k["mouth_lead"] * (1 - (ym - k["mouth_ch"]) / (k["mouth_lead_len"] - k["mouth_ch"]))
+    mouth = [py, f"{T}/check_dock.py", "--dock", f"{B}/dock_docked.stl", "--face-z", str(k["Z_OUT"]),
+             "--tongue-dir", "1", "--gap", f"{funnel:.3f}", "--gap-at", f"{k['Y_BOT'] + ym:g}"]
     levers = [py, f"{T}/check_levers.py", "--info", f"{B}/case_info.json", "--fixed", f"{B}/case_fixed.stl"]
     c = [
         # the new checks' own bad fixtures
@@ -109,6 +115,7 @@ def e1(py, slicer):
         ("bad fixture: lever pressed at rest", levers + ["--rest", f"{B}/case_levers_pressed.stl",
                                                         "--pressed", f"{B}/case_levers_pressed.stl"], False),
         ("bad fixture: dock touching outside the dovetails", dock + ["--relief", "1.5"], False),
+        ("bad fixture: E1's groove mouth (no entry funnel)", mouth + ["--case", f"{B}/case_e1_mouth.stl"], False),
         # the parts: clean meshes, bed, walls, volume and grams
         ("case: mesh (2 bodies: case + leg)", [py, f"{T}/check_mesh.py", "--bodies", "2", "stl/calendar_case.stl"], True),
         ("wall dock: mesh", [py, f"{T}/check_mesh.py", "stl/wall_dock.stl"], True),
@@ -138,6 +145,7 @@ def e1(py, slicer):
         ("docked: dovetails, contact, leg, feet, USB cable, lift 0..140 mm",
          dock + ["--with-case", f"{B}/case_leg_play.stl", "--with-case", f"{B}/feet_in_place.stl",
                  "--with-case", f"{B}/usb_cable.stl", "--sweep", "140", "--sweep-step", "2"], True),
+        (f"groove mouths: entry funnel, gap {funnel:.2f} 3 mm in (E2a)", mouth + ["--case", f"{B}/case_body.stl"], True),
         ("USB cable vs the case and the badge (docked, plugged in)",
          [py, f"{T}/check_fit.py", "--skip", "usb_plug", "--ref-dir", f"{B}/cable_refs", f"{B}/usb_cable.stl"], True),
     ]
@@ -146,8 +154,8 @@ def e1(py, slicer):
               ("wall dock: slice on the A1, no supports", [py, f"{T}/slice_bambu.py", "--printer", "A1", "stl/wall_dock.stl"], True),
               ("TPU feet: slice on the A1 (TPU 95A HF), no supports",
                [py, f"{T}/slice_bambu.py", "--printer", "A1", "--filament", "Bambu TPU 95A HF @BBL A1", "stl/tpu_feet.stl"], True),
-              ("all-in-one project: every plate slices with its filament, no supports",
-               [py, f"{T}/project_all.py", "--check", "3mf/calendar_case_all.3mf"], True)]
+              ("all-in-one project: every plate slices with its filament, no supports; the case's brim ears off the grooves",
+               [py, f"{T}/project_all.py", "--check", "--info", f"{B}/case_info.json", "3mf/calendar_case_all.3mf"], True)]
     return c
 
 

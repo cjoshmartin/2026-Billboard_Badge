@@ -22,6 +22,9 @@
 // (dt_flare) at its mouth in the back face, so no edge of either part is a knife edge. Along Y:
 //   a lead-in (dt_lead) that opens the groove's mouth, the gap dt_clear for most of the length,
 //   a taper (dt_taper_len) and then the snug zone (dt_snug_len) at dt_snug_clear just before the stop.
+//   With dt_lead_len > 0 (the case, E2a) the lead-in is an entry funnel instead: dt_lead extra per side
+//   at the mouth, tapering to dt_clear over dt_lead_len, plus a 45-degree chamfer (dt_mouth_ch) round
+//   the mouth's edge. dt_lead_len = 0 keeps E0's short lead-in (the coupons).
 // The tongue's top end (the end that meets the stop) has a dt_tongue_lead chamfer.
 
 // ---- Parameters (mm). Override with -D, or set them before include. ----
@@ -36,6 +39,8 @@ dt_snug_clear = 0.05;   // gap in the snug zone at the stop
 dt_snug_len   = 5.0;    // snug zone length, ending at the stop
 dt_taper_len  = 3.0;    // taper from dt_clear to dt_snug_clear, before the snug zone
 dt_lead       = 0.6;    // extra opening at the groove's mouth (y = 0), tapering to 0 over dt_lead
+dt_lead_len   = 0;      // > 0: the lead-in tapers over this length instead (an entry funnel, E2a)
+dt_mouth_ch   = 0;      // with dt_lead_len > 0: a 45-degree chamfer this big round the mouth's edge
 dt_flare      = 0.6;    // 45-degree flare where the groove meets the back face
 dt_floor      = 1.0;    // solid material left above the groove's ceiling
 dt_tongue_lead = 0.6;   // chamfer on the tongue's top end
@@ -85,13 +90,23 @@ module _dt_taper(i, y0, c0, y1, c1, groove) {
 
 // ---- The groove: a cavity to subtract from the case. Mouth at y = 0, stop at y = len.
 // clear / snug_clear default to the parameters above; pass them to make coupons at other gaps.
+// lead_len > 0: an entry funnel (lead extra per side at the mouth, tapering to clear over lead_len)
+// with a 45-degree mouth_ch chamfer round the mouth's edge; lead_len = 0: E0's short lead-in.
 module dt_groove(len, clear = dt_clear, snug_clear = dt_snug_clear,
-                 snug_len = dt_snug_len, taper_len = dt_taper_len, lead = dt_lead) {
+                 snug_len = dt_snug_len, taper_len = dt_taper_len, lead = dt_lead,
+                 lead_len = dt_lead_len, mouth_ch = dt_mouth_ch) {
     y_taper = len - snug_len - taper_len;
-    assert(y_taper > lead, "dt_groove: too short for its lead-in, taper and snug zone");
+    y_main = lead_len > 0 ? lead_len : lead;                                       // where the plain gap starts
+    assert(y_taper > y_main, "dt_groove: too short for its lead-in, taper and snug zone");
+    assert(lead_len == 0 || lead_len > mouth_ch, "dt_groove: the funnel must be longer than the mouth chamfer");
     for (i = [0 : 2]) {
-        _dt_taper(i, -1, clear + lead, lead, clear, true);                         // lead-in (starts outside the part)
-        _dt_along(lead - _e, y_taper + _e) _dt_piece(i, clear, true);              // main length
+        if (lead_len > 0) {
+            _dt_along(-1, _e) _dt_piece(i, clear + lead + mouth_ch, true);              // outside the part
+            if (mouth_ch > 0) _dt_taper(i, 0, clear + lead + mouth_ch, mouth_ch, clear + lead, true);  // 45-degree chamfer
+            _dt_taper(i, mouth_ch, clear + lead, lead_len, clear, true);                // the funnel
+        } else
+            _dt_taper(i, -1, clear + lead, lead, clear, true);                     // lead-in (starts outside the part)
+        _dt_along(y_main - _e, y_taper + _e) _dt_piece(i, clear, true);            // main length
         _dt_taper(i, y_taper, clear, len - snug_len, snug_clear, true);            // taper
         _dt_along(len - snug_len - _e, len) _dt_piece(i, snug_clear, true);        // snug zone, up to the stop
     }
