@@ -45,6 +45,7 @@ Two parts, modelled in **OpenSCAD**, plus small TPU feet:
 | E-D24 | Update now | **SW6 (GPIO15)** means "update now" (calendar plan D-33), with **its own top-edge pad** at the other end, so it works docked |
 | E-D25 | Dock levelling | **Yes**: an engraved level line and a centre notch |
 | E-D26 | Cover the PCB band | **Yes, the whole back**, PCB strip included (Josh, 2026-12-14, looking at E0's battery overlay: "Oh the black part should be covered as well ... look at the example case that is already in the project"). The case's outline runs past the PCB's top edge like the old cover's (`hardware/back_cover/`), with the lanyard holes open in their bosses, posts pressing on the PCB and the rim round the band. The band is solid PLA (no metal-like features over the ESP32's antenna); the levers, RESET, BOOT and the USB-C window work through it. `check_cover.py` checks it. |
+| E-D27 | Groove mouths (E2a, after the first print) | **An entry funnel, a stiffer mouth and brim ears, on the case only** (Josh, 2026-12-16, after printing plate 1 in PLA on his A1: "it curls where you first start to slide it in, so it's hard to take it on and off"). Most likely the case's bottom edge lifted near its corners while printing: the grooves' mouths are 20 mm from them, each groove splits the first layers there into two narrow lips, and E1's lead-in only opened the mouth by about 0.2 mm, so any curl pinched the tongue. The case now has (1) a funnel: the groove is 0.8 mm wider each side at the mouth, narrowing to the 0.20 mm gap over 12 mm, with a 1 mm 45° chamfer round the mouth's edge; (2) a 20 × 16 × 6 mm block round each mouth (the strip is 14 × 3.4), tied into the bottom wall, inside the case where nothing else is; (3) **brim ears** on plate 1: eight one-layer discs (r 8) at the four corners and either side of each mouth, never in a groove (an outer brim would fill both grooves). The tongue, the dock and the feet are unchanged: reprint plate 1 only. An older print can be eased with a file on the first 10 mm of each groove (README). `make check` checks the funnel's gap and the brim. |
 
 ## 1. Reference: what the existing back cover tells us
 
@@ -76,7 +77,7 @@ From `hardware/back_cover/billboard_back_cover.py`, its README and `keepouts.jso
 |---|---|
 | Rim | The old cover's idea: 1.6 mm side walls round the bezel and the PCB, snap lips in 7 segments over the bezel's front face (1.0 reach, now with an 0.8 mm flat at the tip), seat ribs on the bezel's border. Outside 231.3 × 193.2 × 16.65 mm. |
 | Back plate | **1.2 mm** (E-D3) with 11 mm hex holes, 2 mm webs. Solid round the grooves, the leg and its hinges, the USB-C window and the walls, and **solid over the whole PCB band** (E-D26): the outline runs past the PCB's top edge as on the old cover, the lanyard holes open in their bosses, 10 posts press on the PCB. Only the lanyard, RESET, BOOT and two LED holes and the levers' 0.6 mm slits open the band (1.6 % of it). |
-| Dovetail grooves | **Two, at x = ±95** (not ±78: there the −X groove's strip would sit on the battery's protection board). 132 mm from the open bottom edge to the stop at y 46.6, in 14 × 3.4 mm strips standing **inward**: the back stays flat outside, and at ±95 both strips are 4.3 mm clear of the battery's lead lane. |
+| Dovetail grooves | **Two, at x = ±95** (not ±78: there the −X groove's strip would sit on the battery's protection board). 132 mm from the open bottom edge to the stop at y 46.6, in 14 × 3.4 mm strips standing **inward**: the back stays flat outside, and at ±95 both strips are 4.3 mm clear of the battery's lead lane. **Mouths** (E-D27): a 12 mm entry funnel (0.8 mm extra each side at the mouth) with a 1 mm chamfer, in a 20 × 16 × 6 mm block tied into the bottom wall. |
 | Cavity | 8.5 mm behind the bezel, as the old cover: J1 reaches 7.2 mm. |
 | Battery | **No bay** (it's stuck to the display, E0). A keep-out: nothing within 2 mm of it round or 1 mm above. The stand's −X arm crosses it 1.26 mm above its top. |
 | Stand | A **U-shaped leg**: arms at x ±40 either side of the USB-C window, 12 × 2.2 mm, a 5.6 mm foot bar along the bottom edge. It folds into slots in the back, flush with it; 45° rails overhang the leg's chamfered edges so it can't swing into the case. **Two print-in-place hinges** (E0's: 18 mm, 0.30 mm gaps) at y 34. The stop is at **35°** between leg and back, which gives the **20° lean** (E-D5; check_stand: 20.25°): 40° assumed the leg as long as the hinge is high, and the folded leg has to stop inside the bottom wall. The foot's end face is cut at 15° to sit flat on the desk, with a pocket for each **TPU foot** (E-D13). |
@@ -102,7 +103,7 @@ From `hardware/back_cover/billboard_back_cover.py`, its README and `keepouts.jso
 Sleeper Agent's dock (§3.13 of its case plan) works and Josh chose it. Reuse its profile and rules, scaled for a part about 10× heavier:
 
 * Grooves in the case, **open at the bottom, closed at the top** (the stop). Tongues on the dock. Gravity pushes the case down into the stop.
-* A **0.2 mm gap** all round, closing to **0.05 mm over the last 5 mm** before the stop, so it slides on loose and grips at the end. A lead-in chamfer at each groove's mouth.
+* A **0.2 mm gap** all round, closing to **0.05 mm over the last 5 mm** before the stop, so it slides on loose and grips at the end. A lead-in at each groove's mouth: on the case (E-D27) an entry funnel 0.8 mm wider each side, narrowing over 12 mm, with a 1 mm chamfer round the mouth.
 * **No knife edges:** a 45° flare at the groove mouth and chamfers on the tongue's top edges keep every feature above the 0.8 mm minimum.
 * **Scaled up** *(E1 sizes and checks)*: wider tongues and a longer engagement than Sleeper Agent's 2.0 mm tongues, since this case is far heavier. E0's coupon tests the profile on Josh's printer first.
 * Checks like Sleeper Agent's: `dock_vs_case` (contact only), `dock_tongue_gap`, `dock_tongue_snug` (still clear at the stop) and `dock_tongue_snug_max`.
@@ -112,7 +113,7 @@ Sleeper Agent's dock (§3.13 of its case plan) works and Josh chose it. Reuse it
 | Topic | Proposal |
 |---|---|
 | Material budget | **As light as stays stiff** (E-D15). E1: the case is 85.4 cm³ (72 % of the old cover's 119), 98 g in Bambu Studio; the dock 63 g; the feet 0.2 g (TPU). |
-| Print | The case and the dock print separately, each flat, **no supports**, each within 240 × 240 mm (E-D7). **PLA** (E-D12); the feet in **TPU**. |
+| Print | The case and the dock print separately, each flat, **no supports**, each within 240 × 240 mm (E-D7). **PLA** (E-D12); the feet in **TPU**. The case prints with **brim ears** at its corners and groove mouths (E-D27): 2 h 50 min, 99 g. |
 | Strip size | Picked in E0 from the **weighed** total (badge + battery + case), against 3M's rating on the pack, with at least **2× margin**. Josh then buys that size. |
 
 ## 3. Repository layout

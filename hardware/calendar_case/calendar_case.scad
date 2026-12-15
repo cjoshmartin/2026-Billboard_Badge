@@ -67,6 +67,16 @@ dt_end   = 3.0;    // solid beyond the stop
 dt_wall  = 2.0;    // strip material beside the groove
 dt_strip_w = dt_groove_w() + 2 * dt_wall;
 Y_STOP   = Y_BOT + dt_len;
+// The groove's mouth (E2a, after the first print curled there and pinched the tongue): an entry
+// funnel and a thicker, wider block round the mouth tied into the bottom wall. Inside the case only;
+// the back face, the tongue and the dock are unchanged.
+mouth_lead     = 0.8;   // extra gap per side at the mouth (E1: dt_lead 0.6 over 0.6 mm) ...
+mouth_lead_len = 12;    //   ... tapering to dt_clear over this length
+mouth_ch       = 1.0;   // 45-degree chamfer round the mouth's edge in the bottom face
+mouth_len      = 16;    // the block round the mouth, from the bottom edge
+mouth_t        = 6.0;   //   thickness from the back face (the strip is dt_strip_t(), 3.4)
+mouth_w        = 20;    //   width (the strip is dt_strip_w, 14)
+mouth_ramp     = 4;     //   45-degree-or-less ramp down to the strip
 
 // ---------------------------------------------------------------- stand: U-shaped leg (hinge.scad)
 leg_x      = 40;    // arm centres, +/-: straddle the USB window; the -X arm passes over the battery
@@ -124,6 +134,8 @@ label_font = "Liberation Sans:style=Bold";
 
 assert(hinge_clear == 0.30, "hinge_clear must be E0's pick, 0.30");
 assert(dt_clear == 0.20, "dt_clear must be E0's pick, 0.20");
+assert(dt_depth(dt_clear + mouth_lead + mouth_ch) + 1.0 <= mouth_t, "mouth block: under 1 mm over the funnel's mouth");
+assert(dt_groove_w(dt_clear + mouth_lead + mouth_ch) + 2 * 1.0 <= mouth_w, "mouth block: walls under 1 mm beside the mouth");
 
 _e = 0.01;
 function lever_angle(sw) = atan((nub_gap + sw_travel) / (Y_PIV - sw[1]));  // end of travel, degrees
@@ -194,9 +206,21 @@ module bosses_and_posts() {
 module groove_strips() {
     for (s = [-1, 1]) translate([s * dt_x - dt_strip_w / 2, Y_BOT, Z_OUT])
         cube([dt_strip_w, dt_len + dt_end, dt_strip_t()]);
+    mouth_blocks();
+}
+// Round each groove's mouth: a block mouth_w x mouth_len x mouth_t, merged into the bottom wall,
+// ramping down to the strip. It stiffens the strip's free end against curling and leaves walls
+// round the funnel (which reaches up to dt_depth(...) + mouth_lead + mouth_ch at the mouth).
+module mouth_blocks() {
+    for (s = [-1, 1]) hull() {
+        box(s * dt_x - mouth_w / 2, s * dt_x + mouth_w / 2, Y_BOT, Y_BOT + mouth_len, Z_OUT, Z_OUT + mouth_t);
+        box(s * dt_x - dt_strip_w / 2, s * dt_x + dt_strip_w / 2, Y_BOT, Y_BOT + mouth_len + mouth_ramp,
+            Z_OUT, Z_OUT + dt_strip_t());
+    }
 }
 module grooves() {
-    for (s = [-1, 1]) translate([s * dt_x, Y_BOT, Z_OUT]) dt_groove(dt_len);
+    for (s = [-1, 1]) translate([s * dt_x, Y_BOT, Z_OUT])
+        dt_groove(dt_len, lead = mouth_lead, lead_len = mouth_lead_len, mouth_ch = mouth_ch);
 }
 
 // ================================================================= the leg
@@ -359,6 +383,7 @@ module openings() {
 // Solid zones of the back plate, [x0, x1, y0, y1]: no hex hole comes within hex_web of them.
 function solid_zones() = concat(
     [for (s = [-1, 1]) [s * dt_x - dt_strip_w / 2 - 1, s * dt_x + dt_strip_w / 2 + 1, -200, 200]],       // groove strips
+    [for (s = [-1, 1]) [s * dt_x - mouth_w / 2 - 1, s * dt_x + mouth_w / 2 + 1, -200, Y_BOT + mouth_len + 1]],  // mouth blocks
     [for (s = [-1, 1]) let(x0 = s * leg_x - arm_w / 2 - leg_clear - rail_w, x1 = x0 + arm_w + 2 * (leg_clear + rail_w))
         [x0, x1, -200, hinge_y + hinge_back_len + 1]],                                                    // arms, hinges
     [for (s = [-1, 1]) [s * leg_x - hinge_w / 2 - 1.5, s * leg_x + hinge_w / 2 + 1.5, slot_top() - 1, hinge_y + hinge_back_len + 1]],
@@ -411,7 +436,7 @@ echo(str("CASE_INFO={",
     ",\"front_z\":", WALL_TOP + lip_h,
     ",\"hinge_y\":", hinge_y, ",\"hinge_axis_z\":", HINGE_AXIS_Z, ",\"hinge_stop\":", hinge_stop,
     ",\"hinge_clear\":", hinge_clear, ",\"dt_clear\":", dt_clear, ",\"dt_snug_clear\":", dt_snug_clear,
-    ",\"dt_x\":", dt_x, ",\"dt_len\":", dt_len, ",\"dt_snug_len\":", dt_snug_len, ",\"dt_taper_len\":", dt_taper_len,
+    ",\"dt_x\":", dt_x, ",\"mouth_lead\":", mouth_lead, ",\"mouth_lead_len\":", mouth_lead_len, ",\"mouth_ch\":", mouth_ch, ",\"mouth_roof\":", dt_depth(dt_clear + mouth_lead + mouth_ch), ",\"mouth_half\":", dt_mouth_w(dt_clear + mouth_lead + mouth_ch) / 2, ",\"dt_len\":", dt_len, ",\"dt_snug_len\":", dt_snug_len, ",\"dt_taper_len\":", dt_taper_len,
     ",\"y_stop\":", Y_STOP, ",\"y_foot\":", Y_FOOT, ",\"foot_t\":", foot_t, ",\"foot_land\":", foot_land, ",\"foot_bevel\":", foot_bevel,
     ",\"leg_x\":", leg_x, ",\"arm_w\":", arm_w,
     ",\"usb_win\":", usb_win,
