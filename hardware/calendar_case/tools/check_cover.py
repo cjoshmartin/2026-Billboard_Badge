@@ -9,8 +9,8 @@ leaves open over the badge is an opening. Checks:
                    outline of the cuts 0.6 and 3.0 mm in (the grooves open through the back face), and
                    0.5 mm above the funnels' roof at the groove mouths (E2a: the funnel opens the bottom
                    edge up to mouth_roof)
-  band_closed      over the PCB band, every opening wider than --max-gap mm (slits for the levers are
-                   0.6 mm) is one of the intended ones: the lanyard holes, RESET, BOOT, the LED light
+  band_closed      over the PCB band, every opening wider than --max-gap mm (the side buttons' slits are
+                   0.6 mm, their stop gaps under 1.4) is one of the intended ones: the lanyard holes, RESET, BOOT, the LED light
                    holes and the top of the USB-C window
 Reports the open area over the PCB band. Exit 0 = pass.
 """
@@ -55,7 +55,7 @@ def main() -> int:
     back = shapely.Polygon()
     for p in section(case, k["Z_OUT"] + 0.6):
         back = back.symmetric_difference(p.buffer(0))
-    # the outline: every piece filled in, slits (the levers' 0.6 mm) closed; also cut 3.0 mm in, where
+    # the outline: every piece filled in, slits (the buttons' 0.6 mm) closed; also cut 3.0 mm in, where
     # the groove strips roof the dovetail grooves (they open through the back face by design)
     cuts = [3.0] + ([k["mouth_roof"] + 0.5] if "mouth_roof" in k else [])
     pieces = list(getattr(back, "geoms", [back])) + [p.buffer(0) for z in cuts for p in section(case, k["Z_OUT"] + z)]
@@ -76,7 +76,7 @@ def main() -> int:
     rep.line(not parts, f"band_closed (no unplanned opening over {args.max_gap:g} mm)",
              "none" if not parts else "; ".join(f"{g.area:.0f} mm^2 at ({g.centroid.x:.0f}, {g.centroid.y:.0f})" for g in parts))
     rep.info("PCB band", f"{pcb.area:.0f} mm^2, of which {opened.area:.1f} mm^2 open "
-                         f"({opened.area / pcb.area * 100:.1f} %: lanyard, RESET, BOOT and LED holes, lever slits)")
+                         f"({opened.area / pcb.area * 100:.1f} %: lanyard, RESET, BOOT and LED holes, button slits)")
     return rep.finish()
 
 

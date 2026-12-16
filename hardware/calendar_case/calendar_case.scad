@@ -1,5 +1,5 @@
 // The calendar case: a thin back with a print-in-place folding stand, two dovetail grooves for
-// the wall dock, and two top-edge levers (case plan §2.1, E1 brief). PLA, printed back face down.
+// the wall dock, and two side buttons (case plan §2.1, E-D28). PLA, printed back face down.
 //
 //   openscad -o stl/calendar_case.stl -D 'case_part="print"' calendar_case.scad    # as printed
 //   openscad -o x.stl -D 'case_part="case"' calendar_case.scad                      # badge frame
@@ -9,14 +9,15 @@
 // only moves it down onto the bed. Seen from the back, +X is on the LEFT.
 //
 // case_part:
-//   print            the case as printed (back face on Z 0): body + levers + leg, folded
+//   print            the case as printed (back face on Z 0): body + buttons + leg, folded
 //   case             the same, in the badge frame
-//   body             the case without the leg (fixed body + levers)
-//   fixed            the case without the leg and without the levers
+//   body             the case without the leg (fixed body + buttons)
+//   fixed            the case without the leg and without the buttons' cranks (with their torsion bars)
 //   leg              the leg, folded (with its TPU-foot pockets)
 //   leg_open         the leg turned to the hinge stop
 //   leg_play         the folded leg moved hinge_clear + 0.1 toward the dock (worst case for the dock check)
-//   levers           both levers at rest;  levers_pressed: at the end of their travel
+//   buttons          both side buttons' cranks at rest;  buttons_stop: turned to their hard stop
+//   coupon_A, coupon_U  the button test pieces, as printed: the case's corner round User A / update now
 //   (-D labels=false: no engraving, for the wall-thickness check)
 //   none             nothing (when another file includes this one)
 
@@ -38,7 +39,7 @@ lip_gap     = 0.15;   //   play between the bezel's front face and the lip
 lip_h       = 1.8;    //   lip height: a flat lip_flat thick, then a 45-degree lead-in
 lip_flat    = 0.8;    //   (old cover 0.4: its tips were under the 0.8 mm minimum)
 rib_w       = 2.0;    // seat ribs on the bezel's back border
-boss_r      = 5.0;    // lanyard bosses (old cover 5.5: narrowed to let the levers pass)
+boss_r      = 5.0;    // lanyard bosses (old cover 5.5; E1 narrowed them for its levers)
 post_r      = 2.0;    // PCB support posts
 POSTS = [[-62, 84], [-25, 75], [-8, 80], [20, 80], [65, 80],
          [-92, 100], [-55, 100], [15, 100], [45, 100], [90, 100]];
@@ -100,28 +101,43 @@ tpu_d      = 2.5;   //   deep
 Y_FOOT     = Y_BOT + wall + leg_clear;   // the folded foot's end, just inside the bottom wall
 HINGE_AXIS_Z = Z_OUT + hinge_r;
 
-// ---------------------------------------------------------------- top-edge levers
-// Each is one rigid body on a flexure: a pad in the top wall (pressed down, -Y), a neck that bends
-// at the top of an ear (Z_PIV), and an arm along the back to a nub under the switch's plunger.
-lever_xc   = 98;    // arm and pad centre, +/-: between the lanyard boss and the power switch
-lever_arm_w = 5;
-lever_rib_w = 3;
-lever_rib_top = -3.0;   // stiffening rib on the arm (PCB back is at -1.6)
-lever_side_t = 2.3;     // side arm to the switch: Z_OUT .. -7.4
-pad_w      = 8;     // pad (a section of the top wall), along X
-slit       = 0.6;
-ear_w      = 16;    // fixed ear round the pad, rising to Z ear_top
-ear_top    = 5.0;   // = the bezel's front plane
-lintel_t   = 1.2;   // ear above the neck
-neck_h     = 2.0;   // the flexure: bends about X when the pad is pressed
-neck_t     = 0.84;  //   two 0.42 mm perimeters
-Z_PIV      = ear_top - lintel_t - neck_h / 2;    // pivot line (the neck's middle)
-Y_PIV      = Y_TOP - wall / 2;
-nub_r      = 1.5;
-nub_gap    = 0.30;  // nub to plunger at rest (old cover's BUTTON_GAP)
-sw_travel  = 0.25;  // tact switch travel
-PLUNGER_Z  = PCB_BACK - TACT_H;   // -6.6
-LEVERS = [[-1, SW4, "A"], [1, SW6, "U"]];   // [side, switch, label]; "U" = the update arrow
+// ---------------------------------------------------------------- side buttons (E-D28)
+// Each is one rigid bell crank, printed in place: a pad in the side wall beside its switch, a foot
+// along the back under the switch with a nub nub_gap under the plunger, and two torsion bars at the
+// top of the wall, one at each end of the pad: they are the pivot (an axis along Y). Pressing the pad
+// inward turns the crank about the bars; the foot lifts the nub into the plunger (+Z, toward the PCB)
+// and the foot's inner end meets a stop block on the back plate a little past the switch's travel.
+// Pad below the pivot, nub inward of it: the pad's arm (pivot to the press zone, ~10.7 mm) is longer
+// than the switch's arm (pivot to the nub, 6.7 / 7.6 mm), so the pad needs less force than the switch.
+// The bars twist (shear along their printed lines); the pad, foot and stop are all vertical faces and
+// the bars bridge 5 mm windows: no supports. Worked in a +X frame and mirrored for the -X button.
+// [side, switch, the pad's lower y, label]. User A's pad is centred on SW4; update now's pad and both its
+// bars fill the straight stretch of the +X wall beside the PCB band (y 83.3 .. 99.74, between the bezel's
+// and the PCB's corners), so its pad sits 4.5 mm above SW6 and the foot reaches down to the switch.
+BUTTONS = [[-1, SW4, 66.0, "A"], [1, SW6, 87.53, "U"]];
+btn_len     = 8.0;    // pad length along Y
+btn_relief  = 0.5;    // the pad's inner face is this far outside the wall's: clear of the PCB and bezel edges
+btn_proud   = 1.2;    // the press zone stands out of the wall (find it by feel) ...
+btn_proud_top = 0.4;  //   ... the rest of the pad less
+btn_zone_top = -2.5;  // the press zone: from the back face up to this Z (engraved A / update arrow)
+bar_len     = 4.2;    // torsion bars: free length along Y, each end of the pad
+bar_h       = 1.2;    //   height (Z); their width (X) is wall - btn_relief = 1.1
+win_h       = 1.0;    // the window under each bar (the bar bridges it)
+anchor_len  = 2.0;    // fixed wall beyond each bar, up to WALL_TOP (into the corner's arc: anchor_deg)
+anchor_deg  = 35;     // ... round the top corner, ending on a radial face (a y-cut there leaves a sliver)
+foot_w      = 3.0;    // the foot's inner part: this far either side of the switch's centre (along Y) ...
+foot_join   = 2.5;    // ... then the pad's full width for the last 2.5 mm (clear of the lanyard boss)
+foot_top    = -7.7;   // the foot's top: under the switch body even at the stop
+foot_in     = 3.0;    // the foot's inner end, this far inward of the switch centre
+nub_r       = 1.5;
+nub_dome    = 3.0;    // the nub's top is a dome of this radius (0.4 mm high at its edge)
+nub_gap     = 0.30;   // pre-gap: nub to plunger at rest (the old cover's BUTTON_GAP)
+sw_travel   = 0.25;   // tact switch travel
+btn_over    = 0.05;   // nub travel past the switch's travel at the hard stop
+stop_w      = 2.0;    // stop block, along X
+slit        = 0.6;
+btn_stop    = true;   // false: no stop block (a bad fixture for check_buttons.py)
+PLUNGER_Z   = PCB_BACK - TACT_H;   // -6.6: the plunger faces the back; pressing it is +Z
 
 // ---------------------------------------------------------------- openings
 usb_win    = [-11.5, 3.5, 6.0, 57.0];   // x0 x1 y0 y1: the plug drops in here; the cable bends out
@@ -138,7 +154,6 @@ assert(dt_depth(dt_clear + mouth_lead + mouth_ch) + 1.0 <= mouth_t, "mouth block
 assert(dt_groove_w(dt_clear + mouth_lead + mouth_ch) + 2 * 1.0 <= mouth_w, "mouth block: walls under 1 mm beside the mouth");
 
 _e = 0.01;
-function lever_angle(sw) = atan((nub_gap + sw_travel) / (Y_PIV - sw[1]));  // end of travel, degrees
 
 // ================================================================= helpers
 module slab(z0, z1) { translate([0, 0, z0]) linear_extrude(height = z1 - z0) children(); }
@@ -305,46 +320,112 @@ module hinge_backs() {
         hinge_back(hinge_w, hinge_clear, back_len = hinge_back_len, back_t = back_t);
 }
 
-// ================================================================= levers
-module lever_arm2d(side, sw) {   // footprint in the back plate: arm + side arm to the switch
-    xc = side * lever_xc;
-    translate([xc - lever_arm_w / 2, sw[1] - 3]) square([lever_arm_w, Y_TOP_IN - sw[1] + 3 + _e]);
-    translate([min(xc, sw[0] + side * nub_r), sw[1] - 3]) square([abs(sw[0] - xc) + nub_r, 6]);
+// ================================================================= side buttons
+// A button b = [side, switch, y0, label]. Everything below is in the +X frame (x = |x|); btn_place()
+// mirrors it for the -X button. Numbers derived from the parameters (all in mm, angles in radians
+// unless named _deg):
+function b_y0(b) = b[2];
+function b_y1(b) = b[2] + btn_len;
+function b_sx(b) = abs(b[1][0]);
+function b_xin(b) = b_y0(b) < BEZEL_Y + clear_bezel ? X_IN : PCB_X + clear_pcb;   // the wall's inner face there
+function b_xi(b) = b_xin(b) + btn_relief;                                          // the pad's inner face
+function b_xo(b) = b_xin(b) + wall;                                                // the wall's outer face
+function b_piv(b) = [(b_xi(b) + b_xo(b)) / 2, WALL_TOP - bar_h / 2];               // the bars' axis (x, z)
+NUB_Z = PLUNGER_Z - nub_gap;                       // the nub's top at rest
+NUB_LIFT = nub_gap + sw_travel + btn_over;         // the nub's lift at the hard stop
+function b_d(b) = b_piv(b)[1] - NUB_Z;             // the nub's depth under the pivot
+// The nub slides inward on the plunger as it lifts (b_d / arm). It starts outward of the switch's centre
+// so it is centred half way through the stroke: shift = d * (lift at contact + at the stop) / 2 / arm,
+// arm = pivot - (sx + shift), solved for shift.
+function b_c0(b) = b_piv(b)[0] - b_sx(b);
+function b_shift(b) = let(k = (nub_gap + NUB_LIFT) / 2 * b_d(b)) (b_c0(b) - sqrt(b_c0(b) * b_c0(b) - 4 * k)) / 2;
+function b_nx(b) = b_sx(b) + b_shift(b);
+function b_arm(b) = b_piv(b)[0] - b_nx(b);         // the switch's arm: pivot to nub, along X
+function b_grip_z(b) = (Z_OUT + btn_zone_top) / 2; // the middle of the press zone
+function b_pad_arm(b) = b_piv(b)[1] - b_grip_z(b); // the pad's arm: pivot to the press zone, along Z
+// The crank's turn at the hard stop. The nub is d below the pivot, so it rises on an arc:
+// lift = arm sin(t) + d (1 - cos(t)) ~ arm t + d t^2 / 2.
+function b_theta(b) = (sqrt(b_arm(b) * b_arm(b) + 2 * b_d(b) * NUB_LIFT) - b_arm(b)) / b_d(b);
+function b_fx0(b) = b_sx(b) - foot_in;             // the foot's inner end
+// The foot's inner bottom corner moves inward by this at b_theta: the stop block sits there.
+function b_stop_gap(b) = let(rx = b_fx0(b) - b_piv(b)[0], rz = Z_OUT - b_piv(b)[1], t = b_theta(b))
+    rx * (1 - cos(t * 180 / PI)) - rz * sin(t * 180 / PI);
+function b_bar_y(b) = [[b_y0(b) - bar_len, b_y0(b)], [b_y1(b), b_y1(b) + bar_len]];
+function b_span(b) = [b_y0(b) - bar_len - anchor_len, b_y1(b) + bar_len + anchor_len];   // pad + bars + anchors
+function b_fy(b) = [b[1][1] - foot_w, b[1][1] + foot_w];   // the foot's inner part (under the switch), along Y
+function b_fx1(b) = b_xin(b) - foot_join;                   // ... from b_fx0 out to here; the full pad width beyond
+SIDE_Y0 = BEZEL_Y - BEZEL_R + sqrt(pow(BEZEL_R + clear_bezel + wall, 2) - pow(PCB_X + clear_pcb + wall - (BEZEL_X - BEZEL_R), 2));
+SIDE_Y1 = PCB_Y1 - PCB_R;   // the side wall beside the PCB band is straight from SIDE_Y0 (83.3) to here
+
+for (b = BUTTONS) {
+    assert(b_y0(b) >= BEZEL_Y + clear_bezel || b_span(b)[1] <= BEZEL_Y - BEZEL_R,
+           "side button: its pad and bars must lie wholly beside the bezel or wholly beside the PCB band");
+    assert(b_y0(b) < BEZEL_Y || (b_y0(b) - bar_len >= SIDE_Y0 - 0.02 && b_y1(b) + bar_len <= SIDE_Y1),
+           "side button: beside the PCB band its pad and bars must fit the straight wall (SIDE_Y0 .. SIDE_Y1)");
+    assert(foot_top + b_theta(b) * (b_piv(b)[0] - (b_sx(b) - TACT_HALF[0])) <= PLUNGER_Z - 0.1,
+           "side button: the foot would reach the switch body at the stop");
+    assert(b_pad_arm(b) >= b_arm(b), "side button: the pad's arm must be at least the switch's (force ratio <= 1)");
 }
-module lever(side, sw, txt) {
-    xc = side * lever_xc;
-    union() {
-        // arm in the back plate, its rib, the side arm and the nub
-        slab(Z_OUT, Z_IN) lever_arm2d(side, sw);
-        box(xc - lever_rib_w / 2, xc + lever_rib_w / 2, sw[1] + 3, Y_TOP_IN + _e, Z_IN - _e, lever_rib_top);
-        slab(Z_IN - _e, Z_OUT + lever_side_t) lever_arm2d(side, sw);
-        translate([sw[0], sw[1], Z_IN]) cylinder(r = nub_r, h = PLUNGER_Z - nub_gap - Z_IN, $fn = 32);
-        // the pad: a section of the top wall, then the neck up to the lintel
-        difference() {
-            box(xc - pad_w / 2, xc + pad_w / 2, Y_TOP_IN, Y_TOP, Z_OUT, Z_PIV - neck_h / 2);
-            if (labels) pad_label(xc, txt);
+
+module btn_place(b) { if (b[0] < 0) mirror([1, 0, 0]) children(); else children(); }
+
+module btn_label(b) {   // on the press zone's outer face, upright (+Y up), reading front to back
+    yc = (b_y0(b) + b_y1(b)) / 2;
+    zc = b_grip_z(b);
+    multmatrix([[0, 0, 1, b_xo(b) + btn_proud - label_depth], [0, 1, 0, yc], [-1, 0, 0, zc], [0, 0, 0, 1]])
+        linear_extrude(height = label_depth + _e) mirror([b[0] < 0 ? 1 : 0, 0])
+            if (b[3] == "U") update_arrow(); else text(b[3], size = 4.5, font = label_font, halign = "center", valign = "center");
+}
+// The rigid crank (no bars): pad, press zone, foot and nub.
+module btn_crank(b) {
+    xi = b_xi(b); xo = b_xo(b); y0 = b_y0(b); y1 = b_y1(b);
+    difference() {
+        union() {
+            box(xi, xo + btn_proud_top, y0, y1, Z_OUT, WALL_TOP);
+            box(xo, xo + btn_proud, y0, y1, Z_OUT, btn_zone_top);
+            box(b_fx1(b), xi + _e, y0, y1, Z_OUT, foot_top);
+            box(b_fx0(b), b_fx1(b) + _e, b_fy(b)[0], b_fy(b)[1], Z_OUT, foot_top);
+            intersection() {   // the nub, domed: it meets the plunger at its top even as the crank tilts
+                translate([b_nx(b), b[1][1], foot_top - _e]) cylinder(r = nub_r, h = NUB_Z - foot_top + _e, $fn = 32);
+                translate([b_nx(b), b[1][1], NUB_Z - nub_dome]) sphere(r = nub_dome, $fn = 48);
+            }
         }
-        box(xc - pad_w / 2, xc + pad_w / 2, Y_PIV - neck_t / 2, Y_PIV + neck_t / 2, Z_PIV - neck_h / 2 - _e, Z_PIV + neck_h / 2 + _e);
+        if (labels) btn_label(b);
     }
 }
-module lever_cut(side, sw) {     // frees the lever from the case body
-    xc = side * lever_xc;
-    slab(Z_OUT - 1, Z_IN + _e) offset(delta = slit) lever_arm2d(side, sw);
-    box(xc - pad_w / 2 - slit, xc + pad_w / 2 + slit, Y_TOP_IN - slit, Y_TOP + 1, Z_OUT - 1, Z_PIV + neck_h / 2);
+module btn_bars(b) {   // fused to the pad at one end and to the anchor at the other
+    for (yy = b_bar_y(b)) box(b_xi(b), b_xo(b), yy[0] - _e, yy[1] + _e, WALL_TOP - bar_h, WALL_TOP);
 }
-module ear(side) {
-    xc = side * lever_xc;
-    hull() {
-        box(xc - ear_w / 2, xc + ear_w / 2, Y_TOP_IN, Y_TOP, -_e, _e);
-        box(xc - ear_w / 2 + 3, xc + ear_w / 2 - 3, Y_TOP_IN, Y_TOP, ear_top - _e, ear_top);
+module btn_turn(b, t) {   // turn about the bars' axis by t radians (inward for t > 0)
+    p = b_piv(b);
+    translate([p[0], 0, p[1]]) rotate([0, t * 180 / PI, 0]) translate([-p[0], 0, -p[1]]) children();
+}
+module btn_cut(b) {       // frees the crank from the case
+    xin = b_xin(b); xo = b_xo(b);
+    box(xin - 1, xo + 3, b_y0(b) - slit, b_y1(b) + slit, Z_OUT - 1, WALL_TOP + 1);                 // pad and its slits
+    for (yy = b_bar_y(b)) box(xin - 1, xo + 3, yy[0], yy[1], WALL_TOP - bar_h - win_h, WALL_TOP + 1);   // bars, windows
+    box(b_fx0(b) - b_stop_gap(b) - (btn_stop ? 0 : 8), b_fx1(b) + slit, b_fy(b)[0] - slit, b_fy(b)[1] + slit, Z_OUT - 1, Z_IN + 1);  // foot, stop gap
+    box(b_fx1(b) - b_stop_gap(b) - 0.15, xin, b_y0(b) - slit, b_y1(b) + slit, Z_OUT - 1, Z_IN + 1);   // the wide part moves in too (under 1.4 mm: E-D26)
+}
+module btn_fixed(b) {     // added to the case: the wall up to WALL_TOP along the button, and the stop block
+    // from inside the bezel wrap (so no end face in the bezel's corner) up the button; past the PCB's
+    // corner it follows the arc to a radial end face
+    y0 = min(b_span(b)[0], BEZEL_Y - BEZEL_R - 0.5);
+    intersection() {
+        slab(0, WALL_TOP) difference() { outer_outline(); inner_outline(); }
+        translate([0, 0, -1]) linear_extrude(height = 60) union() {
+            translate([100, y0]) square([100, min(b_span(b)[1], SIDE_Y1) - y0]);
+            if (b_span(b)[1] > SIDE_Y1) translate([PCB_X - PCB_R, SIDE_Y1])
+                polygon([[0, 0], [30, -0.01], [30 * cos(anchor_deg), 30 * sin(anchor_deg)]]);
+        }
     }
+    x1 = b_fx0(b) - b_stop_gap(b);
+    if (btn_stop) box(x1 - stop_w, x1, b_fy(b)[0], b_fy(b)[1], Z_IN - _e, foot_top);
 }
-module levers(pressed = false) {
-    for (l = LEVERS) {
-        a = pressed ? lever_angle(l[1]) : 0;
-        translate([0, Y_PIV, Z_PIV]) rotate([-a, 0, 0]) translate([0, -Y_PIV, -Z_PIV]) lever(l[0], l[1], l[2]);
-    }
+module buttons(t = 0) {   // t: the fraction of the turn to the hard stop (0 at rest, 1 at the stop)
+    for (b = BUTTONS) btn_place(b) btn_turn(b, t * b_theta(b)) btn_crank(b);
 }
+module button_bars() { for (b = BUTTONS) btn_place(b) btn_bars(b); }
 
 // ================================================================= labels
 module back_text(x, y, txt, size = 3.2) {   // engraved in the back face, reads from behind
@@ -354,11 +435,6 @@ module back_text(x, y, txt, size = 3.2) {   // engraved in the back face, reads 
 module update_arrow(r = 2.2, w = 0.8) {   // the "update now" mark: an open circle with an arrowhead
     difference() { circle(r = r + w / 2, $fn = 48); circle(r = r - w / 2, $fn = 48); polygon([[0, 0], [5, 3], [5, -1]]); }
     translate([r * cos(31), r * sin(31)]) rotate(121) polygon([[-1.3, 0], [1.3, 0], [0, 1.6]]);
-}
-module pad_label(xc, txt) {   // on the pad's top face (+Y), upright for someone looking down at the top edge
-    translate([xc, Y_TOP + _e, -5.5]) rotate([90, 0, 0]) rotate([0, 0, 180]) mirror([1, 0, 0])
-        linear_extrude(height = label_depth + _e)
-            if (txt == "U") update_arrow(); else text(txt, size = 4.5, font = label_font, halign = "center", valign = "center");
 }
 module lift_arrow2d() {
     text("LIFT", size = 5, font = label_font, halign = "center", valign = "center");
@@ -416,19 +492,32 @@ module fixed_body() {
             bosses_and_posts();
             groove_strips();
             rails();
-            for (l = LEVERS) ear(l[0]);
+            for (b = BUTTONS) btn_place(b) btn_fixed(b);
         }
         grooves();
         leg_clearance();
         openings();
         hex_holes();
-        for (l = LEVERS) lever_cut(l[0], l[1]);
+        for (b = BUTTONS) btn_place(b) btn_cut(b);
         if (labels) case_labels();
     }
     hinge_backs();
+    button_bars();
 }
-module body(pressed = false) { fixed_body(); levers(pressed); }
+module body(t = 0) { fixed_body(); buttons(t); }
 module case_assembly() { body(); leg(); }
+
+// The button test piece (E2b): the case's top corner round one button, to try on the badge before
+// printing the whole case. It sits on the badge like the case: the lanyard boss's pin in the PCB's
+// lanyard hole, the side and top walls round the PCB's corner (and the bezel's, for A).
+COUPON_X = 87;              // from this |x| out to the side wall
+COUPON_Y = 57;              // from this y up to the top wall
+module coupon(side) {
+    intersection() {
+        body();
+        box(side < 0 ? -130 : COUPON_X, side < 0 ? -COUPON_X : 130, COUPON_Y, Y_TOP + 1, Z_OUT - 1, 20);
+    }
+}
 
 // ================================================================= info for the checks (make: build/case_info.json)
 echo(str("CASE_INFO={",
@@ -440,13 +529,21 @@ echo(str("CASE_INFO={",
     ",\"y_stop\":", Y_STOP, ",\"y_foot\":", Y_FOOT, ",\"foot_t\":", foot_t, ",\"foot_land\":", foot_land, ",\"foot_bevel\":", foot_bevel,
     ",\"leg_x\":", leg_x, ",\"arm_w\":", arm_w,
     ",\"usb_win\":", usb_win,
-    ",\"piv\":[", Y_PIV, ",", Z_PIV, "]",
-    ",\"plunger_z\":", PLUNGER_Z, ",\"nub_gap\":", nub_gap, ",\"sw_travel\":", sw_travel,
+    ",\"plunger_z\":", PLUNGER_Z, ",\"nub_gap\":", nub_gap, ",\"sw_travel\":", sw_travel, ",\"btn_over\":", btn_over,
     ",\"holes\":{\"RESET\":", SW1, ",\"BOOT\":", SW2, "}",
     "}"));
-for (l = LEVERS) echo(str("LEVER={\"label\":\"", l[2], "\",\"sw\":", l[1], ",\"angle\":", lever_angle(l[1]),
-    ",\"xc\":", l[0] * lever_xc, ",\"lift\":", nub_gap + sw_travel, ",\"neck\":[", l[0] * lever_xc - pad_w / 2, ",",
-    l[0] * lever_xc + pad_w / 2, ",", Y_PIV - 1, ",", Y_PIV + 1, ",", Z_PIV, ",", Z_PIV + neck_h, "]}"));
+// One line per button, signed x (the badge frame). axis: the turn's axis direction; t_max: the turn at
+// the designed stop, radians, positive = the press (about +Y for the +X button, -Y for the -X one).
+for (b = BUTTONS) let(s = b[0], p = b_piv(b), xo = b_xo(b)) echo(str("BUTTON={\"label\":\"", b[3], "\"",
+    ",\"side\":", s, ",\"sw\":", b[1], ",\"y\":[", b_y0(b), ",", b_y1(b), "]",
+    ",\"axis\":[0,", s, ",0],\"piv\":[", s * p[0], ",", (b_y0(b) + b_y1(b)) / 2, ",", p[1], "]",
+    ",\"nub\":[", s * b_nx(b), ",", b[1][1], ",", NUB_Z, "],\"nub_r\":", nub_r,
+    ",\"press\":[", s * (xo + btn_proud), ",", (b_y0(b) + b_y1(b)) / 2, ",", b_grip_z(b), "],\"press_dir\":[", -s, ",0,0]",
+    ",\"zone\":[", Z_OUT, ",", btn_zone_top, "]",
+    ",\"arm\":", b_arm(b), ",\"pad_arm\":", b_pad_arm(b), ",\"t_max\":", b_theta(b), ",\"stop_gap\":", b_stop_gap(b), ",\"stop_x\":", s * (b_fx0(b) - b_stop_gap(b)),
+    ",\"bars\":", [for (yy = b_bar_y(b)) [s > 0 ? b_xi(b) : -xo, s > 0 ? xo : -b_xi(b), yy[0], yy[1], WALL_TOP - bar_h, WALL_TOP]],
+    ",\"bar\":{\"len\":", bar_len, ",\"w\":", xo - b_xi(b), ",\"h\":", bar_h, "}",
+    "}"));
 
 // ================================================================= parts
 if (case_part == "print") translate([0, 0, -Z_OUT]) case_assembly();
@@ -456,7 +553,9 @@ else if (case_part == "fixed") fixed_body();
 else if (case_part == "leg") leg();
 else if (case_part == "leg_open") leg_open();
 else if (case_part == "leg_play") translate([0, 0, -(hinge_clear + 0.1)]) leg();
-else if (case_part == "levers") levers(false);
-else if (case_part == "levers_pressed") levers(true);
+else if (case_part == "buttons") buttons(0);
+else if (case_part == "buttons_stop") buttons(1);
+else if (case_part == "coupon_A") translate([0, 0, -Z_OUT]) coupon(-1);
+else if (case_part == "coupon_U") translate([0, 0, -Z_OUT]) coupon(1);
 else if (case_part == "none") { }
 else assert(false, str("calendar_case.scad: unknown case_part ", case_part));

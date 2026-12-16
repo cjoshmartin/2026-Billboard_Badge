@@ -1,0 +1,11 @@
+{
+ "name": "E1's top-edge levers (E-D23, E-D24; superseded by E-D28): Josh couldn't press them",
+ "note": "From calendar_case.scad at 2fae95d: pads pressed down (-Y) on the top edge, a flexure neck at (Y_PIV 106.94, Z_PIV 2.8) turning about X, nubs 0.30 under the plungers, end of travel 0.55 mm at the nub.",
+ "lift_at_stop": 0.55,
+ "buttons": [
+  {"label": "A", "axis": [-1, 0, 0], "piv": [-98, 106.94, 2.8], "nub": [-106.8, 70, -6.9],
+   "press": [-98, 107.74, -5.5], "press_dir": [0, -1, 0]},
+  {"label": "U", "axis": [-1, 0, 0], "piv": [98, 106.94, 2.8], "nub": [106.8, 87, -6.9],
+   "press": [98, 107.74, -5.5], "press_dir": [0, -1, 0]}
+ ]
+}
