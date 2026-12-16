@@ -1,8 +1,8 @@
 # Calendar case: build and check (case plan §3). Run from hardware/calendar_case/.
-#   make stl        the case, wall dock and TPU feet (E1) and the coupons (E0), as printed (stl/)
+#   make stl        the case, wall dock and TPU feet (E1), the coupons (E0) and the button test pieces (E2b), as printed (stl/)
 #   make 3mf        Bambu Studio projects for Josh's A1 (0.20 mm Standard, no supports): calendar_case_all
 #                   (three plates: case with brim ears, dock, feet), calendar_case, wall_dock (Bambu PLA Basic),
-#                   tpu_feet (Bambu TPU 95A HF), coupons
+#                   tpu_feet (Bambu TPU 95A HF), coupons, button_coupon (the two side-button test pieces)
 #   make previews   PNGs (previews/)
 #   make check      every check; ends with CASE OK or a list of failures
 #   make all        all of the above
@@ -28,13 +28,14 @@ CLEAN        := $(PY) tools/clean_mesh.py
 render       = @mkdir -p $(dir $(1)) && $(SCAD) -o $(1:.stl=.off) $(2) && $(CLEAN) $(1:.stl=.off) $(1) && rm -f $(1:.stl=.off)
 
 E1_STLS      := stl/calendar_case.stl stl/wall_dock.stl stl/tpu_feet.stl
-E1_3MF       := 3mf/calendar_case_all.3mf 3mf/calendar_case.3mf 3mf/wall_dock.3mf 3mf/tpu_feet.3mf
-CASE_PARTS   := case body fixed leg leg_open leg_play levers levers_pressed
+E1_3MF       := 3mf/calendar_case_all.3mf 3mf/calendar_case.3mf 3mf/wall_dock.3mf 3mf/tpu_feet.3mf 3mf/button_coupon.3mf
+BTN_STLS     := stl/button_coupon_A.stl stl/button_coupon_U.stl
+CASE_PARTS   := case body fixed leg leg_open leg_play buttons
 E1_CHECK     := $(foreach p,$(CASE_PARTS),build/case_$(p).stl) build/case_nolabels.stl \
                 build/dock_docked.stl build/dock_nolabels.stl build/feet_in_place.stl build/usb_cable.stl \
                 build/keepout/battery_keepout.stl build/keepout/lead_keepout.stl build/bad_rib.stl build/open_band.stl \
                 build/case_info.json build/stand_estimate.json build/hinge_case_fixed.stl build/hinge_case_leg.stl \
-                build/case_e1_mouth.stl
+                build/case_e1_mouth.stl build/case_buttons_nogap.stl build/case_fixed_nostop.stl
 
 COUPON_STLS  := stl/coupons.stl \
                 $(foreach c,$(HINGE_CLEARS),stl/coupon_hinge_$(c).stl) \
@@ -44,9 +45,9 @@ CHECK_STLS   := build/coupons_nolabels.stl build/trivial.stl build/fit_overlap.s
                 $(foreach c,$(HINGE_CLEARS) fused,build/hinge_back_$(c).stl build/hinge_leg_$(c).stl) \
                 $(foreach g,$(DT_GAPS) nogap,build/dt_case_$(g).stl) build/dt_dock.stl
 # (E1_VIEWS before PREVIEWS: := expands it here)
-FLAT_VIEWS   := docked_section lever_section   # 2-D cuts: preview mode keeps their colours
+FLAT_VIEWS   := docked_section button_section   # 2-D cuts: preview mode keeps their colours
 E1_VIEWS     := case_back case_cover case_front case_inside leg_open stand docked_side docked_section docked \
-                dock_face dock_wall lever_section
+                dock_face dock_wall button_section button_side button_coupon
 PREVIEWS     := previews/coupons.png previews/hinge_open.png previews/hinge_section.png \
                 previews/dovetail_section.png previews/reference_overlay.png \
                 $(foreach v,$(E1_VIEWS),previews/$(v).png)
@@ -60,11 +61,11 @@ openscad-version:
 	  echo "Need OpenSCAD $(OPENSCAD_MIN) or newer (found '$$v'): brew install --cask openscad@snapshot"; exit 1; \
 	else echo "OpenSCAD $$v"; fi
 
-stl: openscad-version $(E1_STLS) $(COUPON_STLS)
+stl: openscad-version $(E1_STLS) $(COUPON_STLS) $(BTN_STLS)
 3mf: $(E1_3MF) 3mf/coupons.3mf
 previews: openscad-version $(PREVIEWS)
 
-check: openscad-version stl/coupons.stl $(CHECK_STLS) $(E1_STLS) $(E1_CHECK) 3mf/calendar_case_all.3mf
+check: openscad-version stl/coupons.stl $(CHECK_STLS) $(E1_STLS) $(BTN_STLS) $(E1_CHECK) 3mf/calendar_case_all.3mf
 	$(PY) tools/run_checks.py
 
 # ---- E1: the case, the wall dock and the TPU feet ----
@@ -86,6 +87,12 @@ stl/tpu_feet.stl: $(FEET_SRC) tools/clean_mesh.py
 3mf/wall_dock.3mf: stl/wall_dock.stl tools/slice_bambu.py
 	@mkdir -p $(@D)
 	$(PY) tools/slice_bambu.py --printer $(PRINTER) --project $@ $<
+# E2b: the side-button test pieces, both on one plate (PLA)
+stl/button_coupon_%.stl: $(CASE_SRC) tools/clean_mesh.py
+	$(call render,$@,-D 'case_part="coupon_$*"' calendar_case.scad)
+3mf/button_coupon.3mf: $(BTN_STLS) tools/slice_bambu.py
+	@mkdir -p $(@D)
+	$(PY) tools/slice_bambu.py --printer $(PRINTER) --project $@ $(BTN_STLS)
 3mf/tpu_feet.3mf: stl/tpu_feet.stl tools/slice_bambu.py
 	@mkdir -p $(@D)
 	$(PY) tools/slice_bambu.py --printer $(PRINTER) --filament "Bambu TPU 95A HF @BBL $(PRINTER)" --project $@ $<
@@ -96,6 +103,11 @@ build/case_%.stl: $(CASE_SRC) tools/clean_mesh.py
 # bad fixture for the mouth check: E1's groove mouth (a 0.6 mm lead-in over 0.6 mm, no funnel)
 build/case_e1_mouth.stl: $(CASE_SRC) tools/clean_mesh.py
 	$(call render,$@,-D 'case_part="body"' -D mouth_lead=0.6 -D mouth_lead_len=0 -D mouth_ch=0 calendar_case.scad)
+# bad fixtures for check_buttons.py: a nub with no pre-gap; a case with no stop block
+build/case_buttons_nogap.stl: $(CASE_SRC) tools/clean_mesh.py
+	$(call render,$@,-D 'case_part="buttons"' -D nub_gap=0 calendar_case.scad)
+build/case_fixed_nostop.stl: $(CASE_SRC) tools/clean_mesh.py
+	$(call render,$@,-D 'case_part="fixed"' -D btn_stop=false calendar_case.scad)
 build/case_nolabels.stl: $(CASE_SRC) tools/clean_mesh.py
 	$(call render,$@,-D 'case_part="print"' -D labels=false calendar_case.scad)
 build/dock_docked.stl: $(DOCK_SRC) tools/clean_mesh.py
@@ -193,7 +205,9 @@ VIEW_ARGS_docked_section  := --camera=0,0,0,0,0,0,0 --viewall --autocenter --pro
 VIEW_ARGS_docked          := --camera=0,0,0,213,0,160,0 --viewall --autocenter
 VIEW_ARGS_dock_face       := --camera=0,0,0,40,0,20,0 --viewall --autocenter
 VIEW_ARGS_dock_wall       := --camera=0,0,0,0,180,0,0 --viewall --autocenter --projection=ortho
-VIEW_ARGS_lever_section   := --camera=0,0,0,0,0,0,0 --viewall --autocenter --projection=ortho
+VIEW_ARGS_button_section  := --camera=0,0,0,0,0,0,0 --viewall --autocenter --projection=ortho
+VIEW_ARGS_button_side     := --camera=0,0,0,70,0,120,0 --viewall --autocenter
+VIEW_ARGS_button_coupon   := --camera=0,0,0,50,0,200,0 --viewall --autocenter
 $(foreach v,$(E1_VIEWS),previews/$(v).png): previews/%.png: tools/case_previews.scad $(DOCK_SRC) tpu_feet.scad build/usb_cable.stl
 	@mkdir -p $(@D)
 	$(SCAD) -o $@ $(if $(filter $*,$(FLAT_VIEWS)),,--render) --imgsize=1600,1000 --colorscheme=Tomorrow $(VIEW_ARGS_$*) \

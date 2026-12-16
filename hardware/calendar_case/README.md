@@ -3,9 +3,9 @@
 A printable case for the e-paper calendar (this fork's Billboard Badge). It snaps over the printed front bezel like the old [back cover](../back_cover/), covers the whole back including the PCB strip along the top, and has two ways to stand:
 
 * **On a desk:** a U-shaped leg folds flat into the back and swings out to a stop that leans the calendar back 20°. Two small TPU feet stop it sliding.
-* **On a wall:** a dock goes on the wall with four Command picture-hanging strips. The case slides down onto it on two dovetails and lifts straight off. It charges on the wall through a cable channel in the dock, and two pads on the case's top edge press **User A** and **update now**.
+* **On a wall:** a dock goes on the wall with four Command picture-hanging strips. The case slides down onto it on two dovetails and lifts straight off. It charges on the wall through a cable channel in the dock, and two pads on the case's sides press **User A** (left, seen from the front) and **update now** (right).
 
-> **Being fit-tested (phase E2).** Everything here passes the model's checks (fit against the badge's parts, the hinge, the dock's joint, the stand's balance, the buttons, printability). The first printed case curled at the grooves' mouths, so the tongues bound as they went in; the case now has an entry funnel and a stiffer mouth, and prints with brim ears (E2a, below). The dock and the feet didn't change.
+> **Being fit-tested (phase E2).** Everything here passes the model's checks (fit against the badge's parts, the hinge, the dock's joint, the stand's balance, the buttons, printability). The first printed case curled at the grooves' mouths, so the tongues bound as they went in; the case now has an entry funnel and a stiffer mouth, and prints with brim ears (E2a, below). The first case's top-edge buttons couldn't be pressed, so the buttons are now **side pads on small bell cranks** (E2b, below): print the **button test piece** first and try it on the badge. The dock and the feet didn't change.
 
 ![The back of the case, leg folded](previews/case_back.png)
 
@@ -29,33 +29,48 @@ A printable case for the e-paper calendar (this fork's Billboard Badge). It snap
 | `wall_dock.scad`, `tpu_feet.scad` | The dock and the feet (they take the joint's and the leg's numbers from `calendar_case.scad`) |
 | `badge.scad` | The badge's measured geometry: bezel, PCB, switches, battery, USB-C plug |
 | `dovetail.scad`, `hinge.scad` | The sliding dovetail and the print-in-place hinge, shared with the test coupons |
+| `3mf/button_coupon.3mf`, `stl/button_coupon_A.stl`, `stl/button_coupon_U.stl` | **The button test piece** (E2b): the case's top corner round each side button, to try on the badge before printing the case. One plate, both corners, 22 min |
 | `coupons.scad`, `3mf/coupons.3mf` | The hinge and dovetail test prints (phase E0) |
-| `previews/` | Renders: the back, the front, the inside with the badge's parts, the stand, docked, the dock's two sides, sections through a dovetail and a lever |
+| `previews/` | Renders: the back, the front, the inside with the badge's parts, the stand, docked, the dock's two sides, sections through a dovetail and the side buttons, the update button from outside, the button test piece |
 | `reference/` | The badge's parts as STLs, for the fit checks |
 | `tools/`, `Makefile` | The checks and build tools (see Rebuilding) |
 
 ## Printing
 
+### First: the button test piece (22 min)
+
+Before the ~3 h case, print `3mf/button_coupon.3mf` (one plate, Bambu PLA Basic, 22 min, 9 g). It is the case's top corner round each side button, cut from the case itself: the left piece has **User A**'s button (seen from the front, the badge's top-left corner), the right one **update now**'s (top-right). Each sits on the badge the way the case will: the lanyard boss's pin goes into the PCB's lanyard hole and the walls go round the PCB's corner.
+
+1. Free its button (After printing, step 2, below).
+2. Hold the badge face down. Put the piece on its corner from behind, pin in the lanyard hole, and hold it down on the PCB with your thumb on its back.
+3. With your other hand press the pad on the side, the part that stands out, toward the middle of the badge. It should move a little under 1 mm, click near the end, stop firmly, and spring back. The badge should do what that button does (update now wakes it and the LEDs run; User A on its own does nothing visible, so try it with RESET: hold the pad, press RESET, keep holding until the blue LEDs start).
+4. Tell the agent: does it click, is the force OK, does it ever press by itself, does it come back.
+
+If it is good, print the case (plate 1). The parameters to change if not are under Parameters (`nub_gap`, `btn_over`, `bar_len`).
+
+### The case, dock and feet
+
 Made for a **Bambu Lab A1** (0.4 mm nozzle). Open `3mf/calendar_case_all.3mf` in Bambu Studio, then slice and print **one plate at a time**. The project already has the settings: *0.20mm Standard @BBL A1*, supports **off**, Textured PEI plate.
 
 | Plate | Part | Filament | Time | Filament used |
 |---|---|---|---|---|
-| 1 | Case (with its leg, printed folded in place), with 8 brim ears | Bambu PLA Basic | 2 h 50 min | 99 g |
+| 1 | Case (with its leg, printed folded in place), with 8 brim ears | Bambu PLA Basic | 2 h 48 min | 98 g |
 | 2 | Wall dock | Bambu PLA Basic | 1 h 41 min | 63 g |
 | 3 | TPU feet (two) | Bambu TPU 95A HF | 2 min | 0.2 g |
 
 * **TPU from the external spool.** Bambu says not to run TPU 95A HF through the AMS lite. When you send plate 3, map its filament to the **external spool** in the print dialog. (A project file can't fix which spool feeds which filament.)
-* **Bed:** the case is 231.3 × 193.2 × 16.7 mm, so it needs the A1's full 256 mm bed (or any bed of at least 235 × 200 mm). Other Bambu printers: open the per-part projects, or the STLs, and pick your printer.
+* **Bed:** the case is 232.9 × 193.2 × 16.7 mm (with the button pads), so it needs the A1's full 256 mm bed (or any bed of at least 235 × 200 mm). Other Bambu printers: open the per-part projects, or the STLs, and pick your printer.
 * **Orientation:** as in the files. The case prints back face down, the dock wall side down. No supports: every overhang is 45° or less, and the slicer reports none.
 * **Brim ears on the case (plate 1).** Eight small one-layer discs hold the case's four corners and its bottom edge either side of each groove's mouth down on the bed, so the bottom edge can't curl up where the dock's tongues slide in. They're stored in the project (Bambu Studio's brim type "brim ears"; open plate 1's case and use the **Brim Ears** tool to see or move them). A plain outer brim would run up inside both grooves, so don't switch to one. With the ears the case and its brim span 246 × 208 mm of the A1's 256 × 256 bed.
-* Times and grams are Bambu Studio's estimates (2026-12-14; the case 2026-12-16, with its ears).
+* Times and grams are Bambu Studio's estimates (2026-12-14; the case 2026-12-17, with its ears and side buttons; the test piece 2026-12-17).
 
 ## After printing
 
 1. **Peel off the brim ears.** Let the plate cool, take the case off, then peel each ear away from the case with a fingernail, or flex it off; a hobby knife cleans up any nub. Check that the grooves' mouths are clean: they should be, since no ear touches a groove.
-2. **Free the hinge.** The leg prints in place in its slot. Lift its foot end gently out of the back and work the leg back and forth until both hinges turn freely. Open it to its stop: it should stop firmly, with the leg at about 35° to the back.
-3. **Press in the feet.** Each TPU foot goes into one of the two pockets in the leg's angled end face, flat face out. Push it in until it's flush. They're a press fit; a drop of glue is fine if they come out.
-4. **Snap in the badge.** Lay the case on the table, inside up. Lower the badge in face up, with the PCB's lanyard holes over the two bosses at the top. Press along the left, right and bottom edges until the lips click over the bezel's front. To take it out, flex a side wall outward at a lip and lift that edge.
+2. **Free the buttons.** Each side pad prints in place in its wall, joined to the case only by its two thin torsion bars at the top of the wall. Run a fingernail or a hobby knife's back down the slit at each end of the pad and along the slot in the back where the foot ends (the stop gap, about 1 mm), in case a strand bridged them. Then press the pad in and let it go a few times: it should tip in, stop, and spring back. Don't lever it outward; the bars twist, they don't like bending out.
+3. **Free the hinge.** The leg prints in place in its slot. Lift its foot end gently out of the back and work the leg back and forth until both hinges turn freely. Open it to its stop: it should stop firmly, with the leg at about 35° to the back.
+4. **Press in the feet.** Each TPU foot goes into one of the two pockets in the leg's angled end face, flat face out. Push it in until it's flush. They're a press fit; a drop of glue is fine if they come out.
+5. **Snap in the badge.** Lay the case on the table, inside up. Lower the badge in face up, with the PCB's lanyard holes over the two bosses at the top. Press along the left, right and bottom edges until the lips click over the bezel's front. To take it out, flex a side wall outward at a lip and lift that edge.
 
 ### If the groove mouth is tight on an older print
 
@@ -90,7 +105,7 @@ Charge it on the wall: **lift the case off, plug the USB-C cable in, and slide i
 
 ## Buttons and holes
 
-* **Top-edge pads**, reachable on the wall and on the desk. Seen from the front, the left pad (engraved `A`) is **User A**; the right pad (an update arrow) is **update now**. Press down on the pad. They're firm, with only a fraction of a millimetre of travel: the pads are 20–37 mm from their switches, in a case only 10 mm deep. Off the wall you can also press each lever's arm on the back, behind the top corner.
+* **Side buttons**, reachable on the wall and on the desk. Seen from the front, the pad on the **left** side near the top (engraved `A`) is **User A**; the pad on the **right** side near the top (an update arrow) is **update now**. Each is a short stretch of the side wall; its lower half, by the back, stands out 1.2 mm so you can find it by feel. **Press it inward, toward the middle**, at the raised part. It moves a little under 1 mm, clicks, and stops firmly; it needs a bit less force than the bare switch. On the wall the dock holds the case, so one finger is enough; on the desk, hold the opposite side with your thumb (below the other pad).
 * **RESET and BOOT:** paper-clip holes in the back, engraved, with guide tubes down to the switches. Take the calendar off the dock to reach them. To open Wi-Fi setup again, hold **User A**, press and release RESET, and keep holding User A until the blue LEDs start ([firmware README](../../firmware/badge/README.md)).
 * **Power switch** and the other buttons are covered. The charge and status LEDs show through two small holes.
 
@@ -100,7 +115,11 @@ Charge it on the wall: **lift the case off, plug the USB-C cable in, and slide i
 * **Dovetail grooves** at x = ±95, 132 mm long from the open bottom edge to a closed stop, in 3.4 mm strips inside the case. They miss the battery (which is stuck to the display's back) and its lead. **Each mouth** (E2a) is an entry funnel, 0.8 mm wider each side at the mouth and narrowing to the normal 0.20 mm gap over 12 mm, with a 1 mm 45° chamfer round its edge, in a block 20 × 16 × 6 mm that ties the strip's end into the bottom wall.
 * **Battery:** no bay. Nothing comes within 2 mm of it round or 1 mm above it.
 * **Stand:** arms 12 × 2.2 mm either side of the USB-C window and a 5.6 mm foot bar, folding into slots whose 45° rails stop it swinging into the case. Two print-in-place hinges (0.30 mm gaps, Josh's pick from the test coupons) with a hard stop at 35°.
-* **Top-edge levers:** each one piece, turning about a thin flexure at the top of a small ear on the top edge, with an arm along the back to a nub 0.3 mm under the switch.
+* **Side buttons** (E2b, E-D28): each is one rigid bell crank printed in place. The **pad** is an 8 mm stretch of the side wall; a **foot** runs from its bottom along the back to a domed **nub** 0.30 mm under the switch's plunger; two **torsion bars** (1.1 × 1.2 × 4.2 mm) at the top of the wall, over small windows, are the pivot. Pressing the pad in tips the crank about the bars and the foot lifts the nub into the plunger; the foot's inner end then meets a **stop block** on the back plate, 0.05 mm past the switch's travel. The pad's arm is longer than the switch's (10.65 mm against 7.6 for A and 6.7 for update now), so it needs 0.72× / 0.63× the switch's force, and it moves 0.83 / 0.93 mm. The bars twist rather than bend, along their printed lines, so they don't split between layers. Along each button the side wall rises to the bezel's front (on the right that's beside the PCB band). E1's top-edge levers (4.5:1 and 2.4:1, 0.12 / 0.23 mm of travel) are gone and the top edge is closed.
+
+![The side buttons in section, at rest (orange) and at the stop (blue)](previews/button_section.png)
+
+![The update-now button from outside](previews/button_side.png)
 * **Wall dock:** 206 × 130 × 8.4 mm (plus the tongues), a frame; only its two tongue bars touch the case. The cable channel is 16 × 7.2 mm, for a plug up to about 13 × 6.5 mm.
 
 ### Parameters
@@ -118,8 +137,10 @@ All at the top of `calendar_case.scad` and `wall_dock.scad` (mm, degrees). The o
 | `mouth_ch` | 1.0 | 45° chamfer round each groove's mouth |
 | `mouth_w`, `mouth_len`, `mouth_t` | 20, 16, 6.0 | The block round each mouth (the strip is 14 wide, 3.4 thick) |
 | `CORNER_R`, `MOUTH_R` (`tools/brim_ears.py`) | 8, 8 | The brim ears' radii, at the corners and beside the mouths |
-| `nub_gap` | 0.30 | Lever nub to switch plunger at rest |
-| `neck_t` | 0.84 | The levers' flexure: thinner = lighter press |
+| `nub_gap` | 0.30 | Side buttons: the pre-gap, nub to plunger at rest. Smaller = less dead travel (but keep it > 0: it must never press by itself) |
+| `btn_over` | 0.05 | How far past the switch's 0.25 mm travel the nub goes before the stop. Raise a little if a press doesn't always click |
+| `bar_len`, `bar_h` | 4.2, 1.2 | The torsion bars: longer or thinner = lighter, softer spring back |
+| `btn_proud`, `btn_zone_top` | 1.2, −2.5 | How far the press zone stands out, and how high it reaches (Z) |
 | `tpu_press` (`tpu_feet.scad`) | 0.10 | The feet's press fit |
 | `chan_w`, `chan_depth` (`wall_dock.scad`) | 16, 7.2 | The dock's cable channel |
 
@@ -159,8 +180,9 @@ make reference  # rebuild reference/*.stl from the STEP files (about a minute)
 1. **The tools.** Each check runs on a trivial part (`tools/fixtures/trivial.scad`, which must pass) and on a bad fixture made to fail it: an open mesh, a box cut into the bezel, a 250 mm part, a 0.4 mm wall, a stand that tips, a tongue with no gap, a fused hinge. A check that passes its bad fixture is reported as broken.
 2. **The old back cover** (`hardware/back_cover/`, fit-tested at Supercon) against the reference parts: zero overlap with every one of them. This is what shows the reference parts are in the right place.
 3. **The coupons**: clean meshes; bed fit and walls; each hinge's printed gap, free swing and stop angle; each dovetail's gap, snug zone and slide; and a Bambu Studio slice (no support warnings, under 45 min).
-4. **The case, dock and feet** (E1): clean meshes (the case is two bodies: case and leg); bed fit, walls ≥ 0.8 mm (without the engraving), volume; zero overlap with every reference part and with the battery and lead keep-outs; the whole back covered, PCB band included; the stand's hinge in place (0.30 gap, swings free, stops at 35°); the stand's lean and tipping margins for three weight cases; each lever presses its switch at the end of its travel and clears it at rest; RESET and BOOT over their switches; docked: tongue gap, snug zone, contact only on the dovetails, the folded leg (with its worst-case play), the feet and a plugged-in cable clear of the dock while the case lifts 0..140 mm; Bambu Studio slices with no support warnings. New bad fixtures: a window over the PCB band, a rib over the battery, holes 0.5 mm off, a lever pressed at rest, a dock touching outside the dovetails.
+4. **The case, dock and feet** (E1): clean meshes (the case is two bodies: case and leg); bed fit, walls ≥ 0.8 mm (without the engraving), volume; zero overlap with every reference part and with the battery and lead keep-outs; the whole back covered, PCB band included; the stand's hinge in place (0.30 gap, swings free, stops at 35°); the stand's lean and tipping margins for three weight cases;  RESET and BOOT over their switches; docked: tongue gap, snug zone, contact only on the dovetails, the folded leg (with its worst-case play), the feet and a plugged-in cable clear of the dock while the case lifts 0..140 mm; Bambu Studio slices with no support warnings. New bad fixtures: a window over the PCB band, a rib over the battery, holes 0.5 mm off, a dock touching outside the dovetails.
 5. **The groove mouths and the brim** (E2a): docked, the gap 3 mm inside the mouth is the funnel's (0.85 mm); E1's mouth is the bad fixture. The all-in-one project's plate 1 has its brim ears, on the bed, and no brim inside either groove.
+6. **The side buttons** (E2b): each crank at rest touches nothing and its nub is 0.30 mm under the plunger; force ratio ≤ 1; the pad moves ≥ 0.5 mm; turned further it meets the stop block on the back plate before twice its designed turn, with the nub into the switch by its travel to travel + 0.15; from rest to the stop it touches only its switch; docked, it and a finger on the pad miss the dock; the torsion bars' strain. The test pieces: clean meshes, and a slice under 30 min. Bad fixtures: E1's levers (their numbers), a nub with no pre-gap, a case with no stop block.
 
 Each tool also runs on its own (`--help` on any of them):
 
@@ -176,7 +198,7 @@ Each tool also runs on its own (`--help` on any of them):
 | `tools/brim_ears.py --info build/case_info.json PROJECT.3mf` | E2a: adds the case's brim ears to a Bambu Studio project (writes `Metadata/brim_ear_points.txt`, the file Bambu Studio's Brim Ears tool saves, and sets the case's brim type to brim ears). |
 | `tools/slice_bambu.py PART.stl` | Slices with Bambu Studio's CLI (A1 by default, or P1S or X1C; 0.20 mm Standard; Bambu PLA Basic; supports off): print time, grams, and any "floating" or "cantilever" warning. `--project OUT.3mf` writes an arranged project instead. |
 | `tools/step_to_stl.py` | Writes `reference/` from the STEP files. `--battery X,Y,Z --battery-at X,Y --battery-rot DEG` moves the battery block. |
-| `tools/check_levers.py` | E1: each top-edge lever at rest (clear, nub 0.30 under its plunger) and at the end of its travel (into its switch by the switch's travel, nothing else); reports the pad's travel and ratio. |
+| `tools/check_buttons.py` | E2b: each side button at rest (clear, its pre-gap), the force ratio and pad travel, turned to its hard stop (the stop block, the nub's depth in the switch), the sweep in between, docked, the torsion bars. `--geometry JSON` checks only the numbers (E1's levers are `tools/fixtures/e1_levers.json`). |
 | `tools/check_cover.py` | E1: the case's outline covers the bezel and the PCB, and the PCB band has no opening but the planned ones (E-D26). |
 | `tools/check_holes.py` | E1: the RESET and BOOT holes over their switches (≤ 0.3 mm), open all the way. |
 | `tools/stand_json.py` | E1: writes check_stand.py's inputs from the model, with three centres of mass. |

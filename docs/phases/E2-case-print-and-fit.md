@@ -16,13 +16,13 @@ A printed case and wall dock that fit the real badge: it stands at 20° on a des
 **Owner checks (Josh), recorded by the agent:**
 - [ ] The badge snaps into the case and out 10 times without the lips cracking
 - [ ] RESET and BOOT work through their holes with a paper clip (out of the dock)
-- [ ] Both top-edge pads work, docked and undocked, 20 presses each: User A, and update now (the badge wakes, the LEDs blink)
+- [ ] Both side pads (E-D28; E1's top-edge pads couldn't be pressed, E2b) work, docked and undocked, 20 presses each: User A, and update now (the badge wakes, the LEDs blink). First the E2b test piece on the badge
 - [ ] Holding User A + RESET opens Wi-Fi setup (needs the firmware from P0 or later)
 - [ ] The hinge freed by hand; the stand holds the badge at about 20° for a day without creeping; the TPU feet stay in and stop it sliding
 - [ ] It doesn't tip when the USB-C cable is plugged in on the stand
 - [ ] On the wall: the dock is level and holds; the case slides down onto it and lifts off 20 times without binding, rattling or the dock moving
 - [ ] Docked: a USB-C cable plugs in through the dock's channel and it charges (the Charge LED lights)
-- [ ] The back doesn't flex enough to move the grooves, the lever or the RESET/BOOT tubes (stiff enough, E-D15)
+- [ ] The back doesn't flex enough to move the grooves, the buttons or the RESET/BOOT tubes (stiff enough, E-D15)
 
 **Agent verifies:**
 - [ ] `make check` still passes after every change
