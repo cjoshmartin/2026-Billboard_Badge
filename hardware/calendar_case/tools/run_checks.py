@@ -105,15 +105,20 @@ def e1(py, slicer):
     funnel = k["dt_clear"] + k["mouth_lead"] * (1 - (ym - k["mouth_ch"]) / (k["mouth_lead_len"] - k["mouth_ch"]))
     mouth = [py, f"{T}/check_dock.py", "--dock", f"{B}/dock_docked.stl", "--face-z", str(k["Z_OUT"]),
              "--tongue-dir", "1", "--gap", f"{funnel:.3f}", "--gap-at", f"{k['Y_BOT'] + ym:g}"]
-    levers = [py, f"{T}/check_levers.py", "--info", f"{B}/case_info.json", "--fixed", f"{B}/case_fixed.stl"]
+    buttons = [py, f"{T}/check_buttons.py", "--info", f"{B}/case_info.json", "--dock", f"{B}/dock_docked.stl"]
     c = [
         # the new checks' own bad fixtures
         ("bad fixture: rib over the battery", [py, f"{T}/check_fit.py", "--ref-dir", f"{B}/keepout", f"{B}/bad_rib.stl"], False),
         ("bad fixture: a window over the PCB band", [py, f"{T}/check_cover.py", "--info", f"{B}/case_info.json",
                                                      f"{B}/open_band.stl"], False),
         ("bad fixture: holes 0.5 mm off", [py, f"{T}/check_holes.py", "--info", f"{B}/case_info.json", f"{B}/case_shifted.stl"], False),
-        ("bad fixture: lever pressed at rest", levers + ["--rest", f"{B}/case_levers_pressed.stl",
-                                                        "--pressed", f"{B}/case_levers_pressed.stl"], False),
+        # E2b: the old top-edge levers (4.5:1 and 2.4:1, 0.12 / 0.23 mm of travel), a nub with no pre-gap, no stop
+        ("bad fixture: E1's top-edge levers (force ratio, pad travel)",
+         [py, f"{T}/check_buttons.py", "--geometry", f"{T}/fixtures/e1_levers.json"], False),
+        ("bad fixture: side buttons with no pre-gap", buttons + ["--buttons", f"{B}/case_buttons_nogap.stl",
+                                                               "--fixed", f"{B}/case_fixed.stl"], False),
+        ("bad fixture: side buttons with no stop block", buttons + ["--buttons", f"{B}/case_buttons.stl",
+                                                                  "--fixed", f"{B}/case_fixed_nostop.stl"], False),
         ("bad fixture: dock touching outside the dovetails", dock + ["--relief", "1.5"], False),
         ("bad fixture: E1's groove mouth (no entry funnel)", mouth + ["--case", f"{B}/case_e1_mouth.stl"], False),
         # the parts: clean meshes, bed, walls, volume and grams
@@ -140,7 +145,11 @@ def e1(py, slicer):
     c += [(f"stand: {v}", [py, f"{T}/check_stand.py", f"{B}/stand_{v}.json"], True)
           for v in ("estimate", "top_heavy", "low_front")]
     c += [
-        ("top-edge levers", levers + ["--rest", f"{B}/case_levers.stl", "--pressed", f"{B}/case_levers_pressed.stl"], True),
+        ("side buttons: clear at rest with the pre-gap, ratio <= 1, travel, hard stop, docked (E-D28)",
+         buttons + ["--buttons", f"{B}/case_buttons.stl", "--fixed", f"{B}/case_fixed.stl"], True),
+        ("button test pieces: mesh (one body each)", [py, f"{T}/check_mesh.py", "stl/button_coupon_A.stl"], True),
+        ("button test piece U: mesh", [py, f"{T}/check_mesh.py", "stl/button_coupon_U.stl"], True),
+        ("button test pieces: bed, walls", [py, f"{T}/check_print.py", "--min-wall", "0", "stl/button_coupon_A.stl"], True),
         ("RESET and BOOT holes", [py, f"{T}/check_holes.py", "--info", f"{B}/case_info.json", f"{B}/case_case.stl"], True),
         ("docked: dovetails, contact, leg, feet, USB cable, lift 0..140 mm",
          dock + ["--with-case", f"{B}/case_leg_play.stl", "--with-case", f"{B}/feet_in_place.stl",
@@ -154,6 +163,9 @@ def e1(py, slicer):
               ("wall dock: slice on the A1, no supports", [py, f"{T}/slice_bambu.py", "--printer", "A1", "stl/wall_dock.stl"], True),
               ("TPU feet: slice on the A1 (TPU 95A HF), no supports",
                [py, f"{T}/slice_bambu.py", "--printer", "A1", "--filament", "Bambu TPU 95A HF @BBL A1", "stl/tpu_feet.stl"], True),
+              ("button test pieces: slice on the A1 together, no supports, < 30 min",
+               [py, f"{T}/slice_bambu.py", "--printer", "A1", "--max-minutes", "30", "stl/button_coupon_A.stl",
+                "stl/button_coupon_U.stl"], True),
               ("all-in-one project: every plate slices with its filament, no supports; the case's brim ears off the grooves",
                [py, f"{T}/project_all.py", "--check", "--info", f"{B}/case_info.json", "3mf/calendar_case_all.3mf"], True)]
     return c

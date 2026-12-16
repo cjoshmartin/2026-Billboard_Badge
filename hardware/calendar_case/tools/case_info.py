@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Collect the numbers the .scad files echo (CASE_INFO, LEVER, DOCK_INFO) into one JSON file.
+"""Collect the numbers the .scad files echo (CASE_INFO, BUTTON, DOCK_INFO) into one JSON file.
 
     openscad -o build/info.echo wall_dock.scad -D 'dock_part="none"'
     python tools/case_info.py build/info.echo build/case_info.json
@@ -16,7 +16,7 @@ import sys
 
 def main() -> int:
     src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-    out = {"levers": []}
+    out = {"buttons": []}
     for line in src.read_text().splitlines():
         m = re.match(r'ECHO: "(\w+)=(.*)"$', line.strip())
         if not m:
@@ -25,8 +25,8 @@ def main() -> int:
         val = json.loads(body)
         if key == "CASE_INFO":
             out["case"] = val
-        elif key == "LEVER":
-            out["levers"].append(val)
+        elif key == "BUTTON":
+            out["buttons"].append(val)
         elif key == "DOCK_INFO":
             out["dock"] = val
     if "case" not in out:

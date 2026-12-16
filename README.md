@@ -38,7 +38,7 @@ How it all works (the buttons, the LEDs, setup, battery life) is in [`firmware/b
 
 ## The case
 
-A thin printed case with a fold-out desk stand that leans the badge back about 20°. It slides onto a wall dock that's held up by Command picture-hanging strips, so you can lift the calendar off the wall to charge it or set it up. Everything is in [`hardware/calendar_case/`](hardware/calendar_case/). To print it on a Bambu A1, open `3mf/calendar_case_all.3mf`: plate 1 is the case, plate 2 the dock, plate 3 the TPU feet. The case prints with eight small brim ears that hold its corners and the dock grooves' mouths flat; peel them off after printing (see the case README).
+A thin printed case with a fold-out desk stand that leans the badge back about 20°. It slides onto a wall dock that's held up by Command picture-hanging strips, so you can lift the calendar off the wall to charge it or set it up. Everything is in [`hardware/calendar_case/`](hardware/calendar_case/). To print it on a Bambu A1, open `3mf/calendar_case_all.3mf`: plate 1 is the case, plate 2 the dock, plate 3 the TPU feet. The case prints with eight small brim ears that hold its corners and the dock grooves' mouths flat; peel them off after printing (see the case README). Two pads on the case's sides press the buttons, on the wall or on the desk: seen from the front, the left one (engraved `A`) is **User A** and the right one (an update arrow) is **update now**; press them inward. Before printing the case, print the 22-minute **button test piece** (`3mf/button_coupon.3mf`) and try it on the badge.
 
 ![The case from the back, with the stand folded](hardware/calendar_case/previews/case_back.png)
 
